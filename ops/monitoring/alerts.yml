@@ -1,0 +1,55 @@
+# Prometheus alerting rules for the platform (#44). Scrape the API at /metrics
+# (Authorization: Bearer $METRICS_TOKEN when set) and /health/ready.
+# Thresholds are starting points; tune after two weeks of real traffic.
+groups:
+  - name: agriculture-api
+    rules:
+      - alert: ApiDown
+        expr: up{job="agriculture-api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "Agriculture API is not being scraped"
+          runbook: docs/runbooks/incidents.md#api-down
+
+      - alert: ApiHigh5xxRate
+        expr: |
+          sum(rate(agri_http_responses_total{class="5xx"}[5m]))
+            / clamp_min(sum(rate(agri_http_responses_total[5m])), 1e-9) > 0.02
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 2% of API responses are 5xx"
+          runbook: docs/runbooks/incidents.md#elevated-5xx
+
+      - alert: LoginRateLimitingSpike
+        expr: increase(agri_login_rate_limited_total[15m]) > 100
+        labels: { severity: ticket }
+        annotations:
+          summary: "Many login attempts rate-limited (possible credential stuffing)"
+          runbook: docs/runbooks/incidents.md#credential-stuffing
+
+  - name: agriculture-jobs
+    rules:
+      - alert: JobQueueBacklog
+        expr: agri_jobs_oldest_pending_seconds > 600
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "Oldest due job has waited over 10 minutes (workers down or AI service failing)"
+          runbook: docs/runbooks/incidents.md#job-backlog
+
+      - alert: JobsDeadLettered
+        expr: increase(agri_jobs{status="DEAD"}[1h]) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "Jobs exhausted their retries in the last hour"
+          runbook: docs/runbooks/incidents.md#dead-jobs
+
+      - alert: InlineJobsFallingBack
+        expr: rate(agri_sync_fallbacks_total[15m]) > 0.5
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "?wait=true requests keep falling back to async (AI service slow or saturated)"
+          runbook: docs/runbooks/incidents.md#ai-service-slow

@@ -1,5 +1,10 @@
+pub mod admin_controller;
+pub mod auth_controller;
 pub mod docs_controller;
+pub mod farm_controller;
 pub mod health_controller;
+pub mod job_controller;
+pub mod metrics_controller;
 pub mod reference_controller;
 
 use actix_web::{error, web, HttpRequest};
@@ -14,17 +19,26 @@ use crate::utils::AppError;
 
 /// Registers every route. Shared by `main` and integration tests so they cannot drift.
 ///
-/// Operational endpoints (`/health/*`) live at the root for load balancers and
-/// orchestrators; versioned resources go under `/api/v1`.
+/// Operational endpoints (`/health/*`, `/metrics`) live at the root for load balancers,
+/// orchestrators and scrapers; versioned resources go under `/api/v1`.
 pub fn configure_app(cfg: &mut web::ServiceConfig) {
     cfg.app_data(web::QueryConfig::default().error_handler(query_error))
-        .app_data(web::JsonConfig::default().error_handler(json_error))
+        .app_data(
+            web::JsonConfig::default()
+                .limit(256 * 1024)
+                .error_handler(json_error),
+        )
         .app_data(web::PathConfig::default().error_handler(path_error))
         .configure(configure_health)
+        .configure(metrics_controller::configure)
         .service(
             web::scope(API_VERSION_PREFIX)
                 .configure(configure_docs)
-                .configure(configure_reference),
+                .configure(configure_reference)
+                .configure(auth_controller::configure)
+                .configure(farm_controller::configure)
+                .configure(job_controller::configure)
+                .configure(admin_controller::configure),
         )
         .default_service(web::to(not_found));
 }

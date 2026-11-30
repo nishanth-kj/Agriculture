@@ -4,6 +4,7 @@ use actix_web::http::header::{HeaderName, HeaderValue};
 use actix_web::middleware::Next;
 use actix_web::HttpMessage;
 use tracing_actix_web::RequestId;
+use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::{fmt, EnvFilter};
 
 pub const REQUEST_ID_HEADER: &str = "x-request-id";
@@ -18,7 +19,12 @@ pub fn init_tracing() {
         .map(|v| !v.eq_ignore_ascii_case("pretty"))
         .unwrap_or(true);
 
-    let builder = fmt().with_env_filter(filter).with_target(true);
+    // Span close events give one access-log line per request (TracingLogger root span:
+    // request_id, method, route, status code, latency) and one per job attempt.
+    let builder = fmt()
+        .with_env_filter(filter)
+        .with_target(true)
+        .with_span_events(FmtSpan::CLOSE);
     let result = if json {
         builder.json().flatten_event(true).try_init()
     } else {

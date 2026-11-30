@@ -1,4 +1,7 @@
 pub mod app_error;
+pub mod jwt;
+pub mod password;
 pub mod telemetry;
+pub mod validate;
 
 pub use app_error::{AppError, ProblemDetails};

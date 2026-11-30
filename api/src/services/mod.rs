@@ -1,6 +1,25 @@
+pub mod admin_service;
+pub mod audit_service;
+pub mod auth_service;
+pub mod farm_service;
 pub mod health_service;
+pub mod insight_service;
+pub mod inventory_service;
+pub mod jobs;
+pub mod metrics;
+pub mod notification_service;
 pub mod reference_service;
+pub mod schedule_service;
 pub mod workers;
 
+pub use admin_service::AdminService;
+pub use audit_service::AuditService;
+pub use auth_service::AuthService;
+pub use farm_service::FarmService;
 pub use health_service::HealthService;
+pub use insight_service::InsightService;
+pub use inventory_service::InventoryService;
+pub use jobs::JobService;
+pub use notification_service::NotificationService;
 pub use reference_service::ReferenceService;
+pub use schedule_service::ScheduleService;

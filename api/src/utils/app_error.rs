@@ -14,12 +14,16 @@ pub enum AppError {
     BadRequest(String),
     #[error("authentication is required")]
     Unauthorized,
+    #[error("invalid username/email or password")]
+    InvalidCredentials,
     #[error("you do not have access to this resource")]
     Forbidden,
     #[error("{0} not found")]
     NotFound(&'static str),
     #[error("{0}")]
     Conflict(String),
+    #[error("too many requests, try again later")]
+    TooManyRequests,
     #[error("service unavailable: {0}")]
     Unavailable(String),
     #[error("internal error")]
@@ -41,9 +45,11 @@ impl AppError {
         match self {
             AppError::BadRequest(_) => "bad-request",
             AppError::Unauthorized => "unauthorized",
+            AppError::InvalidCredentials => "invalid-credentials",
             AppError::Forbidden => "forbidden",
             AppError::NotFound(_) => "not-found",
             AppError::Conflict(_) => "conflict",
+            AppError::TooManyRequests => "too-many-requests",
             AppError::Unavailable(_) => "unavailable",
             AppError::Internal(_) => "internal",
         }
@@ -64,10 +70,11 @@ impl ResponseError for AppError {
     fn status_code(&self) -> StatusCode {
         match self {
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
-            AppError::Unauthorized => StatusCode::UNAUTHORIZED,
+            AppError::Unauthorized | AppError::InvalidCredentials => StatusCode::UNAUTHORIZED,
             AppError::Forbidden => StatusCode::FORBIDDEN,
             AppError::NotFound(_) => StatusCode::NOT_FOUND,
             AppError::Conflict(_) => StatusCode::CONFLICT,
+            AppError::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
             AppError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -91,6 +98,13 @@ impl From<diesel::result::Error> for AppError {
     fn from(e: diesel::result::Error) -> Self {
         match e {
             diesel::result::Error::NotFound => AppError::NotFound("resource"),
+            diesel::result::Error::DatabaseError(
+                diesel::result::DatabaseErrorKind::UniqueViolation,
+                info,
+            ) => AppError::Conflict(format!(
+                "already exists ({})",
+                info.constraint_name().unwrap_or("unique")
+            )),
             other => AppError::Internal(other.to_string()),
         }
     }

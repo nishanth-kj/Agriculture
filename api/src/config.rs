@@ -3,7 +3,10 @@ use std::env;
 use thiserror::Error;
 
 use crate::constants::{
-    DEFAULT_DB_POOL_SIZE, DEFAULT_PORT, QUEUE_DEFAULT_LEASE_SECONDS, QUEUE_POLL_INTERVAL_MS,
+    DEFAULT_AI_REQUEST_TIMEOUT_MS, DEFAULT_AI_SERVICE_URL, DEFAULT_AI_SYNC_MAX_CONCURRENCY,
+    DEFAULT_AI_SYNC_TIMEOUT_MS, DEFAULT_DB_POOL_SIZE, DEFAULT_JWT_TTL_SECONDS,
+    DEFAULT_LOGIN_RATE_PER_MINUTE, DEFAULT_PORT, MIN_JWT_SECRET_LENGTH,
+    QUEUE_DEFAULT_LEASE_SECONDS, QUEUE_POLL_INTERVAL_MS, SCHEDULER_TICK_MS,
 };
 
 #[derive(Debug, Error)]
@@ -12,6 +15,30 @@ pub enum ConfigError {
     Missing(&'static str),
     #[error("environment variable `{name}` has an invalid value `{value}`")]
     Invalid { name: &'static str, value: String },
+    #[error("environment variable `{0}` is too short (minimum {1} characters)")]
+    TooShort(&'static str, usize),
+}
+
+/// Password hashing algorithm for new hashes (ADR-0002).
+///
+/// `bcrypt` keeps hashes readable by the legacy Next.js login while it is still serving
+/// traffic; switch to `argon2id` once auth is fully on Rust. With `argon2id`, legacy bcrypt
+/// hashes are upgraded transparently on the next successful login.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PasswordAlgorithm {
+    Argon2id,
+    Bcrypt,
+}
+
+impl std::str::FromStr for PasswordAlgorithm {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_ascii_lowercase().as_str() {
+            "argon2id" | "argon2" => Ok(Self::Argon2id),
+            "bcrypt" => Ok(Self::Bcrypt),
+            _ => Err(()),
+        }
+    }
 }
 
 /// Process configuration, read once from the environment at startup.
@@ -25,11 +52,28 @@ pub struct AppConfig {
     pub db_pool_size: u32,
     pub run_migrations: bool,
     pub cors_allowed_origins: Vec<String>,
+
+    pub jwt_secret: String,
+    pub jwt_ttl_seconds: i64,
+    pub cookie_secure: bool,
+    pub password_algorithm: PasswordAlgorithm,
+    pub login_rate_per_minute: u32,
+    /// Bearer token required by `/metrics` when set.
+    pub metrics_token: Option<String>,
+
+    pub ai_service_url: String,
+    pub ai_service_token: Option<String>,
+    pub ai_sync_max_concurrency: usize,
+    pub ai_sync_timeout_ms: u64,
+    pub ai_request_timeout_ms: u64,
+
     pub worker_id: String,
     pub worker_concurrency: usize,
     pub poll_interval_ms: u64,
     pub heartbeat_interval_ms: u64,
     pub lease_duration_seconds: i32,
+    pub scheduler_enabled: bool,
+    pub scheduler_tick_ms: u64,
 }
 
 impl AppConfig {
@@ -44,9 +88,14 @@ impl AppConfig {
     where
         F: Fn(&str) -> Option<String>,
     {
-        let database_url = get("DATABASE_URL")
-            .filter(|v| !v.trim().is_empty())
-            .ok_or(ConfigError::Missing("DATABASE_URL"))?;
+        let non_empty = |key: &str| get(key).filter(|v| !v.trim().is_empty());
+
+        let database_url = non_empty("DATABASE_URL").ok_or(ConfigError::Missing("DATABASE_URL"))?;
+
+        let jwt_secret = non_empty("JWT_SECRET").ok_or(ConfigError::Missing("JWT_SECRET"))?;
+        if jwt_secret.len() < MIN_JWT_SECRET_LENGTH {
+            return Err(ConfigError::TooShort("JWT_SECRET", MIN_JWT_SECRET_LENGTH));
+        }
 
         let cors_allowed_origins = get("CORS_ALLOWED_ORIGINS")
             .unwrap_or_else(|| "http://localhost:3000".to_string())
@@ -55,14 +104,20 @@ impl AppConfig {
             .filter(|s| !s.is_empty())
             .collect();
 
-        let worker_id = get("WORKER_ID")
-            .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| {
-                format!(
-                    "agri-worker-{}",
-                    &uuid::Uuid::new_v4().simple().to_string()[..8]
-                )
-            });
+        let worker_id = non_empty("WORKER_ID").unwrap_or_else(|| {
+            format!(
+                "agri-worker-{}",
+                &uuid::Uuid::new_v4().simple().to_string()[..8]
+            )
+        });
+
+        let password_algorithm = match non_empty("PASSWORD_HASH_ALGORITHM") {
+            None => PasswordAlgorithm::Argon2id,
+            Some(v) => v.parse().map_err(|_| ConfigError::Invalid {
+                name: "PASSWORD_HASH_ALGORITHM",
+                value: v,
+            })?,
+        };
 
         Ok(Self {
             port: parse(&get, "PORT", DEFAULT_PORT)?,
@@ -70,6 +125,32 @@ impl AppConfig {
             db_pool_size: parse(&get, "DB_POOL_SIZE", DEFAULT_DB_POOL_SIZE)?,
             run_migrations: parse(&get, "RUN_MIGRATIONS", true)?,
             cors_allowed_origins,
+            jwt_secret,
+            jwt_ttl_seconds: parse(&get, "JWT_TTL_SECONDS", DEFAULT_JWT_TTL_SECONDS)?,
+            cookie_secure: parse(&get, "COOKIE_SECURE", true)?,
+            password_algorithm,
+            login_rate_per_minute: parse(
+                &get,
+                "LOGIN_RATE_PER_MINUTE",
+                DEFAULT_LOGIN_RATE_PER_MINUTE,
+            )?,
+            metrics_token: non_empty("METRICS_TOKEN"),
+            ai_service_url: non_empty("AI_SERVICE_URL")
+                .unwrap_or_else(|| DEFAULT_AI_SERVICE_URL.to_string())
+                .trim_end_matches('/')
+                .to_string(),
+            ai_service_token: non_empty("AI_SERVICE_TOKEN"),
+            ai_sync_max_concurrency: parse(
+                &get,
+                "AI_SYNC_MAX_CONCURRENCY",
+                DEFAULT_AI_SYNC_MAX_CONCURRENCY,
+            )?,
+            ai_sync_timeout_ms: parse(&get, "AI_SYNC_TIMEOUT_MS", DEFAULT_AI_SYNC_TIMEOUT_MS)?,
+            ai_request_timeout_ms: parse(
+                &get,
+                "AI_REQUEST_TIMEOUT_MS",
+                DEFAULT_AI_REQUEST_TIMEOUT_MS,
+            )?,
             worker_id,
             worker_concurrency: parse(&get, "WORKER_CONCURRENCY", 4)?,
             poll_interval_ms: parse(&get, "POLL_INTERVAL_MS", QUEUE_POLL_INTERVAL_MS)?,
@@ -79,6 +160,8 @@ impl AppConfig {
                 "LEASE_DURATION_SECONDS",
                 QUEUE_DEFAULT_LEASE_SECONDS,
             )?,
+            scheduler_enabled: parse(&get, "SCHEDULER_ENABLED", true)?,
+            scheduler_tick_ms: parse(&get, "SCHEDULER_TICK_MS", SCHEDULER_TICK_MS)?,
         })
     }
 }
@@ -102,6 +185,8 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
+    const SECRET: &str = "test-secret-0123456789";
+
     fn lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
         let map: HashMap<String, String> = pairs
             .iter()
@@ -112,31 +197,67 @@ mod tests {
 
     #[test]
     fn missing_database_url_is_an_error() {
-        let err = AppConfig::from_lookup(lookup(&[])).unwrap_err();
+        let err = AppConfig::from_lookup(lookup(&[("JWT_SECRET", SECRET)])).unwrap_err();
         assert!(matches!(err, ConfigError::Missing("DATABASE_URL")));
     }
 
     #[test]
-    fn defaults_apply_when_optional_values_absent() {
-        let cfg = AppConfig::from_lookup(lookup(&[("DATABASE_URL", "postgres://x")])).unwrap();
-        assert_eq!(cfg.port, DEFAULT_PORT);
-        assert!(cfg.run_migrations);
-        assert_eq!(cfg.cors_allowed_origins, vec!["http://localhost:3000"]);
-        assert!(cfg.worker_id.starts_with("agri-worker-"));
+    fn missing_or_short_jwt_secret_is_an_error() {
+        let err = AppConfig::from_lookup(lookup(&[("DATABASE_URL", "postgres://x")])).unwrap_err();
+        assert!(matches!(err, ConfigError::Missing("JWT_SECRET")));
+        let err = AppConfig::from_lookup(lookup(&[
+            ("DATABASE_URL", "postgres://x"),
+            ("JWT_SECRET", "short"),
+        ]))
+        .unwrap_err();
+        assert!(matches!(err, ConfigError::TooShort("JWT_SECRET", _)));
     }
 
     #[test]
-    fn invalid_number_is_reported() {
-        let err =
-            AppConfig::from_lookup(lookup(&[("DATABASE_URL", "postgres://x"), ("PORT", "abc")]))
-                .unwrap_err();
+    fn defaults_apply_when_optional_values_absent() {
+        let cfg = AppConfig::from_lookup(lookup(&[
+            ("DATABASE_URL", "postgres://x"),
+            ("JWT_SECRET", SECRET),
+        ]))
+        .unwrap();
+        assert_eq!(cfg.port, DEFAULT_PORT);
+        assert!(cfg.run_migrations);
+        assert!(cfg.cookie_secure);
+        assert_eq!(cfg.password_algorithm, PasswordAlgorithm::Argon2id);
+        assert_eq!(cfg.cors_allowed_origins, vec!["http://localhost:3000"]);
+        assert!(cfg.worker_id.starts_with("agri-worker-"));
+        assert!(cfg.ai_service_token.is_none());
+    }
+
+    #[test]
+    fn invalid_values_are_reported() {
+        let err = AppConfig::from_lookup(lookup(&[
+            ("DATABASE_URL", "postgres://x"),
+            ("JWT_SECRET", SECRET),
+            ("PORT", "abc"),
+        ]))
+        .unwrap_err();
         assert!(matches!(err, ConfigError::Invalid { name: "PORT", .. }));
+        let err = AppConfig::from_lookup(lookup(&[
+            ("DATABASE_URL", "postgres://x"),
+            ("JWT_SECRET", SECRET),
+            ("PASSWORD_HASH_ALGORITHM", "md5"),
+        ]))
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            ConfigError::Invalid {
+                name: "PASSWORD_HASH_ALGORITHM",
+                ..
+            }
+        ));
     }
 
     #[test]
     fn cors_origins_are_split_and_trimmed() {
         let cfg = AppConfig::from_lookup(lookup(&[
             ("DATABASE_URL", "postgres://x"),
+            ("JWT_SECRET", SECRET),
             (
                 "CORS_ALLOWED_ORIGINS",
                 "https://a.example, https://b.example ,",

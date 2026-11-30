@@ -15,3 +15,28 @@ pub const QUEUE_DEFAULT_MAX_ATTEMPTS: i32 = 5;
 pub const QUEUE_DEFAULT_BACKOFF_SECONDS: i32 = 10;
 pub const QUEUE_POLL_INTERVAL_MS: u64 = 2000;
 pub const STALE_LEASE_RECOVERY_INTERVAL_MS: u64 = 30_000;
+
+// Authentication (ADR-0002)
+pub const AUTH_COOKIE_NAME: &str = "token";
+pub const DEFAULT_JWT_TTL_SECONDS: i64 = 7 * 24 * 3600;
+pub const MIN_JWT_SECRET_LENGTH: usize = 16;
+pub const MIN_PASSWORD_LENGTH: usize = 8;
+pub const MAX_PASSWORD_LENGTH: usize = 128;
+pub const DEFAULT_LOGIN_RATE_PER_MINUTE: u32 = 10;
+
+// Status codes shared with the legacy schema (`status` columns).
+pub const STATUS_ACTIVE: i32 = 1;
+pub const STATUS_INACTIVE: i32 = 0;
+
+// Internal AI service (ADR-0004)
+pub const DEFAULT_AI_SERVICE_URL: &str = "http://localhost:8000";
+pub const DEFAULT_AI_SYNC_MAX_CONCURRENCY: usize = 4;
+pub const DEFAULT_AI_SYNC_TIMEOUT_MS: u64 = 20_000;
+pub const DEFAULT_AI_REQUEST_TIMEOUT_MS: u64 = 60_000;
+pub const SERVICE_TOKEN_HEADER: &str = "x-service-token";
+
+// Scheduler (ADR-0006)
+pub const SCHEDULER_TICK_MS: u64 = 5_000;
+/// Arbitrary constant key for `pg_try_advisory_xact_lock` ("AGRISCHD").
+pub const SCHEDULER_ADVISORY_LOCK_KEY: i64 = 0x4147_5249_5343_4844;
+pub const QUEUE_MAX_BACKOFF_SECONDS: i64 = 3600;

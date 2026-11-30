@@ -26,3 +26,19 @@ pub fn run_migrations(pool: &DbPool) -> Result<usize, Box<dyn std::error::Error 
     let applied = conn.run_pending_migrations(MIGRATIONS)?;
     Ok(applied.len())
 }
+
+/// Runs blocking Diesel work on the blocking thread pool and maps pool/join errors to
+/// [`AppError`]. Works under both the Actix runtime (API) and plain Tokio (worker).
+pub async fn run<F, T>(pool: &DbPool, f: F) -> Result<T, crate::utils::AppError>
+where
+    F: FnOnce(&mut PgConnection) -> Result<T, crate::utils::AppError> + Send + 'static,
+    T: Send + 'static,
+{
+    let pool = pool.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get()?;
+        f(&mut conn)
+    })
+    .await
+    .map_err(|e| crate::utils::AppError::Internal(format!("blocking task: {e}")))?
+}

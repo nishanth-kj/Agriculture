@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Weekly dependency-vulnerability scan even without code changes.
+    - cron: "17 3 * * 1"
 
 permissions:
   contents: read
@@ -32,6 +35,10 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/agriculture
+      # Integration tests create and drop a throwaway database per test.
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      JWT_SECRET: ci-only-jwt-secret-0123456789abcdef
+      AI_SERVICE_TOKEN: ci-only-service-token
       CARGO_TERM_COLOR: always
     steps:
       - uses: actions/checkout@v4
@@ -44,17 +51,29 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
-      - name: Smoke test against PostgreSQL (migrations + readiness)
+      - name: Unit + integration tests (real PostgreSQL)
+        run: cargo test
+      - name: Schema gate — Diesel baseline equals the Drizzle schema (#38)
+        env:
+          PSQL: docker exec -i ${{ job.services.postgres.id }} psql
+          PG_DUMP: docker exec -i ${{ job.services.postgres.id }} pg_dump
+        run: bash scripts/schema-diff.sh postgresql://postgres:postgres@localhost:5432
+      - name: Smoke test (migrations, readiness, OpenAPI)
         run: |
           cargo build --bin agriculture-api --bin worker-service
           ./target/debug/worker-service migrate
           PORT=4000 RUN_MIGRATIONS=true ./target/debug/agriculture-api &
           for i in $(seq 1 30); do
-            curl -fsS http://localhost:4000/health/ready && exit 0
+            curl -fsS http://localhost:4000/health/ready && break
             sleep 1
           done
-          echo "API never became ready" && exit 1
+          curl -fsS http://localhost:4000/health/ready
+          curl -fsS http://localhost:4000/api/v1/openapi.json -o openapi.json
+          test "$(grep -o '"/api/v1/' openapi.json | wc -l)" -gt 20
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: api/openapi.json
 
   ai:
     name: Django AI service (ai/)
@@ -68,7 +87,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Byte-compile all modules
-        run: python -m compileall -q agri_backend crop_rf crop_yield soil_fertility predictor utils
+        run: python -m compileall -q agri_backend crop_rf crop_yield soil_fertility predictor utils internal
+      # Contract tests patch inference, so only the web framework is needed (no TensorFlow).
+      - run: pip install "Django>=5.1.2" "djangorestframework>=3.15" "django-cors-headers>=4" python-dotenv whitenoise
+      - run: python manage.py check
+      - run: python manage.py test internal -v 2
+      - name: Lockfile matches pyproject
+        run: pip install uv && uv lock --check
 
   web:
     name: Next.js web (web/)
@@ -83,7 +108,27 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      # --ignore-scripts: postinstall runs DB migrations + seed (backlog TD-01)
-      - run: npm ci --ignore-scripts
+      - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint
+      - run: npm test
+
+  security:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    # Report-only until the existing advisory baseline is triaged (#45); then remove.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust advisories (cargo-audit)
+        working-directory: api
+        run: cargo install cargo-audit --locked --quiet && cargo audit
+      - name: npm advisories (production deps, high+)
+        working-directory: web
+        run: npm audit --omit=dev --audit-level=high
+      - name: Python advisories (pip-audit)
+        working-directory: ai
+        run: |
+          pip install uv pip-audit
+          uv export --frozen --no-hashes --no-emit-project > requirements.lock.txt
+          pip-audit -r requirements.lock.txt --disable-pip

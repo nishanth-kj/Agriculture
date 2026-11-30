@@ -21,7 +21,7 @@ flowchart LR
         XEN["@xenova/transformers\n(local LLM, lib/llm-engine.ts)"]
     end
 
-    subgraph Django["Django 5 + DRF (api/)"]
+    subgraph Django["Django 5 + DRF (ai/)"]
         ML["crop_rf / crop_yield / soil_fertility\nsklearn + Keras models"]
         PRED["predictor\nGemini 2.0 Flash / GPT-2"]
         SQLITE[("SQLite\n(unused by domain)")]
@@ -46,9 +46,9 @@ Key observation: **there are two backends today**. Next.js route handlers own us
 inventory, soil records and workers in PostgreSQL. Django is a stateless ML/AI inference service
 with no authentication. AI calls to Gemini exist in **both** codebases.
 
-## 2. Backend — Django (`api/`)
+## 2. Backend — Django (`ai/`)
 
-Stack: Python ≥3.12, Django ≥5.1, DRF, gunicorn (1 worker, 4 threads) — [api/pyproject.toml](../../api/pyproject.toml), [api/Dockerfile](../../api/Dockerfile).
+Stack: Python ≥3.12, Django ≥5.1, DRF, gunicorn (1 worker, 4 threads) — [api/pyproject.toml](../../ai/pyproject.toml), [api/Dockerfile](../../ai/Dockerfile).
 
 ### 2.1 Routes
 
@@ -69,7 +69,7 @@ Stack: Python ≥3.12, Django ≥5.1, DRF, gunicorn (1 worker, 4 threads) — [a
 | POST | `/api/prediction/pest-predict/` | `PestPredictionAPIView` | none | Gemini pest JSON |
 | * | `/api-auth/` | DRF browsable login | session | unused |
 
-Sources: [api/agri_backend/urls.py](../../api/agri_backend/urls.py), [api/crop_rf/urls.py](../../api/crop_rf/urls.py), [api/crop_yield/urls.py](../../api/crop_yield/urls.py), [api/soil_fertility/urls.py](../../api/soil_fertility/urls.py), [api/predictor/urls.py](../../api/predictor/urls.py).
+Sources: [api/agri_backend/urls.py](../../ai/agri_backend/urls.py), [api/crop_rf/urls.py](../../ai/crop_rf/urls.py), [api/crop_yield/urls.py](../../ai/crop_yield/urls.py), [api/soil_fertility/urls.py](../../ai/soil_fertility/urls.py), [api/predictor/urls.py](../../ai/predictor/urls.py).
 
 ### 2.2 ML models and artifacts
 
@@ -83,13 +83,13 @@ Sources: [api/agri_backend/urls.py](../../api/agri_backend/urls.py), [api/crop_r
 | Pest prediction | Gemini `gemini-2.0-flash` | `google-genai` | free text prompt, regex-parsed JSON |
 | Legacy text gen | GPT-2 (HF download at image build) | transformers/torch | free text |
 
-Models are lazily cached in-process by `ModelService` — [api/utils/models.py](../../api/utils/models.py). 17 binary/CSV artifacts are committed to git.
+Models are lazily cached in-process by `ModelService` — [api/utils/models.py](../../ai/utils/models.py). 17 binary/CSV artifacts are committed to git.
 
 ### 2.3 Persistence and configuration
 
-- Database: SQLite at `api/db.sqlite3`; no domain models (all `models.py` empty) — [api/agri_backend/settings.py:93](../../api/agri_backend/settings.py#L93).
-- Env: `SECRET_KEY`, `DEBUG`, `GEMINI_API_KEY`, `USE_GPU` — [api/.env.example](../../api/.env.example).
-- Response envelope `{status, message, data, error}` — [api/utils/response.py](../../api/utils/response.py).
+- Database: SQLite at `ai/db.sqlite3`; no domain models (all `models.py` empty) — [api/agri_backend/settings.py:93](../../ai/agri_backend/settings.py#L93).
+- Env: `SECRET_KEY`, `DEBUG`, `GEMINI_API_KEY`, `USE_GPU` — [api/.env.example](../../ai/.env.example).
+- Response envelope `{status, message, data, error}` — [api/utils/response.py](../../ai/utils/response.py).
 
 ## 3. Frontend + BFF — Next.js (`web/`)
 
@@ -137,7 +137,7 @@ Migrations and seeding run in `npm postinstall` — [web/package.json](../../web
 
 | Integration | Where | Secret handling |
 |---|---|---|
-| Google Gemini | `web/app/api/chat`, `web/app/api/farmer/prediction`, `api/predictor/run.py` | server env `GEMINI_API_KEY` (two copies) |
+| Google Gemini | `web/app/api/chat`, `web/app/api/farmer/prediction`, `ai/predictor/run.py` | server env `GEMINI_API_KEY` (two copies) |
 | data.gov.in market prices | browser, [web/app/dashboard/farmer/page.tsx:110](../../web/app/dashboard/farmer/page.tsx#L110) | `NEXT_PUBLIC_DATA_GOV_API_KEY` — **shipped to the browser** |
 | Local LLM (Xenova deepseek-3b) | [web/lib/llm-engine.ts](../../web/lib/llm-engine.ts) | n/a — multi-GB model in a web process |
 | Google Maps / Leaflet | dashboard components | |

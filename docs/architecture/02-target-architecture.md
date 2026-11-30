@@ -15,19 +15,20 @@ flowchart LR
         API["Rust API — Actix Web\n/v1/*  auth, RBAC, validation"]
     end
 
-    subgraph Core["Rust services (same binary, separate modules)"]
-        DOM["Domain modules\nfarms, plots, seasons, tasks,\nsoil, inventory, finance"]
-        JOBS["Job service\nsubmit / status / result"]
-        SCHED["Scheduler\nleader-elected via PG advisory lock"]
-        AIGW["AI gateway client\ntimeouts, capacity limiter"]
+    subgraph Core["api/ — Rust crate (agriculture-api binary)"]
+        DOM["Domain services\nfarms, plots, seasons, tasks,\nsoil, inventory, finance"]
+        JOBS["JobQueueService\nenqueue / status / result"]
+    end
+
+    subgraph Workers["api/ — worker-service binary (scalable)"]
+        WRK["AI job workers\nFOR UPDATE SKIP LOCKED"]
+        SCHED["Scheduler + lease sweeper\nleader via PG advisory lock"]
     end
 
     PG[("PostgreSQL\nsource of truth:\ndomain, jobs, schedules, audit")]
-    REDIS[("Redis — optional\ncache, queue, rate-limit")]
 
-    subgraph Internal["Internal network only"]
+    subgraph Internal["ai/ — internal network only"]
         DJ["Django AI/ML service\n/internal/v1/infer/*"]
-        WRK["Django workers\n(consume queue)"]
         LLM["Gemini / local models"]
     end
 
@@ -35,26 +36,24 @@ flowchart LR
     AND --> API
     API --> DOM --> PG
     API --> JOBS --> PG
+    WRK -->|claim lease| PG
     SCHED --> PG
-    SCHED --> JOBS
-    JOBS -. "enqueue when Redis healthy" .-> REDIS
-    REDIS -. consume .-> WRK
-    JOBS -->|"sync fallback\n(bounded)"| AIGW --> DJ
-    WRK --> PG
+    WRK -->|"HTTP, outside DB txn"| DJ
+    JOBS -->|"?wait=true, bounded"| DJ
     DJ --> LLM
-    WRK --> LLM
-    API -. cache .-> REDIS
 ```
+
+The crate layout mirrors the in-house Post-Board project: `config.rs`, `db.rs`, `constants/`,
+`controllers/`, `services/`, `models/{dtos,entities}`, `guards/`, `decorators/`, `utils/`, `schema.rs`.
 
 ## 2. Boundaries and data ownership
 
 | Component | Owns | Exposes | Must not |
 |---|---|---|---|
-| Rust API | All domain tables, `job`, `job_attempt`, `schedule`, `schedule_run`, `audit_log`, schema migrations | Public `/v1` REST + OpenAPI | Run CPU/GPU inference |
-| Django AI | Model artifacts, model registry metadata, inference code, prompts | `/internal/v1/*` (service-token auth, internal network only) | Own domain data; write any table except `job_result` rows for jobs it was handed |
-| Next.js | UI state only | Pages | Talk to PostgreSQL, Django, or LLM providers directly |
-| Android | Local offline store + sync queue | — | Talk to anything but `/v1` |
-| Redis | Nothing durable | Cache / queue / rate-limit counters | Be the only copy of any job or schedule |
+| Rust API + workers (`api/`) | All domain tables, `jobs`, `schedules`, `schedule_runs`, `audit_logs`, schema migrations | Public `/v1` REST + OpenAPI | Run CPU/GPU inference |
+| Django AI (`ai/`) | Model artifacts, model metadata, inference code, prompts | `/internal/v1/*` (service-token auth, internal network only) | Own or write domain data (it is stateless; Rust stores results) |
+| Next.js (`web/`) | UI state only | Pages | Talk to PostgreSQL, Django, or LLM providers directly |
+| Android (`mobile/`) | Local offline store + sync queue | — | Talk to anything but `/v1` |
 
 ## 3. Request flows
 
@@ -62,25 +61,27 @@ flowchart LR
 
 **AI job** (e.g. soil fertility, pest diagnosis):
 
-1. `POST /v1/jobs` with `Idempotency-Key`. Rust validates, checks RBAC and writes `job(status=queued)` to PG.
-2. If Redis is healthy **and** the job type is async-eligible → push job id to the queue, return `202 {job_id}`.
-3. Otherwise → if the type allows sync fallback and the capacity limiter has a slot → call Django `/internal/v1/infer/{type}` with a deadline, store the result, return `200 {job}`.
-4. Otherwise → `503` with `Retry-After` and the persisted `job_id` (state `deferred`). The reconciler re-dispatches deferred jobs when the queue recovers. Nothing is dropped.
-5. Clients poll `GET /v1/jobs/{id}` (or receive a notification). Results are the same shape whether they came from async or sync execution.
+1. `POST /v1/jobs` with `Idempotency-Key`. Rust validates, checks RBAC and inserts `jobs(status=PENDING)`.
+2. Default: return `202 {job}`. A `worker-service` instance claims it with `FOR UPDATE SKIP LOCKED`,
+   calls Django outside the transaction, heartbeats, and stores the result (`COMPLETED`) or schedules a
+   retry with backoff (`DEAD` after `max_attempts`).
+3. `?wait=true` on a `sync_allowed` type: if the in-process limiter has a slot, the API leases the job
+   itself, calls Django with a deadline and returns `200 {job}` with the result. If the limiter is full,
+   it falls back to step 2 (`202`). Nothing is dropped.
+4. Clients poll `GET /v1/jobs/{id}`. Results have the same shape whichever path ran them.
 
-**Scheduled work** — one Rust instance holds a PostgreSQL advisory lock as scheduler leader; due `schedule` rows become `job` rows with a deterministic idempotency key `(schedule_id, fire_time)`, so duplicates are impossible across instances.
+**Scheduled work** — one worker holds a PostgreSQL advisory lock as scheduler leader. Due `schedules`
+become `jobs` with the deterministic idempotency key `(schedule_id, fire_time)`, so duplicates are
+impossible across instances. The same worker sweeps expired leases back to `PENDING`.
 
-## 4. Redis degraded mode
+## 4. No Redis
 
-| Concern | Redis up | Redis down |
-|---|---|---|
-| Cache read | hit/miss | always miss (no error) |
-| Cache write | write with TTL | no-op |
-| Job dispatch | enqueue | bounded sync fallback or `deferred` + 503 |
-| Rate limit | Redis counters | in-process token bucket (per instance) |
-| Scheduler | unaffected (PG) | unaffected (PG) |
+PostgreSQL is the queue ([ADR-0005](adr/0005-async-jobs-redis-optional.md)), so there is no broker to
+degrade. Rate limiting uses an in-process token bucket per instance; caching, where needed, is
+in-process with a TTL and never the source of truth.
 
-Config: `REDIS_URL` (unset ⇒ disabled), `REDIS_MODE=disabled|optional|required`, `JOB_SYNC_FALLBACK=true`, `AI_SYNC_MAX_CONCURRENCY`, `AI_SYNC_TIMEOUT_MS`. Health is probed with a circuit breaker so a flapping Redis does not add latency to every request.
+Config: `DATABASE_URL`, `WORKER_CONCURRENCY`, `POLL_INTERVAL_MS`, `HEARTBEAT_INTERVAL_MS`,
+`LEASE_DURATION_SECONDS`, `AI_SERVICE_URL`, `AI_SERVICE_TOKEN`, `AI_SYNC_MAX_CONCURRENCY`, `AI_SYNC_TIMEOUT_MS`.
 
 ## 5. Roles
 

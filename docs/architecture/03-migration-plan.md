@@ -27,12 +27,12 @@ flowchart LR
 | Phase | Scope | Exit gate | Rollback |
 |---|---|---|---|
 | **P0b** | Fix SEC-01…SEC-06 in the current code ([04-backlog.md](04-backlog.md)) | Each fix has a regression test | Revert commit |
-| **P1** | `server/` Actix skeleton: config, `/health/*`, tracing, problem+json errors, OpenAPI; compose with Postgres + optional Redis; GitHub Actions CI for all three services | `docker compose up` green; CI green on PR | Nothing consumes it yet |
-| **P2** | `sqlx` baseline migration identical to Drizzle schema; remove migrate/seed from `postinstall` | Schema diff empty vs. Drizzle-migrated DB | Drizzle remains runnable |
+| **P1** | Move Django to `ai/`; Rust crate in `api/` with the Post-Board layout: config, Diesel pool, `/health/*`, problem+json errors, OpenAPI, `worker-service` binary; compose with Postgres; GitHub Actions CI for all services | `docker compose up` green; CI green on PR | Nothing consumes it yet |
+| **P2** | Diesel baseline migration identical to Drizzle schema; remove migrate/seed from `postinstall` | Schema diff empty vs. Drizzle-migrated DB | Drizzle remains runnable |
 | **P3** | `/v1/auth/*`, `/v1/me`, org/farm/membership tables, Argon2id with bcrypt upgrade, audit log; Next.js auth routes proxy to Rust | Login parity tests; role matrix tests (cross-farm denial) | Flag `AUTH_BACKEND=next` |
 | **P4** | Farms, plots, inventory, soil tests, workers, dashboards in Rust; Next.js handlers become proxies | Contract tests per endpoint; no unscoped queries (lint + test) | Per-route proxy flag |
 | **P5** | Django `/internal/v1/infer/*`, service auth, schema contracts, remove forms/GPT-2/unused deps, move Gemini calls from Next.js | Golden-output tests per task; image size reduced | Keep old public routes until P8 |
-| **P6** | `job` tables, Redis Streams dispatch, sync fallback with limits, reconciler | Tests pass with Redis on, off and killed mid-run | `REDIS_MODE=disabled` |
+| **P6** | `jobs` table, `FOR UPDATE SKIP LOCKED` workers, leases + heartbeat + sweeper, bounded `?wait=true` | Concurrency test: N workers, zero duplicate executions; worker killed mid-job is recovered | Stop `worker-service`; jobs wait as `PENDING` |
 | **P7** | Scheduler + first reminders | Two replicas never double-fire (test) | Disable schedules |
 | **P8** | Web calls `/v1` via generated typed client; Android native client (Kotlin) on `/v1` | E2E farmer journeys green on web + Android | Re-enable proxies |
 | **P9** | Farmer features prioritized in #49 | Per-feature acceptance in #49 | Feature flags |

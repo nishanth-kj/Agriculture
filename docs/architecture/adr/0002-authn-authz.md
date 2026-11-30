@@ -5,11 +5,13 @@
 - Issues: #37
 
 ## Context
+
 Today Next.js issues a 7-day HS256 JWT in a cookie. Roles FARMER/WORKER/ADMIN are global, stored in
 `user_role`. Role checks are written per route and are missing on some (`/api/admin/workers`), and
 some deletes are not scoped to the owner (`StockService.delete`). Django has no authentication at all.
 
 ## Decision
+
 - Rust issues **short-lived access tokens** (JWT, EdDSA, 15 min) and **rotating opaque refresh tokens**
   stored hashed in PostgreSQL (revocable, one per device). The web client uses httpOnly `Secure`
   `SameSite=Lax` cookies plus a CSRF token. Android sends `Authorization: Bearer` and keeps the refresh
@@ -25,11 +27,13 @@ some deletes are not scoped to the owner (`StockService.delete`). Django has no 
 - Default deny: being authenticated grants nothing beyond `/v1/me`.
 
 ## Alternatives considered
+
 - **External identity provider** (Keycloak, Auth0, Cognito): more features, but adds an operated
   dependency and cost. Revisit if SSO or phone-OTP at scale is needed.
 - **Keep global roles**: cannot express "manager on farm A, worker on farm B".
 
 ## Consequences
+
 - Existing users are migrated: FARMER → `farm_owner` of an auto-created default organization and farm;
   WORKER → `field_worker` on the farm of the recruiting user (`user.parent_user_id`); ADMIN → `org_admin`.
 - All existing sessions are invalidated at cutover, so users must log in again.

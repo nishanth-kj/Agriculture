@@ -99,7 +99,7 @@ export default function DocsPage() {
                                     <ul className="list-disc list-inside text-sm text-gray-600 space-y-1">
                                         <li>Python 3.12+ Required</li>
                                         <li>Uses <code>uv</code> for package management</li>
-                                        <li><code>cd api && uv sync</code></li>
+                                        <li><code>cd ai && uv sync</code></li>
                                         <li><code>python manage.py runserver</code></li>
                                     </ul>
                                 </div>

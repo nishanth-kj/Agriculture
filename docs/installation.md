@@ -49,7 +49,7 @@ The backend uses `uv` for fast package management, but standard `pip` works as w
 
 1.  **Navigate to the API Directory**
     ```bash
-    cd api
+    cd ai
     ```
 
 2.  **Create Virtual Environment and Install Dependencies**
@@ -117,7 +117,7 @@ The backend uses `uv` for fast package management, but standard `pip` works as w
 
 ## Environment Variables
 
-### Backend (`api/.env`)
+### Backend (`ai/.env`)
 
 Create an `.env` file from the template:
 ```bash
@@ -149,5 +149,5 @@ cp .env.example .env
 
 -   **Port Conflicts**: Ensure ports `3000` (frontend) and `8000` (backend) are free.
 -   **Database Issues**: If using SQLite (default for dev), ensure the file permissions are correct. For PostgreSQL, check your `DATABASE_URL` in `.env`.
--   **Missing Models**: If you see errors about missing `.pkl` files, ensure the model files are present in `api/crop_rf/static/models/`.
--   **Gemini API**: If AI prediction features fail, verify your `GEMINI_API_KEY` is set correctly in `api/.env`.
+-   **Missing Models**: If you see errors about missing `.pkl` files, ensure the model files are present in `ai/crop_rf/static/models/`.
+-   **Gemini API**: If AI prediction features fail, verify your `GEMINI_API_KEY` is set correctly in `ai/.env`.

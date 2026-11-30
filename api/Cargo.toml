@@ -1,0 +1,40 @@
+[package]
+name = "agriculture-api"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+default-run = "agriculture-api"
+description = "Public REST API for the Agriculture platform (Actix Web + Diesel + PostgreSQL)"
+license = "MIT"
+
+[lib]
+name = "agriculture_api"
+path = "src/lib.rs"
+
+[[bin]]
+name = "agriculture-api"
+path = "src/main.rs"
+
+[[bin]]
+name = "worker-service"
+path = "src/worker_main.rs"
+
+[dependencies]
+actix-web = { version = "4.9", features = ["cookies"] }
+actix-cors = "0.7"
+diesel = { version = "2.2", features = ["postgres", "r2d2", "chrono", "uuid", "serde_json"] }
+diesel_migrations = { version = "2.2", features = ["postgres"] }
+r2d2 = "0.8"
+tokio = { version = "1.43", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.11", features = ["v4", "serde"] }
+dotenvy = "0.15"
+utoipa = { version = "5.3", features = ["actix_extras", "chrono", "uuid"] }
+env_logger = "0.11"
+log = "0.4"
+thiserror = "2.0"
+
+[dev-dependencies]
+actix-rt = "2.10"

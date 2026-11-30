@@ -7,6 +7,6 @@
     "crop_yield/static/CropYield/models/model.h5": "7135b3b6939d1d4ab261bc4affe6f63f89af748eeea0e0007daaced20b445062",
     "crop_yield/static/CropYield/models/scaler.pkl": "c598da4f73d8fece44731788f684c4d3cd9562797fb1ae1bc8fd6b8aea289047",
     "soil_fertility/static/Models/soil_fertility_dl_model.h5": "c6c6b68b9dca62fc5d477ea01fbb4f853000511fcb04ae1d50d024e9f88948c7",
-    "soil_fertility/static/DataSets/Soil Fertility Data (Modified Data).csv": "72924047b30196fea03dd38d0845ede8b4191ec1a50a20bacc211708d73def7f"
+    "soil_fertility/static/DataSets/Soil Fertility Data (Modified Data).csv": "a0d31a4a0ffa00db170c06a5ec69cc0976a2490648d39f0424d6ca90818637bd"
   }
 }

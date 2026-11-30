@@ -1,0 +1,6 @@
+# Model artifacts and datasets are checksummed (ai/model_checksums.json, SEC-10):
+# never let git rewrite their line endings on checkout.
+*.pkl binary
+*.h5 binary
+*.keras binary
+ai/**/*.csv -text

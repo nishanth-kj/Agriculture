@@ -4,7 +4,7 @@ use actix_web::{test, web, App};
 
 use agriculture_api::controllers::{configure_app, AppStartTime};
 use agriculture_api::db::create_pool;
-use agriculture_api::services::HealthService;
+use agriculture_api::services::{HealthService, ReferenceService};
 
 /// Pool pointing at a port where nothing listens, so readiness must report 503
 /// without the test needing a real PostgreSQL.
@@ -17,6 +17,7 @@ macro_rules! app {
         test::init_service(
             App::new()
                 .app_data(web::Data::new(HealthService::new(unreachable_pool())))
+                .app_data(web::Data::new(ReferenceService::new()))
                 .app_data(web::Data::new(AppStartTime(Instant::now())))
                 .configure(configure_app),
         )
@@ -24,44 +25,72 @@ macro_rules! app {
     };
 }
 
+async fn get(uri: &str) -> (u16, String, serde_json::Value) {
+    let app = app!();
+    let resp = test::call_service(&app, test::TestRequest::get().uri(uri).to_request()).await;
+    let status = resp.status().as_u16();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .map(|v| v.to_str().unwrap_or_default().to_string())
+        .unwrap_or_default();
+    let body = test::read_body_json(resp).await;
+    (status, content_type, body)
+}
+
 #[actix_rt::test]
 async fn liveness_is_ok_without_database() {
-    let app = app!();
-    let resp = test::call_service(
-        &app,
-        test::TestRequest::get().uri("/health/live").to_request(),
-    )
-    .await;
-    assert_eq!(resp.status(), 200);
-    let body: serde_json::Value = test::read_body_json(resp).await;
+    let (status, _, body) = get("/health/live").await;
+    assert_eq!(status, 200);
     assert_eq!(body["status"], "ok");
 }
 
 #[actix_rt::test]
 async fn readiness_reports_unavailable_database() {
-    let app = app!();
-    let resp = test::call_service(
-        &app,
-        test::TestRequest::get().uri("/health/ready").to_request(),
-    )
-    .await;
-    assert_eq!(resp.status(), 503);
-    let body: serde_json::Value = test::read_body_json(resp).await;
+    let (status, _, body) = get("/health/ready").await;
+    assert_eq!(status, 503);
     assert_eq!(body["database"], "unavailable");
 }
 
 #[actix_rt::test]
-async fn openapi_document_lists_health_paths() {
-    let app = app!();
-    let resp = test::call_service(
-        &app,
-        test::TestRequest::get()
-            .uri("/v1/openapi.json")
-            .to_request(),
-    )
-    .await;
-    assert_eq!(resp.status(), 200);
-    let body: serde_json::Value = test::read_body_json(resp).await;
+async fn openapi_document_lists_paths() {
+    let (status, _, body) = get("/api/v1/openapi.json").await;
+    assert_eq!(status, 200);
     assert!(body["paths"]["/health/live"].is_object());
     assert!(body["paths"]["/health/ready"].is_object());
+    assert!(body["paths"]["/api/v1/reference/crops"].is_object());
+}
+
+#[actix_rt::test]
+async fn list_crops_paginates_and_filters() {
+    let (status, _, body) = get("/api/v1/reference/crops?search=an&limit=2&offset=1").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["limit"], 2);
+    assert_eq!(body["offset"], 1);
+    assert_eq!(body["items"].as_array().unwrap().len(), 2);
+    assert!(body["total"].as_i64().unwrap() >= 3);
+}
+
+#[actix_rt::test]
+async fn list_crops_rejects_invalid_limit_with_problem_json() {
+    let (status, content_type, body) = get("/api/v1/reference/crops?limit=500").await;
+    assert_eq!(status, 400);
+    assert_eq!(content_type, "application/problem+json");
+    assert_eq!(body["status"], 400);
+    assert!(body["detail"].as_str().unwrap().contains("limit"));
+}
+
+#[actix_rt::test]
+async fn malformed_query_type_is_problem_json() {
+    let (status, content_type, _) = get("/api/v1/reference/crops?limit=abc").await;
+    assert_eq!(status, 400);
+    assert_eq!(content_type, "application/problem+json");
+}
+
+#[actix_rt::test]
+async fn unknown_route_is_problem_json_404() {
+    let (status, content_type, body) = get("/api/v1/does-not-exist").await;
+    assert_eq!(status, 404);
+    assert_eq!(content_type, "application/problem+json");
+    assert_eq!(body["status"], 404);
 }

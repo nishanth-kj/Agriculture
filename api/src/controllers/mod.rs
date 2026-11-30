@@ -1,19 +1,47 @@
 pub mod docs_controller;
 pub mod health_controller;
+pub mod reference_controller;
 
-use actix_web::web;
+use actix_web::{error, web, HttpRequest};
 
 pub use docs_controller::configure as configure_docs;
 pub use health_controller::configure as configure_health;
 pub use health_controller::AppStartTime;
+pub use reference_controller::configure as configure_reference;
 
 use crate::constants::API_VERSION_PREFIX;
+use crate::utils::AppError;
 
 /// Registers every route. Shared by `main` and integration tests so they cannot drift.
 ///
 /// Operational endpoints (`/health/*`) live at the root for load balancers and
-/// orchestrators; versioned resources go under `/v1`.
+/// orchestrators; versioned resources go under `/api/v1`.
 pub fn configure_app(cfg: &mut web::ServiceConfig) {
-    cfg.configure(configure_health)
-        .service(web::scope(API_VERSION_PREFIX).configure(configure_docs));
+    cfg.app_data(web::QueryConfig::default().error_handler(query_error))
+        .app_data(web::JsonConfig::default().error_handler(json_error))
+        .app_data(web::PathConfig::default().error_handler(path_error))
+        .configure(configure_health)
+        .service(
+            web::scope(API_VERSION_PREFIX)
+                .configure(configure_docs)
+                .configure(configure_reference),
+        )
+        .default_service(web::to(not_found));
+}
+
+// Extractor failures are rendered as problem+json instead of Actix's plain-text default.
+fn query_error(err: error::QueryPayloadError, _: &HttpRequest) -> error::Error {
+    AppError::BadRequest(format!("invalid query string: {err}")).into()
+}
+
+fn json_error(err: error::JsonPayloadError, _: &HttpRequest) -> error::Error {
+    AppError::BadRequest(format!("invalid JSON body: {err}")).into()
+}
+
+fn path_error(err: error::PathError, _: &HttpRequest) -> error::Error {
+    AppError::BadRequest(format!("invalid path parameter: {err}")).into()
+}
+
+async fn not_found() -> Result<actix_web::HttpResponse, AppError> {
+    Err(AppError::NotFound("route"))
 }

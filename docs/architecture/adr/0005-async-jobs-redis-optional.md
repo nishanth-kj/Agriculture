@@ -24,7 +24,7 @@ project already runs a production queue on PostgreSQL `FOR UPDATE SKIP LOCKED` w
   expiry. Django inference is called **outside** that transaction.
 - Workers heartbeat while running. A sweeper returns jobs with expired leases to `PENDING`.
 - Retries use exponential backoff with jitter; after `max_attempts` the job moves to `DEAD`, visible to admins.
-- Idempotency: `POST /v1/jobs` takes `Idempotency-Key`. Repeating a pending, leased or completed key
+- Idempotency: `POST /api/v1/jobs` takes `Idempotency-Key`. Repeating a pending, leased or completed key
   returns the existing job.
 - **Sync path:** job types marked `sync_allowed` (for example a single soil-fertility prediction) may
   run inline when the caller asks for `?wait=true`, bounded by `AI_SYNC_MAX_CONCURRENCY` and

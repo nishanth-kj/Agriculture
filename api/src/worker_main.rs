@@ -9,19 +9,19 @@
 
 use std::process::ExitCode;
 
-use log::{error, info};
+use tracing::{error, info};
 
 use agriculture_api::config::AppConfig;
 use agriculture_api::db::{create_pool, run_migrations};
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    agriculture_api::utils::telemetry::init_tracing();
 
     let config = match AppConfig::from_env() {
         Ok(c) => c,
         Err(e) => {
-            error!("configuration error: {e}");
+            error!(error = %e, "configuration error");
             return ExitCode::FAILURE;
         }
     };
@@ -34,30 +34,32 @@ async fn main() -> ExitCode {
                 .await;
         return match result {
             Ok(Ok(n)) => {
-                info!("Database migrations applied: {n}");
+                info!(applied = n, "database migrations applied");
                 ExitCode::SUCCESS
             }
             Ok(Err(e)) => {
-                error!("failed to apply migrations: {e}");
+                error!(error = %e, "failed to apply migrations");
                 ExitCode::FAILURE
             }
             Err(e) => {
-                error!("migration task failed: {e}");
+                error!(error = %e, "migration task failed");
                 ExitCode::FAILURE
             }
         };
     }
 
     info!(
-        "Worker {} started (concurrency {}, poll {} ms). No job queues registered yet.",
-        config.worker_id, config.worker_concurrency, config.poll_interval_ms
+        worker_id = %config.worker_id,
+        concurrency = config.worker_concurrency,
+        poll_interval_ms = config.poll_interval_ms,
+        "worker started; no job queues registered yet"
     );
 
     if let Err(e) = shutdown_signal().await {
-        error!("failed to listen for shutdown signal: {e}");
+        error!(error = %e, "failed to listen for shutdown signal");
         return ExitCode::FAILURE;
     }
-    info!("Shutdown signal received, worker stopping.");
+    info!("shutdown signal received, worker stopping");
     ExitCode::SUCCESS
 }
 

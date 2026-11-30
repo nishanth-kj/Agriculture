@@ -12,7 +12,7 @@ flowchart LR
     end
 
     subgraph Public["Public ingress"]
-        API["Rust API — Actix Web\n/v1/*  auth, RBAC, validation"]
+        API["Rust API — Actix Web\n/api/v1/*  auth, RBAC, validation"]
     end
 
     subgraph Core["api/ — Rust crate (agriculture-api binary)"]
@@ -50,10 +50,10 @@ The crate layout mirrors the in-house Post-Board project: `config.rs`, `db.rs`, 
 
 | Component | Owns | Exposes | Must not |
 |---|---|---|---|
-| Rust API + workers (`api/`) | All domain tables, `jobs`, `schedules`, `schedule_runs`, `audit_logs`, schema migrations | Public `/v1` REST + OpenAPI | Run CPU/GPU inference |
+| Rust API + workers (`api/`) | All domain tables, `jobs`, `schedules`, `schedule_runs`, `audit_logs`, schema migrations | Public `/api/v1` REST + OpenAPI | Run CPU/GPU inference |
 | Django AI (`ai/`) | Model artifacts, model metadata, inference code, prompts | `/internal/v1/*` (service-token auth, internal network only) | Own or write domain data (it is stateless; Rust stores results) |
 | Next.js (`web/`) | UI state only | Pages | Talk to PostgreSQL, Django, or LLM providers directly |
-| Android (`mobile/`) | Local offline store + sync queue | — | Talk to anything but `/v1` |
+| Android (`mobile/`) | Local offline store + sync queue | — | Talk to anything but `/api/v1` |
 
 ## 3. Request flows
 
@@ -61,14 +61,14 @@ The crate layout mirrors the in-house Post-Board project: `config.rs`, `db.rs`, 
 
 **AI job** (e.g. soil fertility, pest diagnosis):
 
-1. `POST /v1/jobs` with `Idempotency-Key`. Rust validates, checks RBAC and inserts `jobs(status=PENDING)`.
+1. `POST /api/v1/jobs` with `Idempotency-Key`. Rust validates, checks RBAC and inserts `jobs(status=PENDING)`.
 2. Default: return `202 {job}`. A `worker-service` instance claims it with `FOR UPDATE SKIP LOCKED`,
    calls Django outside the transaction, heartbeats, and stores the result (`COMPLETED`) or schedules a
    retry with backoff (`DEAD` after `max_attempts`).
 3. `?wait=true` on a `sync_allowed` type: if the in-process limiter has a slot, the API leases the job
    itself, calls Django with a deadline and returns `200 {job}` with the result. If the limiter is full,
    it falls back to step 2 (`202`). Nothing is dropped.
-4. Clients poll `GET /v1/jobs/{id}`. Results have the same shape whichever path ran them.
+4. Clients poll `GET /api/v1/jobs/{id}`. Results have the same shape whichever path ran them.
 
 **Scheduled work** — one worker holds a PostgreSQL advisory lock as scheduler leader. Due `schedules`
 become `jobs` with the deterministic idempotency key `(schedule_id, fire_time)`, so duplicates are

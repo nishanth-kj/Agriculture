@@ -34,11 +34,16 @@ api/
 ## Run locally
 
 ```bash
-cp .env.example .env          # set DATABASE_URL
+cp .env.example .env          # set DATABASE_URL to your local PostgreSQL
 cargo run                     # http://localhost:4000
 ```
 
-Or start the whole stack from the repository root with `docker compose up --build`.
+Or start the whole stack from the repository root with `docker compose up --build`; containers connect to
+the PostgreSQL installed on the host through `host.docker.internal`.
+
+All responses carry an `x-request-id` header; logs are JSON (`LOG_FORMAT=pretty` for local reading).
+Errors are RFC 9457 `application/problem+json`. On SIGINT/SIGTERM the server stops accepting connections
+and gives in-flight requests 30 s to finish.
 
 ## Endpoints
 
@@ -46,8 +51,9 @@ Or start the whole stack from the repository root with `docker compose up --buil
 |---|---|
 | `GET /health/live` | Liveness (no dependencies) |
 | `GET /health/ready` | Readiness: 200 when PostgreSQL is reachable, otherwise 503 |
-| `GET /v1/openapi.json` | OpenAPI 3.1 document generated from the code |
-| `GET /v1/docs` | Swagger UI |
+| `GET /api/v1/openapi.json` | OpenAPI 3.1 document generated from the code |
+| `GET /api/v1/docs` | Swagger UI |
+| `GET /api/v1/reference/crops?search=&limit=&offset=` | Crops supported by the recommendation model (validated, paginated) |
 
 ## Checks
 

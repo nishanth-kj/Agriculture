@@ -164,17 +164,17 @@ A single-activity Java WebView shell that loads `http://10.0.2.2:3000` (emulator
 
 | Legacy capability | Current owner | Target owner | Target API (v1) |
 |---|---|---|---|
-| Register / login / logout / me / profile | Next.js routes | Rust | `/v1/auth/*`, `/v1/me` |
-| Roles FARMER/WORKER/ADMIN | Next.js + `user_role` | Rust RBAC, farm-scoped | `/v1/orgs/{id}/members` |
-| Worker management | Next.js `/api/admin/workers` | Rust | `/v1/farms/{id}/members` |
-| Inventory (stock) | Next.js `/api/farmer/inventory` | Rust | `/v1/farms/{id}/inventory` |
-| Soil records + fertility prediction | Next.js → Django | Rust (records) + Django (inference) | `/v1/farms/{id}/soil-tests`, job `soil.fertility` |
+| Register / login / logout / me / profile | Next.js routes | Rust | `/api/v1/auth/*`, `/api/v1/me` |
+| Roles FARMER/WORKER/ADMIN | Next.js + `user_role` | Rust RBAC, farm-scoped | `/api/v1/orgs/{id}/members` |
+| Worker management | Next.js `/api/admin/workers` | Rust | `/api/v1/farms/{id}/members` |
+| Inventory (stock) | Next.js `/api/farmer/inventory` | Rust | `/api/v1/farms/{id}/inventory` |
+| Soil records + fertility prediction | Next.js → Django | Rust (records) + Django (inference) | `/api/v1/farms/{id}/soil-tests`, job `soil.fertility` |
 | Crop + fertilizer recommendation | Django `/api/crop-rf/` | Rust → Django internal | job `crop.recommend` |
 | Crop yield prediction | Django `/api/crop-yield/` | Rust → Django internal | job `crop.yield` |
 | Yield/profit narrative (Gemini) | Django `/api/prediction/` + Next.js | Rust → Django internal | job `advisor.yield_narrative` |
 | Pest prediction (Gemini) | Django + Next.js `/api/farmer/prediction` | Rust → Django internal | job `pest.diagnose` |
-| Chat assistant | Next.js `/api/chat` | Rust → Django internal | `/v1/assistant/messages` |
-| Market prices | browser → data.gov.in | Rust integration + cache | `/v1/market/prices` |
-| Dashboards (admin/farmer/worker) | Next.js | Rust aggregates | `/v1/dashboards/*` |
+| Chat assistant | Next.js `/api/chat` | Rust → Django internal | `/api/v1/assistant/messages` |
+| Market prices | browser → data.gov.in | Rust integration + cache | `/api/v1/market/prices` |
+| Dashboards (admin/farmer/worker) | Next.js | Rust aggregates | `/api/v1/dashboards/*` |
 | HTML forms in Django (`/crop-rf/`, `/soil/`, …) | Django templates | **Retire** | — |
 | GPT-2 `/predictor/`, Xenova local LLM | Django, Next.js | **Retire** (replaced by AI service) | — |

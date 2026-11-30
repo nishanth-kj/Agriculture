@@ -1,8 +1,8 @@
 use actix_web::{web, HttpResponse};
 use utoipa::OpenApi;
 
-use crate::controllers::health_controller;
-use crate::models::dtos::{LivenessDto, ReadinessDto};
+use crate::controllers::{health_controller, reference_controller};
+use crate::models::dtos::{CropDto, LivenessDto, ReadinessDto};
 use crate::utils::ProblemDetails;
 
 /// OpenAPI document generated from handler annotations, so the spec cannot drift
@@ -13,9 +13,16 @@ use crate::utils::ProblemDetails;
         title = "Agriculture API",
         description = "Public REST API for the Agriculture platform. Errors use RFC 9457 problem+json."
     ),
-    paths(health_controller::live, health_controller::ready),
-    components(schemas(LivenessDto, ReadinessDto, ProblemDetails)),
-    tags((name = "Health", description = "Liveness and readiness probes"))
+    paths(
+        health_controller::live,
+        health_controller::ready,
+        reference_controller::list_crops
+    ),
+    components(schemas(LivenessDto, ReadinessDto, ProblemDetails, CropDto)),
+    tags(
+        (name = "Health", description = "Liveness and readiness probes"),
+        (name = "Reference", description = "Read-only reference data for client forms")
+    )
 )]
 pub struct ApiDoc;
 
@@ -42,7 +49,7 @@ const SWAGGER_HTML: &str = r##"<!DOCTYPE html>
   <script src="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui-bundle.js"></script>
   <script>
     window.onload = function () {
-      window.ui = SwaggerUIBundle({ url: "/v1/openapi.json", dom_id: "#swagger-ui", deepLinking: true });
+      window.ui = SwaggerUIBundle({ url: "/api/v1/openapi.json", dom_id: "#swagger-ui", deepLinking: true });
     };
   </script>
 </body>

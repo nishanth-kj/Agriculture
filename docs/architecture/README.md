@@ -10,6 +10,7 @@ Architecture baseline and decisions for the platform modernization epic
 | [02-target-architecture.md](02-target-architecture.md) | Target design, service boundaries, data ownership, job flow |
 | [03-migration-plan.md](03-migration-plan.md) | Phases, dependency graph, exit gates, rollback, risks |
 | [04-backlog.md](04-backlog.md) | Prioritized security issues, bugs and technical debt |
+| [05-issue-traceability.md](05-issue-traceability.md) | Status of every sub-issue (#35–#50), acceptance evidence, and deviations |
 
 ## Architecture Decision Records
 

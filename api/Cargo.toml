@@ -32,9 +32,15 @@ chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.11", features = ["v4", "serde"] }
 dotenvy = "0.15"
 utoipa = { version = "5.3", features = ["actix_extras", "chrono", "uuid"] }
-env_logger = "0.11"
-log = "0.4"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-actix-web = "0.7"
 thiserror = "2.0"
+
+# Keep local build output small (no debug info, no incremental cache).
+[profile.dev]
+debug = 0
+incremental = false
 
 [dev-dependencies]
 actix-rt = "2.10"

@@ -75,7 +75,7 @@ impl ResponseError for AppError {
 
     fn error_response(&self) -> HttpResponse {
         if let AppError::Internal(detail) = self {
-            log::error!("internal error: {detail}");
+            tracing::error!(detail = %detail, "internal error");
         }
         HttpResponse::build(self.status_code())
             .insert_header(ContentType(mime_problem_json()))

@@ -17,13 +17,13 @@ AgriTech is an agriculture platform with:
 ### Option 1: Docker
 
 ```bash
-docker compose up --build
+docker compose up --build   # needs PostgreSQL running on the host (see below)
 ```
 
 - Web: `http://localhost:3000`
-- Rust API: `http://localhost:4000` (docs at `/v1/docs`, health at `/health/ready`)
+- Rust API: `http://localhost:4000` (docs at `/api/v1/docs`, health at `/health/ready`)
 - Django AI service: `http://localhost:8000`
-- PostgreSQL: `localhost:5432` (no Redis; PostgreSQL is also the job queue)
+- PostgreSQL: **not in Docker** — uses the PostgreSQL server installed on your machine (`localhost:5432`, database `agriculture`). Create it once with `psql -U postgres -c "create database agriculture"`. No Redis; PostgreSQL is also the job queue.
 
 ### Option 2: Manual
 

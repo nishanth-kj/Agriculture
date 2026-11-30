@@ -1,0 +1,26 @@
+/// Crops supported by the crop-recommendation model, in model label order
+/// (source: `ai/crop_rf/views.py` `crop_dict`, labels 1–22).
+pub const SUPPORTED_CROPS: &[&str] = &[
+    "Rice",
+    "Maize",
+    "Jute",
+    "Cotton",
+    "Coconut",
+    "Papaya",
+    "Orange",
+    "Apple",
+    "Muskmelon",
+    "Watermelon",
+    "Grapes",
+    "Mango",
+    "Banana",
+    "Pomegranate",
+    "Lentil",
+    "Blackgram",
+    "Mungbean",
+    "Mothbeans",
+    "Pigeonpeas",
+    "Kidneybeans",
+    "Chickpea",
+    "Coffee",
+];

@@ -24,7 +24,7 @@ some deletes are not scoped to the owner (`StockService.delete`). Django has no 
 - Permissions are a static role→permission table in code (for example `farm.finance.read`), checked by
   one `authorize(actor, permission, resource)` function. Repositories always filter by the actor's scopes.
 - Role grants and revocations, data exports and privileged access write `audit_log` rows.
-- Default deny: being authenticated grants nothing beyond `/v1/me`.
+- Default deny: being authenticated grants nothing beyond `/api/v1/me`.
 
 ## Alternatives considered
 

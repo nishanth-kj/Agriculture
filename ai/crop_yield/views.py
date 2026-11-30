@@ -11,9 +11,6 @@ def index(request):
     crops = sorted(df['crop'].dropna().unique())
     seasons = sorted(df['season'].dropna().unique())
     states = sorted(df['state'].dropna().unique())
-    print(crops)
-    print(seasons)
-    print(states)
     return render(request, 'CropYield/index.html', {
         'crops': crops,
         'seasons': seasons,
@@ -73,9 +70,9 @@ class CropYieldAPIView(APIView):
             data = serializer.validated_data
 
             try:
-                model = ModelService.get_model('cropyield_model', os.path.join(MODEL_DIR, 'model.h5'), loader_type='keras')
-                scaler = ModelService.get_model('cropyield_scaler', os.path.join(MODEL_DIR, 'scaler.pkl'))
-                encoders = ModelService.get_model('cropyield_encoders', os.path.join(MODEL_DIR, 'encoders.pkl'))
+                model = ModelService.require_model('cropyield_model', os.path.join(MODEL_DIR, 'model.h5'), loader_type='keras')
+                scaler = ModelService.require_model('cropyield_scaler', os.path.join(MODEL_DIR, 'scaler.pkl'))
+                encoders = ModelService.require_model('cropyield_encoders', os.path.join(MODEL_DIR, 'encoders.pkl'))
 
                 crop = data["crop"].strip().title()
                 season = data["season"].strip().title()

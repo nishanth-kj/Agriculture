@@ -16,16 +16,11 @@ _nb_model = None
 _rf_model = None
 
 def get_rf_models():
-    global _nb_model, _rf_model
-    if _nb_model is None:
-        print(f"Lazy loading crop_rf models from {MODEL_PATH}...")
-        try:
-            _nb_model = pickle.load(open(os.path.join(MODEL_PATH, 'naive_bayes_model.pkl'), 'rb'))
-            _rf_model = pickle.load(open(os.path.join(MODEL_PATH, 'random_forest_model.pkl'), 'rb'))
-            print("  Models loaded successfully.")
-        except Exception as e:
-            print("❌ Error loading models:", e)
-    return _nb_model, _rf_model
+    # Integrity-checked loads (SEC-10); (None, None) when unavailable.
+    from utils.models import ModelService
+    nb = ModelService.get_model('nb_model', os.path.join(MODEL_PATH, 'naive_bayes_model.pkl'))
+    rf = ModelService.get_model('rf_model', os.path.join(MODEL_PATH, 'random_forest_model.pkl'))
+    return nb, rf
 
 # Crop and Fertilizer label mappings
 crop_dict = {
@@ -88,8 +83,8 @@ class CropFertilizerPredictAPI(APIView):
             data = serializer.validated_data
             try:
                 # Use ModelService as in the original API
-                nb_model = ModelService.get_model('nb_model', os.path.join(MODEL_PATH, 'naive_bayes_model.pkl'))
-                rf_model = ModelService.get_model('rf_model', os.path.join(MODEL_PATH, 'random_forest_model.pkl'))
+                nb_model = ModelService.require_model('nb_model', os.path.join(MODEL_PATH, 'naive_bayes_model.pkl'))
+                rf_model = ModelService.require_model('rf_model', os.path.join(MODEL_PATH, 'random_forest_model.pkl'))
                 
                 import numpy as np
                 features = np.array([[data['N'], data['P'], data['K'], data['ph']]])

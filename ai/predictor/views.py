@@ -91,8 +91,6 @@ class CropPredictionAPIView(APIView):
             from .run import run
             #response_text = generate_yield_prediction(prompt)
             response_text = run(prompt) 
-            print("\n=== Prompt Sent to Gemini ===\n", prompt)
-            print("\n=== Gemini Response ===\n", response_text)
         except Exception as e:
             return ApiResponse.error(str(e), status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
@@ -140,12 +138,10 @@ class PestPredictionAPIView(APIView):
              # Using the same run function or direct model access
              from .run import run
              response_text = run(prompt)
-             print("\n=== Pest Prompt Sent ===\n", prompt)
-             print("\n=== Gemini Response ===\n", response_text)
              
              try:
                  # Extract JSON block if run() returns markdown
-                 match = re.search(r'\{[\s\S]*?\}', response_text)
+                 match = re.search(r'\{[\s\S]*\}', response_text)
                  if match:
                      json_str = match.group(0)
                      parsed_data = json.loads(json_str)

@@ -11,7 +11,7 @@ def predict_soil_view(request):
         form_data = {field: float(request.POST.get(field)) for field in FIELDS}
         try:
             import requests
-            soil_api_url = settings.BASE_API_URL + "/api/soil/"
+            soil_api_url = settings.BASE_API_URL + "/api/soil-fertility/"
             response = requests.post(soil_api_url, json=form_data)
             if response.status_code == 200:
                 result = response.json()
@@ -45,14 +45,16 @@ def get_fitted_scaler():
         from pandas import read_csv
         from sklearn.preprocessing import StandardScaler
         _scaler = StandardScaler()
-        print("Lazy fitting soil fertility scaler...")
         try:
-            df = read_csv('soil_fertility/static/DataSets/Soil Fertility Data (Modified Data).csv')
+            from utils.models import verify_artifact
+            csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'DataSets', 'Soil Fertility Data (Modified Data).csv')
+            verify_artifact(csv_path)
+            df = read_csv(csv_path)
             X = df.drop(columns=['fertility'])
             _scaler.fit(X)
             _scaler_fitted = True
         except Exception as e:
-            print(f"Warning: Could not fit scaler: {e}")
+            raise RuntimeError(f"soil scaler unavailable: {e}") from e
     return _scaler
 
 # Map prediction index to label
@@ -68,7 +70,7 @@ class SoilFertilityPredictAPI(APIView):
                 input_data = np.array([[serializer.validated_data[key] for key in serializer.fields]])
                 scaled = fitted_scaler.transform(input_data)
                 
-                model = ModelService.get_model('soil_model', MODEL_PATH, loader_type='keras')
+                model = ModelService.require_model('soil_model', MODEL_PATH, loader_type='keras')
                 prediction = model.predict(scaled)
                 predicted_class = np.argmax(prediction, axis=1)[0]
                 return ApiResponse.success({

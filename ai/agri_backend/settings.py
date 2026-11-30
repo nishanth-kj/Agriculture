@@ -22,8 +22,15 @@ load_dotenv()
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv("SECRET_KEY", "")
 if not SECRET_KEY:
-    # Local development only; production must set SECRET_KEY (see .env.example).
-    SECRET_KEY = "dev-only-insecure-secret-key"
+    import sys
+    # Allowed only for development, tests and build-time commands that serve nothing.
+    if os.getenv("DEBUG", "False").lower() == "true" or (
+        len(sys.argv) > 1 and sys.argv[1] in {"test", "check", "collectstatic"}
+    ):
+        SECRET_KEY = "dev-only-insecure-secret-key"
+    else:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured("SECRET_KEY must be set in production (SEC-05)")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"

@@ -40,6 +40,12 @@ def _soil_scaler_fitted():
         csv = os.path.join(base, "soil_fertility", "static", "DataSets", "Soil Fertility Data (Modified Data).csv")
         if not os.path.exists(csv):
             raise ModelUnavailable("soil training data missing")
+        from utils.models import ArtifactIntegrityError, verify_artifact
+
+        try:
+            verify_artifact(csv)
+        except ArtifactIntegrityError as e:
+            raise ModelUnavailable(str(e)) from e
         df = read_csv(csv)
         scaler = StandardScaler()
         scaler.fit(df.drop(columns=["fertility"]))

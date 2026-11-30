@@ -107,19 +107,11 @@ export default function FarmerDashboardPage() {
 
   const fetchPrices = useCallback(async () => {
     try {
-      const DATA_GOV_API_KEY = process.env.NEXT_PUBLIC_DATA_GOV_API_KEY;
-      if (!DATA_GOV_API_KEY) return;
-      const url = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${encodeURIComponent(DATA_GOV_API_KEY)}&format=json&limit=10`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const prices: MarketPriceEntry[] = data.records.map((entry: Record<string, string>) => ({
-        commodity: entry["commodity"],
-        value: parseFloat(entry["modal_price"] || entry["min_price"] || "0"),
-        state: entry["state"],
-        market: entry["market"],
-        variety: entry["variety"],
-        arrival_date: entry["arrival_date"]
-      }));
+      // Key stays server-side; see app/api/market-prices/route.ts (SEC-04).
+      const res = await fetch("/api/market-prices");
+      if (!res.ok) return;
+      const data: { records: MarketPriceEntry[] } = await res.json();
+      const prices: MarketPriceEntry[] = data.records;
       setMarketPrices(prices);
     } catch {
       console.error("Failed to fetch price data");

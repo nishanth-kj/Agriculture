@@ -1,12 +1,13 @@
-use std::env;
-use std::fs;
-use std::path::{Path, PathBuf};
-
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
 
+    // Windows only: link libpq from a local PostgreSQL install (16-18).
     #[cfg(target_os = "windows")]
     {
+        use std::env;
+        use std::fs;
+        use std::path::{Path, PathBuf};
+
         let candidates = [
             r"C:\Program Files\PostgreSQL\17",
             r"C:\Program Files\PostgreSQL\18",

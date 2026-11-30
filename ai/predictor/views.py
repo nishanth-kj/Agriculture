@@ -1,5 +1,4 @@
 from django.http import JsonResponse
-from .gpt_engine import generate_yield_prediction
 import json
 
 def predict_crop(request):
@@ -23,7 +22,8 @@ def predict_crop(request):
             f"What is the estimated crop yield, profit, and how to grow it?"
         )
 
-        result = generate_yield_prediction(prompt)
+        from .run import run
+        result = run(prompt)
         return JsonResponse({"response": result})
     return JsonResponse({"error": "POST request required."}, status=400)
 

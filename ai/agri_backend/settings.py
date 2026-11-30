@@ -20,16 +20,26 @@ load_dotenv()
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("SECRET_KEY", "replace-with-env-secret")
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+if not SECRET_KEY:
+    # Local development only; production must set SECRET_KEY (see .env.example).
+    SECRET_KEY = "dev-only-insecure-secret-key"
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"
-CORS_ALLOW_ALL_ORIGINS = True
-CORS_ALLOW_CREDENTIALS = True
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '*']
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",  # React/Next.js dev server
-]
+def _csv(name, default):
+    return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
+
+
+# Shared secret required by /internal/v1/* (ADR-0004). Must match AI_SERVICE_TOKEN in api/.env.
+AI_SERVICE_TOKEN = os.getenv("AI_SERVICE_TOKEN", "")
+
+# The legacy public routes are still called by old web pages until phase P10, so CORS
+# stays permissive by default; set CORS_ALLOW_ALL_ORIGINS=false once they are retired.
+CORS_ALLOW_ALL_ORIGINS = os.getenv("CORS_ALLOW_ALL_ORIGINS", "true").lower() == "true"
+CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOWED_ORIGINS = _csv("CORS_ALLOWED_ORIGINS", "http://localhost:3000")
+ALLOWED_HOSTS = _csv("ALLOWED_HOSTS", "localhost,127.0.0.1,ai,*")
 
 
 # Application definition
@@ -48,6 +58,7 @@ INSTALLED_APPS = [
     "soil_fertility",
     'corsheaders',
     'predictor',
+    'internal',
 ]
 
 MIDDLEWARE = [

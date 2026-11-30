@@ -1,60 +1,42 @@
-# Use a lightweight Python base image with Python 3.12
+# Internal AI/ML service (ADR-0004). Model artifacts are committed under */static/, so the
+# image needs no download step. GPT-2/torch/transformers were removed in P5 (#41).
 FROM python:3.12-slim
 
-# Copy uv from the official image
-# Install uv via pip
-# Install uv via pip
-RUN pip install uv
-# Default to CPU; can be overridden at runtime
-ENV USE_GPU=false
-# Increase timeout for downloading large dependencies (like torch/cuda)
-ENV UV_HTTP_TIMEOUT=1200
-# Suppress warning about hardlinks during build
-ENV UV_LINK_MODE=copy
-# Set HuggingFace cache directory
-ENV HF_HOME=/app/.cache/huggingface
-# Compile python bytecode for faster startup
-ENV UV_COMPILE_BYTECODE=1
+RUN pip install --no-cache-dir uv
 
-# Set working directory
+ENV USE_GPU=false \
+    UV_HTTP_TIMEOUT=1200 \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    UV_PROJECT_ENVIRONMENT=/venv \
+    PATH="/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1
+
 WORKDIR /app
 
-# Set location for the virtual environment
-ENV UV_PROJECT_ENVIRONMENT=/venv
-# Update PATH to use the virtual environment
-ENV PATH="/venv/bin:$PATH"
-
-# Copy dependency definition
 COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-install-project
 
-# Install dependencies using uv
-# Use --frozen to respect lockfile
-RUN uv sync --frozen
-
-# Copy the entire app code into the container
 COPY . .
-
-# Pre-download models to avoid timeouts on Render
-RUN python download_models.py
-
-# Collect static files
 RUN python manage.py collectstatic --noinput
 
-# Expose the port that Django will run on
+# Run as an unprivileged user.
+RUN useradd --uid 1001 --create-home agri && chown -R agri /app
+USER agri
+
 EXPOSE 8000
 
-# Optimization for Render: Prevent OOM and ensure port binds quickly
-ENV TF_CPP_MIN_LOG_LEVEL=3
-ENV TF_ENABLE_ONEDNN_OPTS=0
-ENV MALLOC_TRIM_THRESHOLD_=100000
+# Keep TensorFlow small enough for 512 MB-1 GB instances.
+ENV TF_CPP_MIN_LOG_LEVEL=3 \
+    TF_ENABLE_ONEDNN_OPTS=0 \
+    MALLOC_TRIM_THRESHOLD_=100000 \
+    TF_NUM_INTEROP_THREADS=1 \
+    TF_NUM_INTRAOP_THREADS=1 \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1
 
-# Thread pinning to reduce memory overhead and contention
-ENV TF_NUM_INTEROP_THREADS=1
-ENV TF_NUM_INTRAOP_THREADS=1
-ENV OMP_NUM_THREADS=1
-ENV MKL_NUM_THREADS=1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD python -c "import urllib.request,os; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\",\"8000\")}/internal/v1/health/', timeout=4)"
 
-# Command to run the Django server
-# We use one worker with threads to stay under Render's memory limit (512MB-1GB)
-# --preload ensures the master process loads the app once
-CMD ["sh", "-c", "uv run gunicorn agri_backend.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 1 --threads 4 --timeout 300 --preload"]
+# One worker with threads stays under small-instance memory limits; --preload loads once.
+CMD ["sh", "-c", "gunicorn agri_backend.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 1 --threads 4 --timeout 300 --preload"]

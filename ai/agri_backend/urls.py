@@ -33,6 +33,7 @@ urlpatterns = [
     path('', include('crop_rf.urls')),
     path('', include('soil_fertility.urls')),
     path('', include('predictor.urls')),
+    path('', include('internal.urls')),
     
     path('api-auth/', include('rest_framework.urls')),
 ]

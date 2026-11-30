@@ -11,7 +11,9 @@
     "generate": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",
     "seed": "tsx drizzle/seed/seed.ts",
-    "studio": "drizzle-kit studio"
+    "studio": "drizzle-kit studio",
+    "test": "node --experimental-strip-types --test lib/api/v1/legacy.test.ts",
+    "api:types": "node scripts/gen-api-types.mjs http://localhost:4000/api/v1/openapi.json lib/api/v1/schema.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.13.1",

@@ -1,3 +1,5 @@
+import * as rust from '@/lib/api/v1/routes';
+import { rustEnabled } from '@/lib/api/v1/proxy';
 import { verifyToken, ApiResponse, ErrorException } from '@/lib/server';
 import { AUTH, STATUS } from '@/lib';
 import { JwtPayload, ApiErrorCode, ApiErrorMessage } from '@/types';
@@ -5,6 +7,7 @@ import { NextRequest } from 'next/server';
 import { SoilService } from '@/services/soil.service';
 
 export async function POST(req: NextRequest) {
+  if (rustEnabled()) return rust.soilCreate(req);
   try {
     const token = req.cookies.get(AUTH.COOKIE.NAME)?.value;
     if (!token) return ApiResponse(ApiErrorCode.UNAUTHORIZED).error();
@@ -44,6 +47,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  if (rustEnabled()) return rust.soilLatest(req);
   try {
     const token = req.cookies.get(AUTH.COOKIE.NAME)?.value;
     if (!token) return ApiResponse(ApiErrorCode.UNAUTHORIZED).error();

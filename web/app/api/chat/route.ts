@@ -1,3 +1,5 @@
+import * as rust from '@/lib/api/v1/routes';
+import { rustEnabled } from '@/lib/api/v1/proxy';
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai'
 
@@ -20,6 +22,7 @@ const model = genAI.getGenerativeModel({
 })
 
 export async function POST(req: NextRequest): Promise<NextResponse<ChatResponse | ErrorResponse>> {
+  if (rustEnabled()) return rust.chat(req);
   try {
     const body: ChatRequest = await req.json()
 

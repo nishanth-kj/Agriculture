@@ -1,3 +1,5 @@
+import * as rust from '@/lib/api/v1/routes';
+import { rustEnabled } from '@/lib/api/v1/proxy';
 import { verifyToken, ApiResponse, ErrorException } from '@/lib/server';
 import { AUTH } from '@/lib';
 import { JwtPayload, ApiErrorCode, ApiErrorMessage } from '@/types';
@@ -5,6 +7,7 @@ import { NextRequest } from 'next/server';
 import { StockService } from '@/services/stock.service';
 
 export async function POST(req: NextRequest) {
+  if (rustEnabled()) return rust.inventory(req);
   try {
     const token = req.cookies.get(AUTH.COOKIE.NAME)?.value;
     if (!token) return ApiResponse(ApiErrorCode.UNAUTHORIZED).error();

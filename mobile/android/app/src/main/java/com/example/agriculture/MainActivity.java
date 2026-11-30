@@ -11,9 +11,21 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.agriculture.api.AgriApiClient;
+import com.example.agriculture.api.HttpTransport;
+import com.example.agriculture.api.KeyValueStore;
+import com.example.agriculture.api.OfflineQueue;
+import com.example.agriculture.api.SharedPrefsStore;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
+    private AgriApiClient api;
+    private OfflineQueue outbox;
+    private final ExecutorService background = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,8 +46,27 @@ public class MainActivity extends AppCompatActivity {
         
         webView.setWebViewClient(new WebViewClient());
         
-        // Use 10.0.2.2 to access localhost from the Android emulator
-        webView.loadUrl("http://10.0.2.2:3000");
+        // Screens are still the web app; data calls from native code go through AgriApiClient.
+        webView.loadUrl(BuildConfig.WEB_BASE_URL);
+
+        KeyValueStore store = new SharedPrefsStore(this);
+        api = new AgriApiClient(BuildConfig.API_BASE_URL, new HttpTransport.UrlConnection(15_000), store);
+        outbox = new OfflineQueue(store);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Deliver writes queued while offline; Idempotency-Keys make retries safe.
+        if (api.isLoggedIn() && !outbox.pending().isEmpty()) {
+            background.execute(() -> outbox.flush(api));
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        background.shutdown();
+        super.onDestroy();
     }
 
     @Override

@@ -125,10 +125,16 @@ cp .env.example .env
 ```
 
 | Variable | Required | Description |
-|----------|----------|-------------|
-| `GEMINI_API_KEY` | Yes | Google Gemini API key for AI prediction features |
-| `SECRET_KEY` | Optional | Django secret key (has a default in settings.py) |
-| `DEBUG` | Optional | Debug mode, defaults to True for development |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Yes | Google Gemini API key for the LLM tasks |
+| `AI_SERVICE_TOKEN` | Yes | Shared secret for `/internal/v1/*`; must equal the value in `api/.env` |
+| `SECRET_KEY` | Yes in production | Django refuses to start without it unless `DEBUG=true` |
+| `DEBUG` | Optional | `true` only for local development |
+
+### Rust API (`api/.env`)
+
+See [api/.env.example](../api/.env.example). The required values are `DATABASE_URL`,
+`JWT_SECRET` (16+ characters, the same as web) and `AI_SERVICE_TOKEN`.
 
 ### Frontend (`web/.env`)
 
@@ -138,16 +144,18 @@ cp .env.example .env
 ```
 
 | Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes | Prisma database connection string |
-| `API_URL` | Yes | Backend API base URL (e.g. `http://localhost:8000`) |
-| `JWT_SECRET` | Yes | Secret for JWT token signing |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes (until P10) | PostgreSQL connection string for the legacy route handlers |
+| `API_URL` | Yes (until P10) | Django base URL for the legacy routes (e.g. `http://localhost:8000`) |
+| `JWT_SECRET` | Yes | Same value as the Rust API, so both accept each other's tokens |
+| `RUST_API_URL` | Recommended | `http://localhost:4000`; when set, auth, inventory, soil, dashboard, pest and chat go through the Rust API |
+| `DATA_GOV_API_KEY` | Optional | data.gov.in key for market prices (server-side only) |
 
 ---
 
 ## Troubleshooting
 
 -   **Port Conflicts**: Ensure ports `3000` (frontend) and `8000` (backend) are free.
--   **Database Issues**: If using SQLite (default for dev), ensure the file permissions are correct. For PostgreSQL, check your `DATABASE_URL` in `.env`.
+-   **Database Issues**: The platform uses PostgreSQL only. Check `DATABASE_URL` and that `/health/ready` on the API returns 200.
 -   **Missing Models**: If you see errors about missing `.pkl` files, ensure the model files are present in `ai/crop_rf/static/models/`.
 -   **Gemini API**: If AI prediction features fail, verify your `GEMINI_API_KEY` is set correctly in `ai/.env`.

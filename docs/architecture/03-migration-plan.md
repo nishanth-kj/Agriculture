@@ -24,24 +24,24 @@ flowchart LR
 
 ## Phases
 
-| Phase | Scope | Exit gate | Rollback |
-|---|---|---|---|
-| **P0b** | Fix SEC-01…SEC-06 in the current code ([04-backlog.md](04-backlog.md)) | Each fix has a regression test | Revert commit |
-| **P1** | Move Django to `ai/`; Rust crate in `api/` with the Post-Board layout: config, Diesel pool, `/health/*`, problem+json errors, OpenAPI, `worker-service` binary; compose using the host PostgreSQL; GitHub Actions CI (Postgres service container) for all services | `docker compose up` green; CI green on PR | Nothing consumes it yet |
-| **P2** | Diesel baseline migration identical to Drizzle schema; remove migrate/seed from `postinstall` | Schema diff empty vs. Drizzle-migrated DB | Drizzle remains runnable |
-| **P3** | `/api/v1/auth/*`, `/api/v1/me`, org/farm/membership tables, Argon2id with bcrypt upgrade, audit log; Next.js auth routes proxy to Rust | Login parity tests; role matrix tests (cross-farm denial) | Flag `AUTH_BACKEND=next` |
-| **P4** | Farms, plots, inventory, soil tests, workers, dashboards in Rust; Next.js handlers become proxies | Contract tests per endpoint; no unscoped queries (lint + test) | Per-route proxy flag |
-| **P5** | Django `/internal/v1/infer/*`, service auth, schema contracts, remove forms/GPT-2/unused deps, move Gemini calls from Next.js | Golden-output tests per task; image size reduced | Keep old public routes until P8 |
-| **P6** | `jobs` table, `FOR UPDATE SKIP LOCKED` workers, leases + heartbeat + sweeper, bounded `?wait=true` | Concurrency test: N workers, zero duplicate executions; worker killed mid-job is recovered | Stop `worker-service`; jobs wait as `PENDING` |
-| **P7** | Scheduler + first reminders | Two replicas never double-fire (test) | Disable schedules |
-| **P8** | Web calls `/api/v1` via generated typed client; Android native client (Kotlin) on `/api/v1` | E2E farmer journeys green on web + Android | Re-enable proxies |
-| **P9** | Farmer features prioritized in #49 | Per-feature acceptance in #49 | Feature flags |
-| **P10** | Remove Next.js handlers, close public Django, release process | Global DoD in #34 | Previous release images |
+| Phase | Status | Scope | Exit gate | Rollback |
+| --- | --- | --- | --- | --- |
+| **P0b** | ✅ SEC-01/02 + SEC-04…10 fixed | Fix SEC-01…SEC-06 in the current code ([04-backlog.md](04-backlog.md)) | Each fix has a regression test | Revert commit |
+| **P1** | ✅ (compose/CI first run pending) | Move Django to `ai/`; Rust crate in `api/` with the Post-Board layout: config, Diesel pool, `/health/*`, problem+json errors, OpenAPI, `worker-service` binary; compose using the host PostgreSQL; GitHub Actions CI (Postgres service container) for all services | `docker compose up` green; CI green on PR | Nothing consumes it yet |
+| **P2** | ✅ schema gate in CI | Diesel baseline migration identical to Drizzle schema; remove migrate/seed from `postinstall` | Schema diff empty vs. Drizzle-migrated DB | Drizzle remains runnable |
+| **P3** | ✅ (org layer and refresh tokens deferred) | `/api/v1/auth/*`, `/api/v1/me`, org/farm/membership tables, Argon2id with bcrypt upgrade, audit log; Next.js auth routes proxy to Rust | Login parity tests; role matrix tests (cross-farm denial) | Flag `AUTH_BACKEND=next` |
+| **P4** | ✅ Rust endpoints; Next proxies behind RUST_API_URL | Farms, plots, inventory, soil tests, workers, dashboards in Rust; Next.js handlers become proxies | Contract tests per endpoint; no unscoped queries (lint + test) | Per-route proxy flag |
+| **P5** | ✅ | Django `/internal/v1/infer/*`, service auth, schema contracts, remove forms/GPT-2/unused deps, move Gemini calls from Next.js | Golden-output tests per task; image size reduced | Keep old public routes until P8 |
+| **P6** | ✅ | `jobs` table, `FOR UPDATE SKIP LOCKED` workers, leases + heartbeat + sweeper, bounded `?wait=true` | Concurrency test: N workers, zero duplicate executions; worker killed mid-job is recovered | Stop `worker-service`; jobs wait as `PENDING` |
+| **P7** | ✅ | Scheduler + first reminders | Two replicas never double-fire (test) | Disable schedules |
+| **P8** | 🟡 web proxy + typed client; Android API layer | Web calls `/api/v1` via generated typed client; Android native client (Kotlin) on `/api/v1` | E2E farmer journeys green on web + Android | Re-enable proxies |
+| **P9** | 🟡 roadmap + discovery plan | Farmer features prioritized in #49 | Per-feature acceptance in #49 | Feature flags |
+| **P10** | ⬜ needs production go-ahead | Remove Next.js handlers, close public Django, release process | Global DoD in #34 | Previous release images |
 
 ## Risks
 
 | Risk | Mitigation |
-|---|---|
+| --- | --- |
 | Behaviour drift while porting | Parity/contract tests written **before** porting each endpoint |
 | Data loss during role/farm remodel | Expand/contract migrations; dry-run on a prod snapshot; backups verified (#46) |
 | Gemini cost/latency under sync fallback | Concurrency + timeout limits; cache by input hash |

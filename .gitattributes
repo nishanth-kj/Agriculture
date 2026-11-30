@@ -4,3 +4,7 @@
 *.h5 binary
 *.keras binary
 ai/**/*.csv -text
+
+# Shell scripts must keep LF so they run inside Linux containers and CI.
+*.sh text eol=lf
+gradlew text eol=lf

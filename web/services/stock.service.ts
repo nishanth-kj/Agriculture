@@ -17,8 +17,6 @@ export class StockService {
    * Get paginated and sorted stock items for a user
    */
   static async listPaginated(userId: number, pagination: { pageNumber: number, size: number, sortBy?: string, sortOrder?: 'asc' | 'desc' }) {
-    let query = db.select().from(stock).where(eq(stock.userId, userId));
-
     // Get total count
     const [countResult] = await db.select({ count: sql<number>`count(*)` })
       .from(stock)
@@ -27,18 +25,23 @@ export class StockService {
     const total = Number(countResult.count);
     const totalPages = Math.ceil(total / pagination.size);
 
-    // Handle dynamic sorting
-    if (pagination.sortBy && (stock as any)[pagination.sortBy]) {
-      const orderFn = pagination.sortOrder === 'asc' ? asc : desc;
-      query = (query as any).orderBy(orderFn((stock as any)[pagination.sortBy]));
-    } else {
-      query = (query as any).orderBy(desc(stock.createdAt));
-    }
+    // Sorting is restricted to an allow-list of columns (sortBy comes from the request).
+    const sortable = {
+      name: stock.name,
+      quantity: stock.quantity,
+      location: stock.location,
+      cost: stock.cost,
+      sellingPrice: stock.sellingPrice,
+      createdAt: stock.createdAt,
+      updatedAt: stock.updatedAt,
+    };
+    const column = sortable[pagination.sortBy as keyof typeof sortable] ?? stock.createdAt;
 
-    const results = await (query as any)
+    const results = await db.select().from(stock)
+      .where(eq(stock.userId, userId))
+      .orderBy(pagination.sortOrder === 'asc' ? asc(column) : desc(column))
       .limit(pagination.size)
-      .offset((pagination.pageNumber - 1) * pagination.size)
-      .$dynamic();
+      .offset((pagination.pageNumber - 1) * pagination.size);
 
     return {
       items: results,

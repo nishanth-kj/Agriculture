@@ -81,10 +81,10 @@ export class WorkerService {
     // Dynamic sorting
     const sortField = pagination.sortBy === 'name' ? user.name : (pagination.sortBy === 'farm' ? worker.farm : worker.createdAt);
 
-    const results = await (query as any).orderBy(pagination.sortOrder === 'asc' ? sortField : desc(sortField))
+    const results = await query
+      .orderBy(pagination.sortOrder === 'asc' ? asc(sortField) : desc(sortField))
       .limit(pagination.size)
-      .offset((pagination.pageNumber - 1) * pagination.size)
-      .$dynamic();
+      .offset((pagination.pageNumber - 1) * pagination.size);
 
     return {
       data: results,

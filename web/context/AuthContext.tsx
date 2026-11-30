@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { api } from '@/lib/api/apiclient';
 import { useRouter } from 'next/navigation';
-import { RegisterPayload, LoginPayload } from '@/types';
+import { RegisterPayload } from '@/types';
 import { User, AuthContextType } from '@/types';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);

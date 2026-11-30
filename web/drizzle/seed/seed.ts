@@ -21,7 +21,6 @@ async function main() {
 
   const allRoles = await db.select().from(dbSchema.role);
   const adminRole = allRoles.find(r => r.name === 'ADMIN')!;
-  const farmerRole = allRoles.find(r => r.name === 'FARMER')!;
   const workerRole = allRoles.find(r => r.name === 'WORKER')!;
   const ADMIN_ROLE_NAME = 'ADMIN';
 

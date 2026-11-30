@@ -1,7 +1,7 @@
 import { ValidationException, NotFoundException } from '@/lib/server';
 import { STATUS } from '@/lib';
 import { NewStock, Stock, ApiErrorCode } from '@/types';
-import { eq, asc, desc, sql } from "drizzle-orm";
+import { and, eq, asc, desc, sql } from "drizzle-orm";
 import db from '@/lib/drizzle';
 import { stock } from "@/drizzle/schema";
 
@@ -85,13 +85,17 @@ export class StockService {
   /**
    * Update an existing stock item
    */
-  static async update(id: number, data: Partial<NewStock>): Promise<Stock> {
+  static async update(id: number, userId: number, data: Partial<NewStock>): Promise<Stock> {
+    // Never allow ownership to be reassigned through an update payload.
+    const changes: Partial<NewStock> & { id?: unknown } = { ...data };
+    delete changes.userId;
+    delete changes.id;
     const [updatedStock] = await db.update(stock)
       .set({
-        ...data,
+        ...changes,
         updatedAt: Math.floor(Date.now() / 1000)
       })
-      .where(eq(stock.id, id))
+      .where(and(eq(stock.id, id), eq(stock.userId, userId)))
       .returning();
 
     if (!updatedStock) {
@@ -104,13 +108,14 @@ export class StockService {
   /**
    * Soft Delete a stock item (Set status to 0)
    */
-  static async delete(id: number): Promise<Stock> {
+  static async delete(id: number, userId: number): Promise<Stock> {
+    // Scoped to the owner: a user can only deactivate their own stock (SEC-02).
     const [updatedStock] = await db.update(stock)
       .set({
         status: STATUS.INACTIVE.code,
         updatedAt: Math.floor(Date.now() / 1000)
       })
-      .where(eq(stock.id, id))
+      .where(and(eq(stock.id, id), eq(stock.userId, userId)))
       .returning();
 
     if (!updatedStock) {

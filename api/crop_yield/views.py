@@ -61,7 +61,8 @@ from utils.models import ModelService
 
 # === Load model and tools
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_DIR = os.path.join(BASE_DIR, 'crop_yield', 'static', 'crop_yield', 'models')
+# Directory name is case-sensitive on Linux (Docker/Render): artifacts live in static/CropYield/models (BUG-01).
+MODEL_DIR = os.path.join(BASE_DIR, 'crop_yield', 'static', 'CropYield', 'models')
 
 
 #   DRF APIView

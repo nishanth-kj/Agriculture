@@ -6,8 +6,8 @@
 
 | ID | Pri | Finding | Evidence | Fix |
 |---|---|---|---|---|
-| SEC-01 | P0 | Any authenticated user can list, create and deactivate workers; the route checks only that a token exists, not the ADMIN role | [web/app/api/admin/workers/route.ts](../../web/app/api/admin/workers/route.ts) | Require ADMIN (later: `farm.members.manage`) |
-| SEC-02 | P0 | Inventory delete is not scoped to the owner, so any user can soft-delete another user's stock by id (IDOR) | [web/services/stock.service.ts:107](../../web/services/stock.service.ts#L107) | Add `userId` to the `WHERE` clause |
+| SEC-01 | P0 ✅ fixed | Any authenticated user can list, create and deactivate workers; the route checks only that a token exists, not the ADMIN role | [web/app/api/admin/workers/route.ts](../../web/app/api/admin/workers/route.ts) | Require ADMIN (later: `farm.members.manage`) |
+| SEC-02 | P0 ✅ fixed | Inventory delete is not scoped to the owner, so any user can soft-delete another user's stock by id (IDOR) | [web/services/stock.service.ts:107](../../web/services/stock.service.ts#L107) | Add `userId` to the `WHERE` clause |
 | SEC-03 | P0 | Django inference endpoints are public and unauthenticated, with `CORS_ALLOW_ALL_ORIGINS=True` and `ALLOWED_HOSTS` containing `*`; they proxy paid Gemini calls | [api/agri_backend/settings.py:27](../../api/agri_backend/settings.py#L27) | Restrict origins and hosts now; internal-only in P5 |
 | SEC-04 | P0 | The data.gov.in API key is shipped to browsers via `NEXT_PUBLIC_DATA_GOV_API_KEY` | [web/app/dashboard/farmer/page.tsx:110](../../web/app/dashboard/farmer/page.tsx#L110) | Proxy server-side; rotate the key |
 | SEC-05 | P1 | Insecure default `SECRET_KEY` fallback | [api/agri_backend/settings.py:23](../../api/agri_backend/settings.py#L23) | Fail at startup when unset |
@@ -21,7 +21,7 @@
 
 | ID | Pri | Finding | Evidence |
 |---|---|---|---|
-| BUG-01 | P0 | Crop-yield model path uses `crop_yield/models` but the files are in `CropYield/models`. It works on case-insensitive Windows and **fails on Linux** (Docker, Render) | [api/crop_yield/views.py:64](../../api/crop_yield/views.py#L64) |
+| BUG-01 | P0 ✅ fixed | Crop-yield model path uses `crop_yield/models` but the files are in `CropYield/models`. It works on case-insensitive Windows and **fails on Linux** (Docker, Render) | [api/crop_yield/views.py:64](../../api/crop_yield/views.py#L64) |
 | BUG-02 | P1 | Django `/soil/` form posts to `/api/soil/`, which does not exist (the route is `/api/soil-fertility/`) | [api/soil_fertility/views.py:14](../../api/soil_fertility/views.py#L14) |
 | BUG-03 | P1 | Soil scaler is refit from a CSV at runtime using a CWD-relative path; it breaks when the working directory differs and can drift from training | [api/soil_fertility/views.py:50](../../api/soil_fertility/views.py#L50) |
 | BUG-04 | P2 | Crop recommendation accepts temperature, humidity and rainfall but ignores them, so the result implies more context than it uses | [api/crop_rf/views.py](../../api/crop_rf/views.py) |

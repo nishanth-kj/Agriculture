@@ -3,6 +3,7 @@ import { AUTH, STATUS } from '@/lib';
 import { JwtPayload, ApiErrorCode, ApiErrorMessage } from '@/types';
 import { NextRequest } from 'next/server';
 import { WorkerService } from '@/services/worker.service';
+import { UserService } from '@/services/user.service';
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,6 +12,13 @@ export async function POST(req: NextRequest) {
 
     const decoded = verifyToken(token) as JwtPayload;
     if (!decoded?.id) return ApiResponse(ApiErrorCode.UNAUTHORIZED).error();
+
+    // Worker management is an admin-only operation (SEC-01).
+    const userId = typeof decoded.id === 'string' ? parseInt(decoded.id) : decoded.id;
+    const profile = await UserService.getProfile(userId);
+    if (profile.role !== 'ADMIN') {
+      return ApiResponse(ApiErrorCode.UNAUTHORIZED).error();
+    }
 
     const body = await req.json();
 

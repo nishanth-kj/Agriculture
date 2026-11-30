@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Delete Logic
     if (body.id) {
-      const result = await StockService.delete(Number(body.id));
+      const result = await StockService.delete(Number(body.id), Number(decoded.id));
       return ApiResponse(result).success();
     }
 

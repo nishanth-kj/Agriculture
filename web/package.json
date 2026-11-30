@@ -11,8 +11,7 @@
     "generate": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",
     "seed": "tsx drizzle/seed/seed.ts",
-    "studio": "drizzle-kit studio",
-    "postinstall": "drizzle-kit generate && drizzle-kit migrate && npm run seed"
+    "studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@emotion/cache": "^11.13.1",

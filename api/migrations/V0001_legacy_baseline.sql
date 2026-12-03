@@ -153,6 +153,6 @@ CREATE INDEX IF NOT EXISTS "crop_prediction_user_id_idx" ON "crop_prediction" US
 CREATE INDEX IF NOT EXISTS "crop_prediction_created_at_idx" ON "crop_prediction" USING btree ("created_at");
 
 -- Reference data the application cannot run without (the Drizzle seed inserted the same rows).
--- Demo users/passwords from the old seed are NOT recreated; use `worker-service create-admin`.
+-- Demo users/passwords from the old seed are NOT recreated; use `agriculture-api create-admin`.
 INSERT INTO "role" ("id", "name", "status") VALUES (1, 'ADMIN', 1), (2, 'FARMER', 1), (3, 'WORKER', 1)
 ON CONFLICT DO NOTHING;

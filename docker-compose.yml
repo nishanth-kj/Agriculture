@@ -54,7 +54,7 @@ services:
     build:
       context: ./api
     restart: unless-stopped
-    command: ["/app/worker-service"]
+    command: ["/app/agriculture-api", "worker"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:

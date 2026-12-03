@@ -1,3 +1,6 @@
+use crate::services::{
+    FarmServiceTrait, InsightServiceTrait, InventoryServiceTrait, ScheduleServiceTrait,
+};
 use actix_web::{web, HttpResponse};
 use tracing_actix_web::RequestId;
 use uuid::Uuid;
@@ -9,7 +12,9 @@ use crate::models::{
     CropPredictionDto, FarmDashboardDto, FarmDto, InventoryItemDto, MemberDto, ScheduleDto,
     SoilTestDto, UpdateFarmRequest, UpdateInventoryRequest, UpdateScheduleRequest,
 };
-use crate::services::{FarmService, InsightService, InventoryService, ScheduleService};
+use crate::services::{
+    FarmServiceImpl, InsightServiceImpl, InventoryServiceImpl, ScheduleServiceImpl,
+};
 use crate::utils::AuthUser;
 use crate::utils::{Page, PageQuery};
 
@@ -20,7 +25,7 @@ use crate::utils::{Page, PageQuery};
     security(("bearer" = [])))]
 pub async fn list_farms(
     user: AuthUser,
-    svc: web::Data<FarmService>,
+    svc: web::Data<FarmServiceImpl>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.list(user).await?))
 }
@@ -31,7 +36,7 @@ pub async fn list_farms(
     security(("bearer" = [])))]
 pub async fn create_farm(
     user: AuthUser,
-    svc: web::Data<FarmService>,
+    svc: web::Data<FarmServiceImpl>,
     body: web::Json<CreateFarmRequest>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
@@ -45,7 +50,7 @@ pub async fn create_farm(
     security(("bearer" = [])))]
 pub async fn get_farm(
     user: AuthUser,
-    svc: web::Data<FarmService>,
+    svc: web::Data<FarmServiceImpl>,
     path: web::Path<i32>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.get(user, path.into_inner()).await?))
@@ -57,7 +62,7 @@ pub async fn get_farm(
     security(("bearer" = [])))]
 pub async fn update_farm(
     user: AuthUser,
-    svc: web::Data<FarmService>,
+    svc: web::Data<FarmServiceImpl>,
     path: web::Path<i32>,
     body: web::Json<UpdateFarmRequest>,
     request_id: RequestId,
@@ -75,7 +80,7 @@ pub async fn update_farm(
     security(("bearer" = [])))]
 pub async fn archive_farm(
     user: AuthUser,
-    svc: web::Data<FarmService>,
+    svc: web::Data<FarmServiceImpl>,
     path: web::Path<i32>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
@@ -90,7 +95,7 @@ pub async fn archive_farm(
     security(("bearer" = [])))]
 pub async fn farm_dashboard(
     user: AuthUser,
-    svc: web::Data<FarmService>,
+    svc: web::Data<FarmServiceImpl>,
     path: web::Path<i32>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.dashboard(user, path.into_inner()).await?))
@@ -102,7 +107,7 @@ pub async fn farm_dashboard(
     security(("bearer" = [])))]
 pub async fn list_members(
     user: AuthUser,
-    svc: web::Data<FarmService>,
+    svc: web::Data<FarmServiceImpl>,
     path: web::Path<i32>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.members(user, path.into_inner()).await?))
@@ -115,7 +120,7 @@ pub async fn list_members(
     security(("bearer" = [])))]
 pub async fn add_member(
     user: AuthUser,
-    svc: web::Data<FarmService>,
+    svc: web::Data<FarmServiceImpl>,
     path: web::Path<i32>,
     body: web::Json<AddMemberRequest>,
     request_id: RequestId,
@@ -132,7 +137,7 @@ pub async fn add_member(
     security(("bearer" = [])))]
 pub async fn remove_member(
     user: AuthUser,
-    svc: web::Data<FarmService>,
+    svc: web::Data<FarmServiceImpl>,
     path: web::Path<(i32, i32)>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
@@ -150,7 +155,7 @@ pub async fn remove_member(
     security(("bearer" = [])))]
 pub async fn list_inventory(
     user: AuthUser,
-    svc: web::Data<InventoryService>,
+    svc: web::Data<InventoryServiceImpl>,
     path: web::Path<i32>,
     q: web::Query<PageQuery>,
 ) -> Result<HttpResponse, AppException> {
@@ -164,7 +169,7 @@ pub async fn list_inventory(
     security(("bearer" = [])))]
 pub async fn create_inventory(
     user: AuthUser,
-    svc: web::Data<InventoryService>,
+    svc: web::Data<InventoryServiceImpl>,
     path: web::Path<i32>,
     body: web::Json<CreateInventoryRequest>,
     request_id: RequestId,
@@ -182,7 +187,7 @@ pub async fn create_inventory(
     security(("bearer" = [])))]
 pub async fn update_inventory(
     user: AuthUser,
-    svc: web::Data<InventoryService>,
+    svc: web::Data<InventoryServiceImpl>,
     path: web::Path<(i32, i32)>,
     body: web::Json<UpdateInventoryRequest>,
     request_id: RequestId,
@@ -201,7 +206,7 @@ pub async fn update_inventory(
     security(("bearer" = [])))]
 pub async fn delete_inventory(
     user: AuthUser,
-    svc: web::Data<InventoryService>,
+    svc: web::Data<InventoryServiceImpl>,
     path: web::Path<(i32, i32)>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
@@ -218,7 +223,7 @@ pub async fn delete_inventory(
     security(("bearer" = [])))]
 pub async fn list_soil_tests(
     user: AuthUser,
-    svc: web::Data<InsightService>,
+    svc: web::Data<InsightServiceImpl>,
     path: web::Path<i32>,
     q: web::Query<PageQuery>,
 ) -> Result<HttpResponse, AppException> {
@@ -232,7 +237,7 @@ pub async fn list_soil_tests(
     security(("bearer" = [])))]
 pub async fn get_soil_test(
     user: AuthUser,
-    svc: web::Data<InsightService>,
+    svc: web::Data<InsightServiceImpl>,
     path: web::Path<(i32, i32)>,
 ) -> Result<HttpResponse, AppException> {
     let (farm_id, id) = path.into_inner();
@@ -245,7 +250,7 @@ pub async fn get_soil_test(
     security(("bearer" = [])))]
 pub async fn list_crop_predictions(
     user: AuthUser,
-    svc: web::Data<InsightService>,
+    svc: web::Data<InsightServiceImpl>,
     path: web::Path<i32>,
     q: web::Query<PageQuery>,
 ) -> Result<HttpResponse, AppException> {
@@ -261,7 +266,7 @@ pub async fn list_crop_predictions(
     security(("bearer" = [])))]
 pub async fn list_schedules(
     user: AuthUser,
-    svc: web::Data<ScheduleService>,
+    svc: web::Data<ScheduleServiceImpl>,
     path: web::Path<i32>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.list(user, path.into_inner()).await?))
@@ -273,7 +278,7 @@ pub async fn list_schedules(
     security(("bearer" = [])))]
 pub async fn create_schedule(
     user: AuthUser,
-    svc: web::Data<ScheduleService>,
+    svc: web::Data<ScheduleServiceImpl>,
     path: web::Path<i32>,
     body: web::Json<CreateScheduleRequest>,
     request_id: RequestId,
@@ -290,7 +295,7 @@ pub async fn create_schedule(
     security(("bearer" = [])))]
 pub async fn update_schedule(
     user: AuthUser,
-    svc: web::Data<ScheduleService>,
+    svc: web::Data<ScheduleServiceImpl>,
     path: web::Path<(i32, Uuid)>,
     body: web::Json<UpdateScheduleRequest>,
     request_id: RequestId,
@@ -308,7 +313,7 @@ pub async fn update_schedule(
     security(("bearer" = [])))]
 pub async fn delete_schedule(
     user: AuthUser,
-    svc: web::Data<ScheduleService>,
+    svc: web::Data<ScheduleServiceImpl>,
     path: web::Path<(i32, Uuid)>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {

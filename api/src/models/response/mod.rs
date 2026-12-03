@@ -1,6 +1,7 @@
 pub mod admin_dashboard_dto;
 pub mod admin_worker_dto;
 pub mod audit_log_dto;
+pub mod auth_outcome;
 pub mod auth_response;
 pub mod count_by_label;
 pub mod crop_dto;
@@ -18,11 +19,13 @@ pub mod notification_dto;
 pub mod readiness_dto;
 pub mod schedule_dto;
 pub mod soil_test_dto;
+pub mod submit_outcome;
 pub mod user_summary_dto;
 
 pub use admin_dashboard_dto::*;
 pub use admin_worker_dto::*;
 pub use audit_log_dto::*;
+pub use auth_outcome::*;
 pub use auth_response::*;
 pub use count_by_label::*;
 pub use crop_dto::*;
@@ -40,4 +43,5 @@ pub use notification_dto::*;
 pub use readiness_dto::*;
 pub use schedule_dto::*;
 pub use soil_test_dto::*;
+pub use submit_outcome::*;
 pub use user_summary_dto::*;

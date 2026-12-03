@@ -1,3 +1,4 @@
+use crate::services::{AuthServiceTrait, NotificationServiceTrait};
 use actix_web::cookie::{time::Duration as CookieDuration, Cookie, SameSite};
 use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse};
@@ -5,12 +6,13 @@ use tracing_actix_web::RequestId;
 
 use crate::config::AUTH_COOKIE_NAME;
 use crate::exceptions::AppException;
+use crate::models::AuthOutcome;
 use crate::models::{
     AuthResponse, ChangePasswordRequest, LoginRequest, MeDto, NotificationDto, RegisterRequest,
     UpdateProfileRequest,
 };
-use crate::services::auth_service::AuthOutcome;
-use crate::services::{metrics, AuthService, NotificationService};
+use crate::services::{AuthServiceImpl, NotificationServiceImpl};
+use crate::utils::metrics;
 use crate::utils::AuthUser;
 use crate::utils::{Page, PageQuery};
 
@@ -29,7 +31,7 @@ fn auth_cookie(token: &str, secure: bool, max_age_seconds: i64) -> Cookie<'stati
 }
 
 fn auth_response(
-    auth: &AuthService,
+    auth: &AuthServiceImpl,
     outcome: AuthOutcome,
     status: actix_web::http::StatusCode,
 ) -> HttpResponse {
@@ -45,7 +47,11 @@ fn auth_response(
         })
 }
 
-fn rate_limit(auth: &AuthService, req: &HttpRequest, identifier: &str) -> Result<(), AppException> {
+fn rate_limit(
+    auth: &AuthServiceImpl,
+    req: &HttpRequest,
+    identifier: &str,
+) -> Result<(), AppException> {
     let ip = req
         .connection_info()
         .realip_remote_addr()
@@ -76,7 +82,7 @@ fn rate_limit(auth: &AuthService, req: &HttpRequest, identifier: &str) -> Result
 )]
 pub async fn register(
     req: HttpRequest,
-    auth: web::Data<AuthService>,
+    auth: web::Data<AuthServiceImpl>,
     body: web::Json<RegisterRequest>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
@@ -106,7 +112,7 @@ pub async fn register(
 )]
 pub async fn login(
     req: HttpRequest,
-    auth: web::Data<AuthService>,
+    auth: web::Data<AuthServiceImpl>,
     body: web::Json<LoginRequest>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
@@ -129,7 +135,7 @@ pub async fn login(
 )]
 pub async fn logout(
     user: AuthUser,
-    auth: web::Data<AuthService>,
+    auth: web::Data<AuthServiceImpl>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
     auth.logout(user.id, rid(&request_id)).await?;
@@ -149,7 +155,7 @@ pub async fn logout(
 )]
 pub async fn me(
     user: AuthUser,
-    auth: web::Data<AuthService>,
+    auth: web::Data<AuthServiceImpl>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(auth.me(user.id).await?))
 }
@@ -162,7 +168,7 @@ pub async fn me(
 )]
 pub async fn update_me(
     user: AuthUser,
-    auth: web::Data<AuthService>,
+    auth: web::Data<AuthServiceImpl>,
     body: web::Json<UpdateProfileRequest>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(auth.update_profile(user.id, body.into_inner()).await?))
@@ -180,7 +186,7 @@ pub async fn update_me(
 pub async fn change_password(
     req: HttpRequest,
     user: AuthUser,
-    auth: web::Data<AuthService>,
+    auth: web::Data<AuthServiceImpl>,
     body: web::Json<ChangePasswordRequest>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
@@ -203,7 +209,7 @@ pub async fn change_password(
 )]
 pub async fn notifications(
     user: AuthUser,
-    svc: web::Data<NotificationService>,
+    svc: web::Data<NotificationServiceImpl>,
     q: web::Query<PageQuery>,
 ) -> Result<HttpResponse, AppException> {
     let page = q.into_inner().validate()?;
@@ -221,7 +227,7 @@ pub async fn notifications(
 )]
 pub async fn read_notification(
     user: AuthUser,
-    svc: web::Data<NotificationService>,
+    svc: web::Data<NotificationServiceImpl>,
     path: web::Path<i64>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.mark_read(user, path.into_inner()).await?))

@@ -10,12 +10,13 @@ use diesel::prelude::*;
 use serde_json::json;
 use uuid::Uuid;
 
+use agriculture_api::config::WorkerSettings;
 use agriculture_api::models::database::NewJob;
 use agriculture_api::models::database::{jobs, notifications, schedule_runs};
-use agriculture_api::services::jobs::executor::{finalize_success, JobExecutor};
-use agriculture_api::services::jobs::queue;
-use agriculture_api::services::schedule_service;
-use agriculture_api::services::workers::{run_job_workers, WorkerSettings};
+use agriculture_api::services::tick;
+use agriculture_api::services::{finalize_success, JobExecutorServiceImpl};
+use agriculture_api::services::{WorkerServiceImpl, WorkerServiceTrait};
+use agriculture_api::utils::job_queue as queue;
 use common::{FakeAi, TestDb};
 
 fn new_job(job_type: &str, farm_id: Option<i32>, input: serde_json::Value) -> NewJob {
@@ -190,8 +191,9 @@ async fn worker_runtime_processes_queue_and_drains_on_shutdown() {
         job_timeout: Duration::from_secs(5),
         drain_timeout: Duration::from_secs(10),
     };
-    let executor = Arc::new(JobExecutor::new(ai.clone()));
-    let handle = tokio::spawn(run_job_workers(db.pool.clone(), executor, settings, rx));
+    let executor = Arc::new(JobExecutorServiceImpl::new(ai.clone()));
+    let service = WorkerServiceImpl::new(db.pool.clone(), executor, settings);
+    let handle = tokio::spawn(async move { service.run_job_workers(rx).await });
 
     let pool = db.pool.clone();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
@@ -256,9 +258,7 @@ fn two_schedulers_never_double_fire_and_reminder_notifies_members() {
             let pool = db.pool.clone();
             std::thread::spawn(move || {
                 let mut c = pool.get().unwrap();
-                (0..5)
-                    .map(|_| schedule_service::tick(&mut c, now).unwrap())
-                    .sum::<usize>()
+                (0..5).map(|_| tick(&mut c, now).unwrap()).sum::<usize>()
             })
         })
         .collect();
@@ -280,7 +280,7 @@ fn two_schedulers_never_double_fire_and_reminder_notifies_members() {
     ))
     .execute(&mut conn)
     .unwrap();
-    assert_eq!(schedule_service::tick(&mut conn, now).unwrap(), 0);
+    assert_eq!(tick(&mut conn, now).unwrap(), 0);
 
     // Running the reminder job notifies the farm members.
     let job = queue::claim_next(&mut conn, "w", 30).unwrap().unwrap();

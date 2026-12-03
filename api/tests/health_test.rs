@@ -3,7 +3,7 @@ use std::time::Instant;
 use actix_web::{test, web, App};
 
 use agriculture_api::controllers::{configure_app, AppStartTime};
-use agriculture_api::services::{HealthService, ReferenceService};
+use agriculture_api::services::{HealthServiceImpl, ReferenceServiceImpl};
 use agriculture_api::utils::db::create_pool;
 use agriculture_api::utils::security::{build_cors, security_headers};
 
@@ -17,8 +17,8 @@ macro_rules! app {
     () => {
         test::init_service(
             App::new()
-                .app_data(web::Data::new(HealthService::new(unreachable_pool())))
-                .app_data(web::Data::new(ReferenceService::new()))
+                .app_data(web::Data::new(HealthServiceImpl::new(unreachable_pool())))
+                .app_data(web::Data::new(ReferenceServiceImpl::new()))
                 .app_data(web::Data::new(AppStartTime(Instant::now())))
                 .wrap(security_headers())
                 .wrap(build_cors(&["http://localhost:3000".to_string()]))

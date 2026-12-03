@@ -6,8 +6,8 @@ use actix_web::{web, HttpRequest, HttpResponse};
 
 use crate::config::AppConfig;
 use crate::exceptions::AppException;
-use crate::services::metrics;
 use crate::utils::db::{self, DbPool};
+use crate::utils::metrics;
 
 /// Prometheus scrape endpoint. When `METRICS_TOKEN` is set, requires
 /// `Authorization: Bearer <METRICS_TOKEN>`.

@@ -20,7 +20,7 @@ flowchart LR
         JOBS["JobQueueService\nenqueue / status / result"]
     end
 
-    subgraph Workers["api/ — worker-service binary (scalable)"]
+    subgraph Workers["api/ — agriculture-api worker (scalable)"]
         WRK["AI job workers\nFOR UPDATE SKIP LOCKED"]
         SCHED["Scheduler + lease sweeper\nleader via PG advisory lock"]
     end
@@ -43,10 +43,12 @@ flowchart LR
     DJ --> LLM
 ```
 
-The crate layout: `config/` (settings), `constants/` (enums), `controllers/`, `services/`,
-`models/{dtos,entities}` (one entity file per table with its `diesel::table!`) and `utils/`
-(db pool, migrations, `AuthUser` extractor, rate limiter). `src/` holds only `lib.rs`,
-`main.rs` and `bin/worker_service.rs` besides these folders.
+The crate layout: `config/` (settings), `constants/` (enums), `controllers/`, `exceptions/`,
+`models/{database,request,response}` (one file per table / request / response), `services/`
+(one trait per service) with `services/impl/` (implementations), `template/` and `utils/`
+(db pool, migrations, job queue, pagination, `AuthUser` extractor). `src/` holds only `lib.rs`
+and `main.rs` besides these folders; `main.rs` dispatches `serve`, `worker`, `migrate` and
+`create-admin`.
 
 ## 2. Boundaries and data ownership
 
@@ -64,7 +66,7 @@ The crate layout: `config/` (settings), `constants/` (enums), `controllers/`, `s
 **AI job** (e.g. soil fertility, pest diagnosis):
 
 1. `POST /api/v1/jobs` with `Idempotency-Key`. Rust validates, checks RBAC and inserts `jobs(status=PENDING)`.
-2. Default: return `202 {job}`. A `worker-service` instance claims it with `FOR UPDATE SKIP LOCKED`,
+2. Default: return `202 {job}`. A `agriculture-api worker` instance claims it with `FOR UPDATE SKIP LOCKED`,
    calls Django outside the transaction, heartbeats, and stores the result (`COMPLETED`) or schedules a
    retry with backoff (`DEAD` after `max_attempts`).
 3. `?wait=true` on a `sync_allowed` type: if the in-process limiter has a slot, the API leases the job

@@ -31,7 +31,7 @@
 3. Bump the versions (see above) in one PR titled `release: vX.Y.Z`.
 4. Staging:
    - deploy `main`
-   - run `worker-service migrate`
+   - run `agriculture-api migrate`
    - run the farmer journeys ([09-rollout-and-acceptance.md](architecture/09-rollout-and-acceptance.md))
    - run `node ops/load/load.mjs <staging> 20 60` within budget
    - for releases with migrations, do a backup and restore drill

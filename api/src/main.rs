@@ -1,29 +1,47 @@
+//! Agriculture API: one binary, several commands (same image for every role).
+//!
+//! Usage:
+//!   agriculture-api                    run the HTTP API (same as `serve`)
+//!   agriculture-api serve              run the HTTP API
+//!   agriculture-api worker             run job workers, lease sweeper and scheduler
+//!   agriculture-api migrate            apply pending migrations and exit
+//!   agriculture-api create-admin USERNAME [EMAIL]
+//!                                      create (or promote) a platform admin; the password
+//!                                      is read from the ADMIN_PASSWORD environment variable
+//!
+//! On SIGINT/SIGTERM the API gives in-flight requests 30 s to finish; the worker stops
+//! claiming new work and in-flight jobs get up to 30 s, the rest is recovered by lease expiry.
+
 use std::process::ExitCode;
-use std::time::Instant;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use actix_web::middleware::{from_fn, NormalizePath};
 use actix_web::{web, App, HttpServer};
+use tokio::sync::watch;
 use tracing::{error, info};
 use tracing_actix_web::TracingLogger;
 
-use agriculture_api::config::AppConfig;
-use agriculture_api::config::{APP_NAME, SHUTDOWN_TIMEOUT_SECONDS};
+use agriculture_api::config::{
+    AppConfig, WorkerSettings, APP_NAME, SHUTDOWN_TIMEOUT_SECONDS, STALE_LEASE_RECOVERY_INTERVAL_MS,
+};
 use agriculture_api::controllers::metrics_controller::count_responses;
 use agriculture_api::controllers::{configure_app, AppStartTime};
-use agriculture_api::utils::db::create_pool;
-use agriculture_api::utils::run_migrations;
-use std::sync::Arc;
-
-use agriculture_api::services::jobs::{HttpAiClient, JobExecutor};
+use agriculture_api::services::admin_service::AdminServiceTrait;
+use agriculture_api::services::worker_service::WorkerServiceTrait;
 use agriculture_api::services::{
-    AdminService, AuditService, AuthService, FarmService, HealthService, InsightService,
-    InventoryService, JobService, NotificationService, ReferenceService, ScheduleService,
+    AdminServiceImpl, AiServiceImpl, AuditServiceImpl, AuthServiceImpl, FarmServiceImpl,
+    HealthServiceImpl, InsightServiceImpl, InventoryServiceImpl, JobExecutorServiceImpl,
+    JobServiceImpl, NotificationServiceImpl, ReferenceServiceImpl, ScheduleServiceImpl,
+    WorkerServiceImpl,
 };
+use agriculture_api::utils::db::{create_pool, DbPool};
+use agriculture_api::utils::run_migrations;
 use agriculture_api::utils::security::{build_cors, security_headers};
 use agriculture_api::utils::telemetry::{init_tracing, request_id_header};
+use agriculture_api::utils::EnvReader;
 
-#[actix_web::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
     init_tracing();
 
     let config = match AppConfig::from_env() {
@@ -33,7 +51,45 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let pool = create_pool(&config.database_url, config.db_pool_size);
+    let args: Vec<String> = std::env::args().skip(1).collect();
 
+    match args.first().map(String::as_str) {
+        None | Some("serve") => actix_web::rt::System::new().block_on(serve(pool, config)),
+        Some("worker") => tokio_runtime().block_on(worker(pool, config)),
+        Some("migrate") => migrate(&pool),
+        Some("create-admin") => tokio_runtime().block_on(create_admin(pool, config, &args[1..])),
+        Some(other) => {
+            error!(
+                command = other,
+                "unknown command (expected: serve, worker, migrate, create-admin)"
+            );
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn tokio_runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("tokio runtime")
+}
+
+fn migrate(pool: &DbPool) -> ExitCode {
+    match run_migrations(pool) {
+        Ok(n) => {
+            info!(applied = n, "database migrations applied");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            error!(error = %e, "failed to apply migrations");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn serve(pool: DbPool, config: AppConfig) -> ExitCode {
     info!(
         app = APP_NAME,
         version = env!("CARGO_PKG_VERSION"),
@@ -41,9 +97,7 @@ async fn main() -> ExitCode {
         "starting"
     );
 
-    // 1. Database pool (lazy: the server starts even if PostgreSQL is not up yet).
-    let pool = create_pool(&config.database_url, config.db_pool_size);
-
+    // 1. Migrations (the pool is lazy: the server starts even if PostgreSQL is not up yet).
     if config.run_migrations {
         let pool = pool.clone();
         match web::block(move || run_migrations(&pool).map_err(|e| e.to_string())).await {
@@ -60,21 +114,24 @@ async fn main() -> ExitCode {
     }
 
     // 2. Services
-    let executor = Arc::new(JobExecutor::new(Arc::new(HttpAiClient::new(
+    let executor = Arc::new(JobExecutorServiceImpl::new(Arc::new(AiServiceImpl::new(
         &config.ai_service_url,
         config.ai_service_token.clone(),
     ))));
-    let health_service = web::Data::new(HealthService::new(pool.clone()));
-    let reference_service = web::Data::new(ReferenceService::new());
-    let auth_service = web::Data::new(AuthService::new(pool.clone(), &config));
-    let farm_service = web::Data::new(FarmService::new(pool.clone()));
-    let inventory_service = web::Data::new(InventoryService::new(pool.clone()));
-    let insight_service = web::Data::new(InsightService::new(pool.clone()));
-    let job_service = web::Data::new(JobService::new(pool.clone(), executor, &config));
-    let schedule_service = web::Data::new(ScheduleService::new(pool.clone()));
-    let notification_service = web::Data::new(NotificationService::new(pool.clone()));
-    let admin_service = web::Data::new(AdminService::new(pool.clone(), config.password_algorithm));
-    let audit_service = web::Data::new(AuditService::new(pool.clone()));
+    let health_service = web::Data::new(HealthServiceImpl::new(pool.clone()));
+    let reference_service = web::Data::new(ReferenceServiceImpl::new());
+    let auth_service = web::Data::new(AuthServiceImpl::new(pool.clone(), &config));
+    let farm_service = web::Data::new(FarmServiceImpl::new(pool.clone()));
+    let inventory_service = web::Data::new(InventoryServiceImpl::new(pool.clone()));
+    let insight_service = web::Data::new(InsightServiceImpl::new(pool.clone()));
+    let job_service = web::Data::new(JobServiceImpl::new(pool.clone(), executor, &config));
+    let schedule_service = web::Data::new(ScheduleServiceImpl::new(pool.clone()));
+    let notification_service = web::Data::new(NotificationServiceImpl::new(pool.clone()));
+    let admin_service = web::Data::new(AdminServiceImpl::new(
+        pool.clone(),
+        config.password_algorithm,
+    ));
+    let audit_service = web::Data::new(AuditServiceImpl::new(pool.clone()));
     let pool_data = web::Data::new(pool.clone());
     let start_time = web::Data::new(AppStartTime(Instant::now()));
     let config_data = web::Data::new(config.clone());
@@ -130,5 +187,95 @@ async fn main() -> ExitCode {
             error!(error = %e, "server error");
             ExitCode::FAILURE
         }
+    }
+}
+
+async fn worker(pool: DbPool, config: AppConfig) -> ExitCode {
+    let executor = Arc::new(JobExecutorServiceImpl::new(Arc::new(AiServiceImpl::new(
+        &config.ai_service_url,
+        config.ai_service_token.clone(),
+    ))));
+    let settings = WorkerSettings {
+        worker_id: config.worker_id.clone(),
+        concurrency: config.worker_concurrency.max(1),
+        poll_interval: Duration::from_millis(config.poll_interval_ms),
+        heartbeat_interval: Duration::from_millis(config.heartbeat_interval_ms),
+        lease_seconds: config.lease_duration_seconds,
+        job_timeout: Duration::from_millis(config.ai_request_timeout_ms),
+        drain_timeout: Duration::from_secs(SHUTDOWN_TIMEOUT_SECONDS),
+    };
+    info!(
+        worker_id = %settings.worker_id,
+        concurrency = settings.concurrency,
+        scheduler = config.scheduler_enabled,
+        "worker starting"
+    );
+    let service = Arc::new(WorkerServiceImpl::new(pool, executor, settings));
+
+    let (tx, rx) = watch::channel(false);
+    let mut tasks = vec![
+        tokio::spawn({
+            let (service, rx) = (service.clone(), rx.clone());
+            async move { service.run_job_workers(rx).await }
+        }),
+        tokio::spawn({
+            let (service, rx) = (service.clone(), rx.clone());
+            let interval = Duration::from_millis(STALE_LEASE_RECOVERY_INTERVAL_MS);
+            async move { service.run_sweeper(interval, rx).await }
+        }),
+    ];
+    if config.scheduler_enabled {
+        tasks.push(tokio::spawn({
+            let (service, rx) = (service.clone(), rx.clone());
+            let interval = Duration::from_millis(config.scheduler_tick_ms);
+            async move { service.run_scheduler(interval, rx).await }
+        }));
+    }
+
+    if let Err(e) = shutdown_signal().await {
+        error!(error = %e, "failed to listen for shutdown signal");
+    }
+    info!("shutdown signal received; draining");
+    let _ = tx.send(true);
+    for t in tasks {
+        let _ = t.await;
+    }
+    info!("worker stopped");
+    ExitCode::SUCCESS
+}
+
+async fn create_admin(pool: DbPool, config: AppConfig, args: &[String]) -> ExitCode {
+    let Some(password) = EnvReader::process().optional("ADMIN_PASSWORD") else {
+        error!("set ADMIN_PASSWORD in the environment");
+        return ExitCode::FAILURE;
+    };
+    let username = args.first().map(String::as_str).unwrap_or_default();
+    let email = args.get(1).map(String::as_str);
+    let service = AdminServiceImpl::new(pool, config.password_algorithm);
+    match service.bootstrap_admin(username, email, &password).await {
+        Ok(id) => {
+            info!(user_id = id, "admin account ready");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            error!(error = %e, "create-admin failed");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn shutdown_signal() -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        let mut term = signal(SignalKind::terminate())?;
+        tokio::select! {
+            r = tokio::signal::ctrl_c() => r,
+            _ = term.recv() => Ok(()),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        tokio::signal::ctrl_c().await
     }
 }

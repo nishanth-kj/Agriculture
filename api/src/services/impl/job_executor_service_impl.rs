@@ -1,6 +1,7 @@
 //! Executes a claimed job and finalizes it. Shared by `worker-service` and the inline
 //! `?wait=true` path so both produce identical results.
 
+use crate::services::job_executor_service::JobExecutorServiceTrait;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,26 +11,29 @@ use serde_json::{json, Value};
 
 use crate::constants::Status;
 use crate::constants::{FarmRole, JobType};
+use crate::exceptions::AiError;
 use crate::exceptions::AppException;
 use crate::models::database::{crop_prediction, farm_memberships, notifications, soil_data};
 use crate::models::database::{JobRow, NewCropPrediction, NewNotification, NewSoil};
 use crate::models::SoilParameters;
-use crate::services::jobs::ai_client::{AiClient, AiError};
-use crate::services::jobs::job_types::{self, CropYieldInput};
-use crate::services::jobs::queue;
+use crate::services::ai_service::AiServiceTrait;
+use crate::utils::job_queue as queue;
+use crate::utils::job_types::{self, CropYieldInput};
 
-pub struct JobExecutor {
-    ai: Arc<dyn AiClient>,
+pub struct JobExecutorServiceImpl {
+    ai: Arc<dyn AiServiceTrait>,
 }
 
-impl JobExecutor {
-    pub fn new(ai: Arc<dyn AiClient>) -> Self {
+impl JobExecutorServiceImpl {
+    pub fn new(ai: Arc<dyn AiServiceTrait>) -> Self {
         Self { ai }
     }
+}
 
+impl JobExecutorServiceTrait for JobExecutorServiceImpl {
     /// Runs the job's work (an AI call, or nothing for Rust-local types). Side effects on
     /// the database happen later in [`finalize_success`], inside the fenced transaction.
-    pub async fn execute(&self, job: &JobRow, deadline: Duration) -> Result<Value, AiError> {
+    async fn execute(&self, job: &JobRow, deadline: Duration) -> Result<Value, AiError> {
         let spec = job_types::spec(&job.job_type)
             .ok_or_else(|| AiError::Permanent(format!("unknown job type `{}`", job.job_type)))?;
         match spec.ai_endpoint {

@@ -17,8 +17,9 @@ use diesel::PgConnection;
 use serde_json::{json, Value};
 
 use agriculture_api::config::AppConfig;
-use agriculture_api::services::jobs::ai_client::AiFuture;
-use agriculture_api::services::jobs::{AiClient, AiError};
+use agriculture_api::exceptions::AiError;
+use agriculture_api::services::ai_service::AiFuture;
+use agriculture_api::services::AiServiceTrait;
 use agriculture_api::utils::db::{create_pool, DbPool};
 use agriculture_api::utils::run_migrations;
 
@@ -129,7 +130,7 @@ impl FakeAi {
     }
 }
 
-impl AiClient for FakeAi {
+impl AiServiceTrait for FakeAi {
     fn infer<'a>(
         &'a self,
         endpoint: &'a str,
@@ -174,35 +175,35 @@ macro_rules! test_app_with_cfg {
         use actix_web::{web, App};
         use agriculture_api::controllers::metrics_controller::count_responses;
         use agriculture_api::controllers::{configure_app, AppStartTime};
-        use agriculture_api::services::jobs::JobExecutor;
+        use agriculture_api::services::JobExecutorServiceImpl;
         use agriculture_api::services::*;
         use agriculture_api::utils::security::{build_cors, security_headers};
         use agriculture_api::utils::telemetry::request_id_header;
         let cfg = $cfg;
         let pool = $db.pool.clone();
-        let executor = std::sync::Arc::new(JobExecutor::new($ai.clone()));
+        let executor = std::sync::Arc::new(JobExecutorServiceImpl::new($ai.clone()));
         let origins = cfg.cors_allowed_origins.clone();
         actix_web::test::init_service(
             App::new()
                 .app_data(web::Data::new(cfg.clone()))
-                .app_data(web::Data::new(HealthService::new(pool.clone())))
-                .app_data(web::Data::new(ReferenceService::new()))
-                .app_data(web::Data::new(AuthService::new(pool.clone(), &cfg)))
-                .app_data(web::Data::new(FarmService::new(pool.clone())))
-                .app_data(web::Data::new(InventoryService::new(pool.clone())))
-                .app_data(web::Data::new(InsightService::new(pool.clone())))
-                .app_data(web::Data::new(JobService::new(
+                .app_data(web::Data::new(HealthServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(ReferenceServiceImpl::new()))
+                .app_data(web::Data::new(AuthServiceImpl::new(pool.clone(), &cfg)))
+                .app_data(web::Data::new(FarmServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(InventoryServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(InsightServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(JobServiceImpl::new(
                     pool.clone(),
                     executor,
                     &cfg,
                 )))
-                .app_data(web::Data::new(ScheduleService::new(pool.clone())))
-                .app_data(web::Data::new(NotificationService::new(pool.clone())))
-                .app_data(web::Data::new(AdminService::new(
+                .app_data(web::Data::new(ScheduleServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(NotificationServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(AdminServiceImpl::new(
                     pool.clone(),
                     cfg.password_algorithm,
                 )))
-                .app_data(web::Data::new(AuditService::new(pool.clone())))
+                .app_data(web::Data::new(AuditServiceImpl::new(pool.clone())))
                 .app_data(web::Data::new(pool.clone()))
                 .app_data(web::Data::new(AppStartTime(std::time::Instant::now())))
                 .wrap(from_fn(count_responses))

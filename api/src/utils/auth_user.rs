@@ -1,3 +1,4 @@
+use crate::services::AuthServiceTrait;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -6,7 +7,7 @@ use actix_web::{dev::Payload, http::header, web, FromRequest, HttpRequest};
 use crate::config::AUTH_COOKIE_NAME;
 use crate::constants::{FarmAction, FarmRole, GlobalRole};
 use crate::exceptions::AppException;
-use crate::services::AuthService;
+use crate::services::AuthServiceImpl;
 
 /// The authenticated caller. Add it as a handler argument to require authentication.
 ///
@@ -74,10 +75,10 @@ impl FromRequest for AuthUser {
 
     fn from_request(req: &HttpRequest, _: &mut Payload) -> Self::Future {
         let token = token_from_request(req);
-        let auth = req.app_data::<web::Data<AuthService>>().cloned();
+        let auth = req.app_data::<web::Data<AuthServiceImpl>>().cloned();
         Box::pin(async move {
-            let auth =
-                auth.ok_or_else(|| AppException::Internal("AuthService not registered".into()))?;
+            let auth = auth
+                .ok_or_else(|| AppException::Internal("AuthServiceImpl not registered".into()))?;
             let token = token.ok_or(AppException::Unauthorized)?;
             auth.authenticate(&token).await
         })

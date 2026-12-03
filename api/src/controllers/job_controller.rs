@@ -1,3 +1,4 @@
+use crate::services::JobServiceTrait;
 use actix_web::{web, HttpRequest, HttpResponse};
 use tracing_actix_web::RequestId;
 use uuid::Uuid;
@@ -5,8 +6,8 @@ use uuid::Uuid;
 use crate::controllers::auth_controller::rid;
 use crate::exceptions::{AppException, ProblemDetails};
 use crate::models::{CreateJobRequest, JobDto, JobTypeDto, ListJobsQuery, WaitQuery};
-use crate::services::jobs::job_types::JOB_TYPES;
-use crate::services::JobService;
+use crate::services::JobServiceImpl;
+use crate::utils::job_types::JOB_TYPES;
 use crate::utils::AuthUser;
 use crate::utils::Page;
 
@@ -23,7 +24,7 @@ use crate::utils::Page;
 pub async fn create_job(
     req: HttpRequest,
     user: AuthUser,
-    svc: web::Data<JobService>,
+    svc: web::Data<JobServiceImpl>,
     q: web::Query<WaitQuery>,
     body: web::Json<CreateJobRequest>,
     request_id: RequestId,
@@ -59,7 +60,7 @@ pub async fn create_job(
     security(("bearer" = [])))]
 pub async fn list_jobs(
     user: AuthUser,
-    svc: web::Data<JobService>,
+    svc: web::Data<JobServiceImpl>,
     q: web::Query<ListJobsQuery>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.list(user, q.into_inner()).await?))
@@ -87,7 +88,7 @@ pub async fn job_types() -> HttpResponse {
     security(("bearer" = [])))]
 pub async fn get_job(
     user: AuthUser,
-    svc: web::Data<JobService>,
+    svc: web::Data<JobServiceImpl>,
     path: web::Path<Uuid>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.get(user, path.into_inner()).await?))
@@ -99,7 +100,7 @@ pub async fn get_job(
     security(("bearer" = [])))]
 pub async fn cancel_job(
     user: AuthUser,
-    svc: web::Data<JobService>,
+    svc: web::Data<JobServiceImpl>,
     path: web::Path<Uuid>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {

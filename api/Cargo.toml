@@ -15,10 +15,6 @@ path = "src/lib.rs"
 name = "agriculture-api"
 path = "src/main.rs"
 
-[[bin]]
-name = "worker-service"
-path = "src/bin/worker_service.rs"
-
 [dependencies]
 actix-web = { version = "4.9", features = ["cookies"] }
 actix-cors = "0.7"

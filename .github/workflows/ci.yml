@@ -78,8 +78,8 @@ jobs:
         run: cargo test
       - name: Smoke test (migrations, readiness, OpenAPI)
         run: |
-          cargo build --bin agriculture-api --bin worker-service
-          ./target/debug/worker-service migrate
+          cargo build --bin agriculture-api
+          ./target/debug/agriculture-api migrate
           PORT=4000 RUN_MIGRATIONS=true ./target/debug/agriculture-api &
           for i in $(seq 1 30); do
             curl -fsS http://localhost:4000/health/ready && break

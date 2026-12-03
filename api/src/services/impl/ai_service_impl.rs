@@ -1,47 +1,21 @@
 //! Client for the internal Django AI service (`/internal/v1/infer/*`, ADR-0004).
 
-use std::future::Future;
-use std::pin::Pin;
 use std::time::Duration;
 
 use serde_json::{json, Value};
 
 use crate::config::SERVICE_TOKEN_HEADER;
+use crate::exceptions::AiError;
+use crate::services::ai_service::{AiFuture, AiServiceTrait};
 use crate::utils::SecretString;
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum AiError {
-    /// Network error, timeout, 5xx, 408 or 429 — worth retrying.
-    Retryable(String),
-    /// The service rejected the input (4xx) — retrying cannot help.
-    Permanent(String),
-}
-
-impl std::fmt::Display for AiError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            AiError::Retryable(m) => write!(f, "retryable: {m}"),
-            AiError::Permanent(m) => write!(f, "permanent: {m}"),
-        }
-    }
-}
-
-pub type AiFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, AiError>> + Send + 'a>>;
-
-/// Abstraction over the AI service so job logic can be tested without Django.
-pub trait AiClient: Send + Sync {
-    /// Calls `endpoint` with `input`; returns `{ "output": ..., "model": ... }`.
-    fn infer<'a>(&'a self, endpoint: &'a str, input: &'a Value, deadline: Duration)
-        -> AiFuture<'a>;
-}
-
-pub struct HttpAiClient {
+pub struct AiServiceImpl {
     client: reqwest::Client,
     base_url: String,
     token: Option<SecretString>,
 }
 
-impl HttpAiClient {
+impl AiServiceImpl {
     pub fn new(base_url: &str, token: Option<SecretString>) -> Self {
         let client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(5))
@@ -82,7 +56,7 @@ pub fn normalize_response(body: Value) -> Result<Value, AiError> {
     }
 }
 
-impl AiClient for HttpAiClient {
+impl AiServiceTrait for AiServiceImpl {
     fn infer<'a>(
         &'a self,
         endpoint: &'a str,
@@ -169,7 +143,7 @@ mod tests {
 
         const TEST_SERVICE_TOKEN: &str = "test-only-service-token";
 
-        let client = HttpAiClient::new(
+        let client = AiServiceImpl::new(
             &format!("http://{addr}"),
             Some(SecretString::new(TEST_SERVICE_TOKEN)),
         );

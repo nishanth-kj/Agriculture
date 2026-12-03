@@ -1,3 +1,4 @@
+use crate::services::{AdminServiceTrait, AuditServiceTrait};
 use actix_web::{web, HttpResponse};
 use tracing_actix_web::RequestId;
 
@@ -6,7 +7,7 @@ use crate::exceptions::{AppException, ProblemDetails};
 use crate::models::{
     AdminDashboardDto, AdminWorkerDto, AuditLogDto, AuditQuery, CreateWorkerRequest,
 };
-use crate::services::{AdminService, AuditService};
+use crate::services::{AdminServiceImpl, AuditServiceImpl};
 use crate::utils::AuthUser;
 use crate::utils::{Page, PageQuery};
 
@@ -16,7 +17,7 @@ use crate::utils::{Page, PageQuery};
     security(("bearer" = [])))]
 pub async fn list_workers(
     user: AuthUser,
-    svc: web::Data<AdminService>,
+    svc: web::Data<AdminServiceImpl>,
     q: web::Query<PageQuery>,
 ) -> Result<HttpResponse, AppException> {
     let page = q.into_inner().validate()?;
@@ -29,7 +30,7 @@ pub async fn list_workers(
     security(("bearer" = [])))]
 pub async fn create_worker(
     user: AuthUser,
-    svc: web::Data<AdminService>,
+    svc: web::Data<AdminServiceImpl>,
     body: web::Json<CreateWorkerRequest>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
@@ -44,7 +45,7 @@ pub async fn create_worker(
     security(("bearer" = [])))]
 pub async fn delete_worker(
     user: AuthUser,
-    svc: web::Data<AdminService>,
+    svc: web::Data<AdminServiceImpl>,
     path: web::Path<i32>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
@@ -58,7 +59,7 @@ pub async fn delete_worker(
     security(("bearer" = [])))]
 pub async fn dashboard(
     user: AuthUser,
-    svc: web::Data<AdminService>,
+    svc: web::Data<AdminServiceImpl>,
 ) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.dashboard(user).await?))
 }
@@ -69,7 +70,7 @@ pub async fn dashboard(
     security(("bearer" = [])))]
 pub async fn audit_logs(
     user: AuthUser,
-    svc: web::Data<AuditService>,
+    svc: web::Data<AuditServiceImpl>,
     q: web::Query<AuditQuery>,
 ) -> Result<HttpResponse, AppException> {
     user.require_admin()?;

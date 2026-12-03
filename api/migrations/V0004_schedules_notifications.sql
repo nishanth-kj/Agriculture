@@ -1,6 +1,6 @@
 -- P7 (#42): durable scheduler (ADR-0006). A schedule fires by inserting a schedule_runs row;
 -- the primary key (schedule_id, fire_time) makes a double fire impossible even if two
--- worker-service replicas tick at the same moment.
+-- agriculture-api worker replicas tick at the same moment.
 
 CREATE TABLE IF NOT EXISTS schedules (
     id uuid PRIMARY KEY,

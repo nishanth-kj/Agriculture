@@ -13,7 +13,7 @@ whatever `DATABASE_URL` points to. Django uses SQLite and has no domain tables.
 
 - PostgreSQL is the only durable store. Rust owns the schema through plain SQL migrations
   (`api/migrations/V0001_<name>.sql`), embedded in the binary by `build.rs`, recorded in
-  `schema_migrations` and applied at startup (`RUN_MIGRATIONS=true`) or by `worker-service migrate`. Each table is declared with `diesel::table!` in its own `api/src/models/entities/<table>_entity.rs`.
+  `schema_migrations` and applied at startup (`RUN_MIGRATIONS=true`) or by `agriculture-api migrate`. Each table is declared with `diesel::table!` in its own `api/src/models/database/<table>.rs`.
 - Migration `0001_baseline` reproduces the current Drizzle schema exactly, verified by a schema diff
   against a database migrated by Drizzle. Drizzle migrations are then frozen and removed from `postinstall`.
 - New columns use `timestamptz`. Existing epoch `bigint` columns are converted in a later, reversible migration.

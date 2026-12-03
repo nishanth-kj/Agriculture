@@ -12,7 +12,7 @@ exposed to the browser through `NEXT_PUBLIC_DATA_GOV_API_KEY`.
 
 ## Decision
 
-- One image per service: `api` (Rust; runs `agriculture-api` or `worker-service`), `ai` (Django), `web` (Next.js standalone).
+- One image per service: `api` (Rust; runs `agriculture-api` (`serve`) or `agriculture-api worker`), `ai` (Django), `web` (Next.js standalone).
 - `docker-compose.yml` for local development runs `api`, `worker`, `ai` and `web`. PostgreSQL is the server
   installed on the developer machine (reached via `host.docker.internal`), not a container; there is no Redis
   ([ADR-0005](0005-async-jobs-redis-optional.md)). All services get healthchecks and

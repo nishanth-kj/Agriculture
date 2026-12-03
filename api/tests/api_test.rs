@@ -6,8 +6,8 @@ mod common;
 use diesel::prelude::*;
 use serde_json::json;
 
+use agriculture_api::exceptions::AiError;
 use agriculture_api::models::database::{audit_logs, user};
-use agriculture_api::services::jobs::AiError;
 use common::{soil_input, FakeAi, TestDb};
 
 macro_rules! register {

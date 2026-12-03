@@ -10,7 +10,7 @@ Each stage is reversible with one configuration change. Nothing in a stage delet
 | Stage | Change | Verify | Roll back |
 | --- | --- | --- | --- |
 | 0. Prepare | Back up the database. Set `JWT_SECRET` (same on web and api), `AI_SERVICE_TOKEN`, Django `SECRET_KEY`, and the Render root dir `ai/`. Keep `PASSWORD_HASH_ALGORITHM=bcrypt` | Backup restore drill passes | — |
-| 1. Schema | `worker-service migrate`: baseline (no-op on the Drizzle database), farms and memberships backfill, jobs, schedules | `schema_migrations` has 4 rows; every farmer has a farm; legacy pages still work | Migrations are expand-only; restore only if the backfill is wrong |
+| 1. Schema | `agriculture-api migrate`: baseline (no-op on the Drizzle database), farms and memberships backfill, jobs, schedules | `schema_migrations` has 4 rows; every farmer has a farm; legacy pages still work | Migrations are expand-only; restore only if the backfill is wrong |
 | 2. Rust live, dark | Deploy api, worker and ai; web unchanged | `/health/ready`; smoke test login and job; alerts quiet for 24 h | Stop the new services |
 | 3. Proxy on | Set `RUST_API_URL` on web: auth, inventory, soil, dashboard, pest and chat go to Rust | Farmer journeys below; 5xx < 1%; no rise in support reports for 7 days | Unset `RUST_API_URL` |
 | 4. Native auth | `PASSWORD_HASH_ALGORITHM=argon2id` (bcrypt hashes upgrade on login) | Login success rate unchanged | Set it back to bcrypt (argon2 hashes keep verifying in Rust) |

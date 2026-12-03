@@ -1,3 +1,6 @@
+use crate::models::SubmitOutcome;
+use crate::services::job_executor_service::JobExecutorServiceTrait;
+use crate::services::job_service::JobServiceTrait;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,39 +12,33 @@ use uuid::Uuid;
 use crate::config::AppConfig;
 use crate::constants::Status;
 use crate::constants::{FarmAction, JobStatus, JobType};
+use crate::exceptions::AiError;
 use crate::exceptions::AppException;
 use crate::models::database::{jobs, soil_data};
 use crate::models::database::{JobRow, NewAudit, NewJob, SoilRow};
 use crate::models::{CreateJobRequest, JobDto, ListJobsQuery};
-use crate::services::audit_service;
-use crate::services::farm_service::authorize;
-use crate::services::jobs::ai_client::AiError;
-use crate::services::jobs::executor::{finalize_failure, finalize_success, JobExecutor};
-use crate::services::jobs::job_types::{spec, validate_input};
-use crate::services::jobs::queue;
-use crate::services::metrics;
+use crate::services::authorize;
+use crate::services::record_audit;
+use crate::services::{finalize_failure, finalize_success, JobExecutorServiceImpl};
 use crate::utils::db::{self, DbPool};
+use crate::utils::job_queue as queue;
+use crate::utils::job_types::{spec, validate_input};
+use crate::utils::metrics;
 use crate::utils::AuthUser;
 use crate::utils::Page;
 
-pub struct SubmitOutcome {
-    pub job: JobDto,
-    /// True when the job is in a terminal state (respond `200`), else `202`.
-    pub finished: bool,
-}
-
 /// Job API: submit (with optional bounded inline execution), read, list, cancel.
-pub struct JobService {
+pub struct JobServiceImpl {
     pool: DbPool,
-    executor: Arc<JobExecutor>,
+    executor: Arc<JobExecutorServiceImpl>,
     sync_limiter: Arc<Semaphore>,
     sync_timeout: Duration,
     lease_seconds: i32,
     instance_id: String,
 }
 
-impl JobService {
-    pub fn new(pool: DbPool, executor: Arc<JobExecutor>, config: &AppConfig) -> Self {
+impl JobServiceImpl {
+    pub fn new(pool: DbPool, executor: Arc<JobExecutorServiceImpl>, config: &AppConfig) -> Self {
         Self {
             pool,
             executor,
@@ -50,69 +47,6 @@ impl JobService {
             lease_seconds: config.lease_duration_seconds,
             instance_id: format!("api-{}", &Uuid::new_v4().simple().to_string()[..8]),
         }
-    }
-
-    pub async fn submit(
-        &self,
-        actor: AuthUser,
-        req: CreateJobRequest,
-        idempotency_key: Option<String>,
-        wait: bool,
-        request_id: Option<String>,
-    ) -> Result<SubmitOutcome, AppException> {
-        let spec = spec(&req.job_type).ok_or_else(|| {
-            AppException::BadRequest(format!("unknown job type `{}`", req.job_type))
-        })?;
-        let mut input = validate_input(spec.name, &req.input)?;
-        if let Some(k) = &idempotency_key {
-            if k.is_empty() || k.len() > 200 {
-                return Err(AppException::BadRequest(
-                    "Idempotency-Key must be 1-200 characters".into(),
-                ));
-            }
-        }
-        let farm_id = req.farm_id;
-        let (job, created) = db::run(&self.pool, move |conn| {
-            conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::RunAnalysis)?;
-                if spec.name == JobType::CropYield.value() {
-                    attach_soil(conn, farm_id, &mut input)?;
-                }
-                let (job, created) = queue::enqueue(
-                    conn,
-                    NewJob {
-                        id: Uuid::new_v4(),
-                        job_type: spec.name.to_string(),
-                        farm_id: Some(farm_id),
-                        created_by: Some(actor.id),
-                        input,
-                        max_attempts: spec.max_attempts,
-                        priority: spec.priority,
-                        idempotency_key,
-                    },
-                )?;
-                if created {
-                    audit_service::record(
-                        conn,
-                        NewAudit::new(Some(actor.id), "job.create", "job")
-                            .entity(job.id)
-                            .farm(Some(farm_id))
-                            .detail(json!({ "job_type": job.job_type }))
-                            .request(request_id),
-                    )?;
-                }
-                Ok((job, created))
-            })
-        })
-        .await?;
-
-        if created && wait && spec.sync_allowed {
-            if let Some(done) = self.try_inline(job.id).await? {
-                return Ok(outcome(done));
-            }
-            metrics::inc(&metrics::SYNC_FALLBACKS);
-        }
-        Ok(outcome(job))
     }
 
     /// Runs a just-created job inline if capacity allows. `Ok(None)` = left for workers.
@@ -154,8 +88,73 @@ impl JobService {
             }
         }
     }
+}
 
-    pub async fn get(&self, actor: AuthUser, id: Uuid) -> Result<JobDto, AppException> {
+impl JobServiceTrait for JobServiceImpl {
+    async fn submit(
+        &self,
+        actor: AuthUser,
+        req: CreateJobRequest,
+        idempotency_key: Option<String>,
+        wait: bool,
+        request_id: Option<String>,
+    ) -> Result<SubmitOutcome, AppException> {
+        let spec = spec(&req.job_type).ok_or_else(|| {
+            AppException::BadRequest(format!("unknown job type `{}`", req.job_type))
+        })?;
+        let mut input = validate_input(spec.name, &req.input)?;
+        if let Some(k) = &idempotency_key {
+            if k.is_empty() || k.len() > 200 {
+                return Err(AppException::BadRequest(
+                    "Idempotency-Key must be 1-200 characters".into(),
+                ));
+            }
+        }
+        let farm_id = req.farm_id;
+        let (job, created) = db::run(&self.pool, move |conn| {
+            conn.transaction(|conn| {
+                authorize(conn, &actor, farm_id, FarmAction::RunAnalysis)?;
+                if spec.name == JobType::CropYield.value() {
+                    attach_soil(conn, farm_id, &mut input)?;
+                }
+                let (job, created) = queue::enqueue(
+                    conn,
+                    NewJob {
+                        id: Uuid::new_v4(),
+                        job_type: spec.name.to_string(),
+                        farm_id: Some(farm_id),
+                        created_by: Some(actor.id),
+                        input,
+                        max_attempts: spec.max_attempts,
+                        priority: spec.priority,
+                        idempotency_key,
+                    },
+                )?;
+                if created {
+                    record_audit(
+                        conn,
+                        NewAudit::new(Some(actor.id), "job.create", "job")
+                            .entity(job.id)
+                            .farm(Some(farm_id))
+                            .detail(json!({ "job_type": job.job_type }))
+                            .request(request_id),
+                    )?;
+                }
+                Ok((job, created))
+            })
+        })
+        .await?;
+
+        if created && wait && spec.sync_allowed {
+            if let Some(done) = self.try_inline(job.id).await? {
+                return Ok(outcome(done));
+            }
+            metrics::inc(&metrics::SYNC_FALLBACKS);
+        }
+        Ok(outcome(job))
+    }
+
+    async fn get(&self, actor: AuthUser, id: Uuid) -> Result<JobDto, AppException> {
         db::run(&self.pool, move |conn| {
             let job = queue::get(conn, id)?.ok_or(AppException::NotFound("job"))?;
             authorize_job(conn, &actor, &job, FarmAction::View)?;
@@ -164,11 +163,7 @@ impl JobService {
         .await
     }
 
-    pub async fn list(
-        &self,
-        actor: AuthUser,
-        q: ListJobsQuery,
-    ) -> Result<Page<JobDto>, AppException> {
+    async fn list(&self, actor: AuthUser, q: ListJobsQuery) -> Result<Page<JobDto>, AppException> {
         let limit = q.limit.unwrap_or(20).clamp(1, 100);
         let offset = q.offset.unwrap_or(0).max(0);
         if let Some(s) = &q.status {
@@ -205,7 +200,7 @@ impl JobService {
         .await
     }
 
-    pub async fn cancel(
+    async fn cancel(
         &self,
         actor: AuthUser,
         id: Uuid,
@@ -221,7 +216,7 @@ impl JobService {
                         job.status
                     ))
                 })?;
-                audit_service::record(
+                record_audit(
                     conn,
                     NewAudit::new(Some(actor.id), "job.cancel", "job")
                         .entity(id)

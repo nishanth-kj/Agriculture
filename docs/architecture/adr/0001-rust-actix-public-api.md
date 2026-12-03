@@ -17,7 +17,7 @@ whatever the web does. There is no single place to enforce authorization or API 
   service moves from `api/` to `ai/`.
 - The crate follows the in-house layout: `config/`, `constants/` (enums),
   `controllers/` (one `configure` fn per resource), `services/`, `models/{dtos,entities}` (one
-  entity file per table), `utils/` (db pool, migrations, `AuthUser` extractor), plus two binaries: `agriculture-api` (HTTP) and `worker-service`
+  entity file per table), `utils/` (db pool, migrations, `AuthUser` extractor), one binary, `agriculture-api`, with commands `serve` (HTTP), `worker`, `migrate` and `create-admin`
   (queue workers and scheduler).
 - Next.js route handlers shrink to zero over the migration; the web app becomes a UI client.
 - Django becomes internal-only ([ADR-0004](0004-django-internal-ai-service.md)).

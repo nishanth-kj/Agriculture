@@ -7,36 +7,41 @@ The public REST API and background worker for the Agriculture platform:
 - design decisions in [docs/architecture](../docs/architecture/README.md); client-facing
   guide in [docs/api.md](../docs/api.md)
 
-## Binaries
+## Commands
 
-| Binary | Purpose |
+One binary, `agriculture-api`; the first argument picks what it runs.
+
+| Command | Purpose |
 | --- | --- |
-| `agriculture-api` | HTTP server (default `cargo run`) |
-| `worker-service` | Job workers (`FOR UPDATE SKIP LOCKED`), lease sweeper and scheduler |
-| `worker-service migrate` | Apply pending SQL migrations and exit |
-| `worker-service create-admin <username> [email]` | Create or promote a platform admin; password from `ADMIN_PASSWORD` |
+| `agriculture-api` or `agriculture-api serve` | HTTP server (default `cargo run`) |
+| `agriculture-api worker` | Job workers (`FOR UPDATE SKIP LOCKED`), lease sweeper and scheduler |
+| `agriculture-api migrate` | Apply pending SQL migrations and exit |
+| `agriculture-api create-admin <username> [email]` | Create or promote a platform admin; password from `ADMIN_PASSWORD` |
 
 ## Layout
 
 ```text
 api/
-├── Cargo.toml, build.rs        # build.rs links libpq on Windows (PostgreSQL 16–18)
-├── migrations/                 # V0001_<name>.sql files, embedded in both binaries by build.rs
+├── Cargo.toml, build.rs        # build.rs embeds migrations/*.sql; links libpq on Windows (PostgreSQL 16–18)
+├── migrations/                 # V0001_<name>.sql files
 ├── tests/                      # HTTP + PostgreSQL integration tests (one throwaway DB per test)
 └── src/
-    ├── config/                 # all settings: defaults + resolve_* per area (app, database, jwt, ai, worker); fails fast on missing/invalid values
+    ├── config/                 # all settings: defaults + resolve_* per area (app, database, jwt, ai, worker)
     ├── constants/              # domain enums, one file each (define_code_value_enum!)
     ├── controllers/            # Actix routes + OpenAPI annotations (one module per resource)
-    ├── services/               # business logic and repositories
-    │   ├── jobs/               # queue SQL, job types/contracts, AI client, executor, job API
-    │   └── workers/            # worker loop, lease sweeper, scheduler loop
+    ├── exceptions/             # AppException (HTTP errors), AiError, database error conversions
     ├── models/
-    │   ├── dtos/               # API DTOs (validation)
-    │   └── entities/           # one <table>_entity.rs per table: diesel::table! + row structs
-    ├── utils/                  # db pool + db::run, migration runner, EnvReader, BaseEnum + enum macro, AppError (RFC 9457), AuthUser extractor, rate limiter, JWT, passwords, validators, telemetry
-    ├── bin/worker_service.rs   # worker-service binary
-    ├── lib.rs                  # module tree shared by both binaries and the tests
-    └── main.rs                 # agriculture-api binary
+    │   ├── database/           # one file per table: diesel::table! + row structs
+    │   ├── request/            # one file per request body / query (with its validation)
+    │   └── response/           # one file per response body
+    ├── services/               # <name>_service.rs: one trait per service (signatures only)
+    │   └── impl/               # <name>_service_impl.rs: the implementations
+    ├── template/               # static HTML served by the API (Swagger UI)
+    ├── utils/                  # db pool, migration runner, job queue SQL, job types, pagination/,
+    │                           # EnvReader, BaseEnum + enum macro, AuthUser extractor, rate limiter,
+    │                           # JWT, passwords, validators, metrics, telemetry
+    ├── lib.rs                  # module tree shared by the binary and the tests
+    └── main.rs                 # command dispatch: serve, worker, migrate, create-admin
 ```
 
 ## Run locally
@@ -44,7 +49,7 @@ api/
 ```bash
 cp .env.example .env          # DATABASE_URL, JWT_SECRET, AI_SERVICE_TOKEN (see comments)
 cargo run                     # http://localhost:4000, applies migrations
-cargo run --bin worker-service
+cargo run -- worker           # job workers + scheduler
 ```
 
 Or start the whole stack from the repository root with `docker compose up --build`.
@@ -76,12 +81,12 @@ migrations/V0004_schedules_notifications.sql
 each in its own transaction. Applied versions are recorded in `schema_migrations`.
 
 - `cargo run` (the API) applies pending migrations on start when `RUN_MIGRATIONS=true`.
-- `worker-service migrate` applies them and exits. Use this for releases.
+- `agriculture-api migrate` applies them and exits. Use this for releases.
 
 To add a migration, create the next file (`V0005_<name>.sql`) by hand. There are no down
 files. Keep changes expand-only: add things, and never drop or rename in the same
 release. Never edit a file that has already been applied; add a new one. Update
-the table in `src/models/entities/<table>_entity.rs` to match.
+the table in `src/models/database/<table>.rs` to match.
 
 A file can also be run directly against a scratch database:
 

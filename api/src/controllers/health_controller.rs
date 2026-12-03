@@ -1,10 +1,11 @@
+use crate::services::HealthServiceTrait;
 use std::time::Instant;
 
 use actix_web::{web, HttpResponse};
 use chrono::Utc;
 
 use crate::models::{LivenessDto, ReadinessDto};
-use crate::services::HealthService;
+use crate::services::HealthServiceImpl;
 
 pub struct AppStartTime(pub Instant);
 
@@ -33,7 +34,7 @@ pub async fn live(start: web::Data<AppStartTime>) -> HttpResponse {
         (status = 503, description = "A required dependency is unavailable", body = ReadinessDto)
     )
 )]
-pub async fn ready(service: web::Data<HealthService>) -> HttpResponse {
+pub async fn ready(service: web::Data<HealthServiceImpl>) -> HttpResponse {
     let svc = service.get_ref().clone();
     let db_ok = matches!(web::block(move || svc.ping_database()).await, Ok(Ok(())));
 

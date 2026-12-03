@@ -1,23 +1,9 @@
-use diesel::sql_query;
-use diesel::RunQueryDsl;
-
 use crate::exceptions::AppException;
-use crate::utils::db::DbPool;
 
-#[derive(Clone)]
-pub struct HealthService {
-    pool: DbPool,
-}
+#[allow(async_fn_in_trait)]
+#[rustfmt::skip]
+pub trait HealthServiceTrait: Send + Sync {
 
-impl HealthService {
-    pub fn new(pool: DbPool) -> Self {
-        Self { pool }
-    }
+    fn ping_database(&self) -> Result<(), AppException>;
 
-    /// Runs `SELECT 1` on a pooled connection. Blocking — call through `web::block`.
-    pub fn ping_database(&self) -> Result<(), AppException> {
-        let mut conn = self.pool.get()?;
-        sql_query("SELECT 1").execute(&mut conn)?;
-        Ok(())
-    }
 }

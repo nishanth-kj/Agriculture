@@ -1,8 +1,9 @@
+use crate::services::ReferenceServiceTrait;
 use actix_web::{web, HttpResponse};
 
 use crate::exceptions::{AppException, ProblemDetails};
 use crate::models::{CropDto, ListCropsQuery};
-use crate::services::ReferenceService;
+use crate::services::ReferenceServiceImpl;
 use crate::utils::Page;
 
 /// Crops supported by the crop-recommendation model.
@@ -18,7 +19,7 @@ use crate::utils::Page;
     )
 )]
 pub async fn list_crops(
-    service: web::Data<ReferenceService>,
+    service: web::Data<ReferenceServiceImpl>,
     query: web::Query<ListCropsQuery>,
 ) -> Result<HttpResponse, AppException> {
     let valid = query.into_inner().validate()?;

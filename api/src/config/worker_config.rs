@@ -1,5 +1,21 @@
+use std::time::Duration;
+
 use crate::config::ConfigError;
 use crate::utils::EnvReader;
+
+/// Runtime settings for the job worker loops (built from `AppConfig`).
+#[derive(Debug, Clone)]
+pub struct WorkerSettings {
+    pub worker_id: String,
+    pub concurrency: usize,
+    pub poll_interval: Duration,
+    pub heartbeat_interval: Duration,
+    pub lease_seconds: i32,
+    /// Upper bound for one AI call.
+    pub job_timeout: Duration,
+    /// How long shutdown waits for in-flight jobs.
+    pub drain_timeout: Duration,
+}
 
 pub const WORKER_ID_PREFIX: &str = "agri-worker-";
 pub const WORKER_CONCURRENCY: usize = 4;

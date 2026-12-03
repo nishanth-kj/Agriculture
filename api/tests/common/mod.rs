@@ -17,9 +17,10 @@ use diesel::PgConnection;
 use serde_json::{json, Value};
 
 use agriculture_api::config::AppConfig;
-use agriculture_api::db::{create_pool, run_migrations, DbPool};
+use agriculture_api::db::{create_pool, DbPool};
 use agriculture_api::services::jobs::ai_client::AiFuture;
 use agriculture_api::services::jobs::{AiClient, AiError};
+use agriculture_api::utils::run_migrations;
 
 pub struct TestDb {
     admin_url: String,

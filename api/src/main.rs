@@ -10,7 +10,8 @@ use agriculture_api::config::AppConfig;
 use agriculture_api::constants::{APP_NAME, SHUTDOWN_TIMEOUT_SECONDS};
 use agriculture_api::controllers::metrics_controller::count_responses;
 use agriculture_api::controllers::{configure_app, AppStartTime};
-use agriculture_api::db::{create_pool, run_migrations};
+use agriculture_api::db::create_pool;
+use agriculture_api::utils::run_migrations;
 use std::sync::Arc;
 
 use agriculture_api::services::jobs::{HttpAiClient, JobExecutor};

@@ -53,4 +53,4 @@ decision above. The deviations are tracked in [06-threat-model.md](../06-threat-
 | Default deny, repositories filter by scope | `authorize()` then `farm_id` filter in every query; non-members get 404 | — |
 | Audit log | `audit_logs` written in the same transaction as the change | — |
 | Existing sessions invalidated at cutover | Not needed: legacy tokens verify (missing `ver` counts as 0) | — |
-| Migration of existing users | Backfill in migration `2026-11-30-000002`: FARMER or data owner → `farm_owner` of a default farm; legacy workers → `field_worker` on the recruiter's farm | — |
+| Migration of existing users | Backfill in migration `V0002_farms_auth_audit`: FARMER or data owner → `farm_owner` of a default farm; legacy workers → `field_worker` on the recruiter's farm | — |

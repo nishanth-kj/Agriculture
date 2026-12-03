@@ -13,7 +13,7 @@ The public REST API and background worker for the Agriculture platform:
 | --- | --- |
 | `agriculture-api` | HTTP server (default `cargo run`) |
 | `worker-service` | Job workers (`FOR UPDATE SKIP LOCKED`), lease sweeper and scheduler |
-| `worker-service migrate` | Apply embedded migrations and exit |
+| `worker-service migrate` | Apply pending SQL migrations and exit |
 | `worker-service create-admin <username> [email]` | Create or promote a platform admin; password from `ADMIN_PASSWORD` |
 
 ## Layout
@@ -21,18 +21,18 @@ The public REST API and background worker for the Agriculture platform:
 ```text
 api/
 ├── Cargo.toml, build.rs        # build.rs links libpq on Windows (PostgreSQL 16–18)
-├── migrations/                 # plain SQL migrations (up.sql / down.sql), embedded in both binaries
+├── migrations/                 # V0001_<name>.sql files, embedded in both binaries by build.rs
 ├── tests/                      # HTTP + PostgreSQL integration tests (one throwaway DB per test)
 └── src/
     ├── config.rs               # env config; fails fast on missing/invalid values
-    ├── db.rs                   # r2d2 pool, embedded migrations, db::run (blocking pool)
+    ├── db.rs                   # r2d2 pool, db::run (blocking pool)
     ├── constants/              # app constants, crop catalog, role enums + farm role matrix
     ├── controllers/            # Actix routes + OpenAPI annotations (one module per resource)
     ├── services/               # business logic and repositories
     │   ├── jobs/               # queue SQL, job types/contracts, AI client, executor, job API
     │   └── workers/            # worker loop, lease sweeper, scheduler loop
     ├── models/{dtos,entities}/ # API DTOs (validation) and Diesel rows
-    ├── utils/                  # AppError (RFC 9457), AuthUser extractor, rate limiter, JWT, passwords, validators, telemetry
+    ├── utils/                  # AppError (RFC 9457), AuthUser extractor, rate limiter, migration runner, JWT, passwords, validators, telemetry
     ├── schema.rs               # Diesel tables (kept in sync with migrations)
     ├── main.rs                 # agriculture-api
     └── worker_main.rs          # worker-service
@@ -61,30 +61,40 @@ Runtime behaviour:
 
 ## Migrations
 
-Migrations are plain SQL files in [migrations/](migrations), one folder per change:
+Migrations are plain SQL files in [migrations/](migrations), one file per version (same
+layout as SKY):
 
 ```text
-migrations/<YYYY-MM-DD-HHMMSS>_<name>/up.sql     # apply
-migrations/<YYYY-MM-DD-HHMMSS>_<name>/down.sql   # revert
+migrations/V0001_legacy_baseline.sql
+migrations/V0002_farms_auth_audit.sql
+migrations/V0003_jobs.sql
+migrations/V0004_schedules_notifications.sql
 ```
 
-The files are compiled into both binaries and applied in folder order:
+`build.rs` embeds every `migrations/*.sql` file into both binaries, and
+[src/utils/migrate.rs](src/utils/migrate.rs) applies the pending ones in file-name order,
+each in its own transaction. Applied versions are recorded in `schema_migrations`.
 
 - `cargo run` (the API) applies pending migrations on start when `RUN_MIGRATIONS=true`.
 - `worker-service migrate` applies them and exits. Use this for releases.
 
-To add a migration, create a folder with a later timestamp and write `up.sql` and
-`down.sql` by hand. Keep changes expand-only: add things, and never drop or rename in the
-same release. Update `src/schema.rs` to match.
+To add a migration, create the next file (`V0005_<name>.sql`) by hand. There are no down
+files. Keep changes expand-only: add things, and never drop or rename in the same
+release. Never edit a file that has already been applied; add a new one. Update
+`src/schema.rs` to match.
 
-Because they are plain SQL, a file can also be run directly against a scratch database:
+A file can also be run directly against a scratch database:
 
 ```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/<folder>/up.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/V0001_legacy_baseline.sql
 ```
 
-Running a file directly does not record it in `__diesel_schema_migrations`, so use the
-binaries for any shared database.
+Running a file directly does not record it in `schema_migrations`, so use the binaries
+for any shared database.
+
+Databases migrated before this layout have their history in diesel's
+`__diesel_schema_migrations`; the first run copies it into `schema_migrations`, so
+nothing is re-applied.
 
 ## Endpoints
 

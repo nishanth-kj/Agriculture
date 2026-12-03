@@ -23,7 +23,7 @@ use agriculture_api::constants::GlobalRole;
 use agriculture_api::constants::{
     SHUTDOWN_TIMEOUT_SECONDS, STALE_LEASE_RECOVERY_INTERVAL_MS, STATUS_ACTIVE,
 };
-use agriculture_api::db::{self, create_pool, run_migrations, DbPool};
+use agriculture_api::db::{self, create_pool, DbPool};
 use agriculture_api::models::dtos::validate_password;
 use agriculture_api::models::entities::{NewAudit, NewUser, NewUserRole};
 use agriculture_api::schema::{role, user, user_role};
@@ -33,6 +33,7 @@ use agriculture_api::services::jobs::{HttpAiClient, JobExecutor};
 use agriculture_api::services::workers::{
     run_job_workers, run_scheduler, run_sweeper, WorkerSettings,
 };
+use agriculture_api::utils::run_migrations;
 use agriculture_api::utils::{password::hash_password, validate, AppError};
 
 #[tokio::main]

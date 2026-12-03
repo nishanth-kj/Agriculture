@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::constants::SERVICE_TOKEN_HEADER;
+use crate::utils::SecretString;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AiError {
@@ -37,11 +38,11 @@ pub trait AiClient: Send + Sync {
 pub struct HttpAiClient {
     client: reqwest::Client,
     base_url: String,
-    token: Option<String>,
+    token: Option<SecretString>,
 }
 
 impl HttpAiClient {
-    pub fn new(base_url: &str, token: Option<String>) -> Self {
+    pub fn new(base_url: &str, token: Option<SecretString>) -> Self {
         let client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(5))
             .build()
@@ -92,7 +93,7 @@ impl AiClient for HttpAiClient {
             let url = format!("{}/internal/v1/infer/{endpoint}/", self.base_url);
             let mut req = self.client.post(&url).timeout(deadline).json(input);
             if let Some(t) = &self.token {
-                req = req.header(SERVICE_TOKEN_HEADER, t);
+                req = req.header(SERVICE_TOKEN_HEADER, t.expose());
             }
             let resp = req.send().await.map_err(|e| {
                 AiError::Retryable(format!("AI service unreachable: {}", e.without_url()))
@@ -166,7 +167,12 @@ mod tests {
             req
         });
 
-        let client = HttpAiClient::new(&format!("http://{addr}"), Some("svc-secret-xyz".into()));
+        const TEST_SERVICE_TOKEN: &str = "test-only-service-token";
+
+        let client = HttpAiClient::new(
+            &format!("http://{addr}"),
+            Some(SecretString::new(TEST_SERVICE_TOKEN)),
+        );
         let err = client
             .infer("soil-fertility", &json!({"N": 1}), Duration::from_secs(2))
             .await
@@ -174,10 +180,9 @@ mod tests {
         assert!(matches!(err, AiError::Permanent(ref m) if m.contains("403")), "{err:?}");
 
         let raw_req = server.await.unwrap();
+        let expected_header = format!("x-service-token: {TEST_SERVICE_TOKEN}");
         assert!(
-            raw_req
-                .to_ascii_lowercase()
-                .contains("x-service-token: svc-secret-xyz"),
+            raw_req.to_ascii_lowercase().contains(&expected_header),
             "missing X-Service-Token header in request:\n{raw_req}"
         );
     }

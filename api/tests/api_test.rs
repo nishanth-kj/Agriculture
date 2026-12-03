@@ -718,16 +718,17 @@ async fn schedules_and_admin() {
 
 #[actix_rt::test]
 async fn expired_and_wrong_secret_tokens_are_rejected() {
+    const TEST_WRONG_JWT_SECRET: &str = "test-only-wrong-jwt-secret-with-length";
     let Some(db) = TestDb::new() else { return };
     let ai = FakeAi::new();
     let app = test_app!(db, ai);
     let (_, uid, _) = register!(app, "expiry_user");
     let cfg = db.config();
 
-    let expired = agriculture_api::utils::jwt::JwtKeys::new(&cfg.jwt_secret, -120)
+    let expired = agriculture_api::utils::jwt::JwtKeys::new(cfg.jwt_secret.expose(), -120)
         .issue(uid, None, Some("FARMER".into()), 0)
         .unwrap();
-    let wrong = agriculture_api::utils::jwt::JwtKeys::new("wrong-secret-0123456789", 300)
+    let wrong = agriculture_api::utils::jwt::JwtKeys::new(TEST_WRONG_JWT_SECRET, 300)
         .issue(uid, None, Some("FARMER".into()), 0)
         .unwrap();
 
@@ -948,11 +949,12 @@ async fn cross_tenant_isolation_for_schedules_soil_and_predictions() {
 
 #[actix_rt::test]
 async fn login_rate_limit_and_metrics_token_enforced() {
+    const TEST_METRICS_TOKEN: &str = "test-only-metrics-token";
     let Some(db) = TestDb::new() else { return };
     let ai = FakeAi::new();
     let cfg = db.config_with(&[
         ("LOGIN_RATE_PER_MINUTE", "2"),
-        ("METRICS_TOKEN", "scrape-secret"),
+        ("METRICS_TOKEN", TEST_METRICS_TOKEN),
     ]);
     let app = test_app_with_cfg!(db, ai, cfg);
     register!(app, "ratelimit_u");
@@ -986,7 +988,7 @@ async fn login_rate_limit_and_metrics_token_enforced() {
         &app,
         actix_web::test::TestRequest::get()
             .uri("/metrics")
-            .insert_header(("Authorization", "Bearer scrape-secret"))
+            .insert_header(("Authorization", format!("Bearer {TEST_METRICS_TOKEN}")))
             .to_request(),
     )
     .await;

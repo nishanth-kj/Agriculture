@@ -72,12 +72,10 @@ impl TestDb {
     }
 
     pub fn config_with(&self, overrides: &[(&str, &str)]) -> AppConfig {
+        const TEST_JWT_SECRET: &str = "test-only-integration-jwt-secret-with-length";
         let mut vars: HashMap<&str, String> = HashMap::from([
             ("DATABASE_URL", self.url.clone()),
-            (
-                "JWT_SECRET",
-                "integration-test-secret-0123456789".to_string(),
-            ),
+            ("JWT_SECRET", TEST_JWT_SECRET.to_string()),
             ("COOKIE_SECURE", "false".to_string()),
             ("LOGIN_RATE_PER_MINUTE", "1000".to_string()),
             ("AI_SYNC_TIMEOUT_MS", "2000".to_string()),

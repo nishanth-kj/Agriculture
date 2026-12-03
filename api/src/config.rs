@@ -9,6 +9,7 @@ use crate::constants::{
     DEFAULT_LOGIN_RATE_PER_MINUTE, DEFAULT_PORT, MIN_JWT_SECRET_LENGTH,
     QUEUE_DEFAULT_LEASE_SECONDS, QUEUE_POLL_INTERVAL_MS, SCHEDULER_TICK_MS,
 };
+use crate::utils::SecretString;
 
 #[derive(Debug, Error)]
 pub enum ConfigError {
@@ -54,16 +55,16 @@ pub struct AppConfig {
     pub run_migrations: bool,
     pub cors_allowed_origins: Vec<String>,
 
-    pub jwt_secret: String,
+    pub jwt_secret: SecretString,
     pub jwt_ttl_seconds: i64,
     pub cookie_secure: bool,
     pub password_algorithm: PasswordAlgorithm,
     pub login_rate_per_minute: u32,
     /// Bearer token required by `/metrics` when set.
-    pub metrics_token: Option<String>,
+    pub metrics_token: Option<SecretString>,
 
     pub ai_service_url: String,
-    pub ai_service_token: Option<String>,
+    pub ai_service_token: Option<SecretString>,
     pub ai_sync_max_concurrency: usize,
     pub ai_sync_timeout_ms: u64,
     pub ai_request_timeout_ms: u64,
@@ -88,20 +89,14 @@ impl fmt::Debug for AppConfig {
             .field("db_pool_size", &self.db_pool_size)
             .field("run_migrations", &self.run_migrations)
             .field("cors_allowed_origins", &self.cors_allowed_origins)
-            .field("jwt_secret", &"[REDACTED]")
+            .field("jwt_secret", &self.jwt_secret)
             .field("jwt_ttl_seconds", &self.jwt_ttl_seconds)
             .field("cookie_secure", &self.cookie_secure)
             .field("password_algorithm", &self.password_algorithm)
             .field("login_rate_per_minute", &self.login_rate_per_minute)
-            .field(
-                "metrics_token",
-                &self.metrics_token.as_ref().map(|_| "[REDACTED]"),
-            )
+            .field("metrics_token", &self.metrics_token)
             .field("ai_service_url", &self.ai_service_url)
-            .field(
-                "ai_service_token",
-                &self.ai_service_token.as_ref().map(|_| "[REDACTED]"),
-            )
+            .field("ai_service_token", &self.ai_service_token)
             .field("ai_sync_max_concurrency", &self.ai_sync_max_concurrency)
             .field("ai_sync_timeout_ms", &self.ai_sync_timeout_ms)
             .field("ai_request_timeout_ms", &self.ai_request_timeout_ms)
@@ -132,7 +127,8 @@ impl AppConfig {
 
         let database_url = non_empty("DATABASE_URL").ok_or(ConfigError::Missing("DATABASE_URL"))?;
 
-        let jwt_secret = non_empty("JWT_SECRET").ok_or(ConfigError::Missing("JWT_SECRET"))?;
+        let raw_jwt_secret = non_empty("JWT_SECRET").ok_or(ConfigError::Missing("JWT_SECRET"))?;
+        let jwt_secret = SecretString::new(raw_jwt_secret);
         if jwt_secret.len() < MIN_JWT_SECRET_LENGTH {
             return Err(ConfigError::TooShort("JWT_SECRET", MIN_JWT_SECRET_LENGTH));
         }
@@ -180,12 +176,12 @@ impl AppConfig {
                 "LOGIN_RATE_PER_MINUTE",
                 DEFAULT_LOGIN_RATE_PER_MINUTE,
             )?,
-            metrics_token: non_empty("METRICS_TOKEN"),
+            metrics_token: non_empty("METRICS_TOKEN").map(SecretString::new),
             ai_service_url: non_empty("AI_SERVICE_URL")
                 .unwrap_or_else(|| DEFAULT_AI_SERVICE_URL.to_string())
                 .trim_end_matches('/')
                 .to_string(),
-            ai_service_token: non_empty("AI_SERVICE_TOKEN"),
+            ai_service_token: non_empty("AI_SERVICE_TOKEN").map(SecretString::new),
             ai_sync_max_concurrency: parse(
                 &get,
                 "AI_SYNC_MAX_CONCURRENCY",
@@ -231,7 +227,10 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    const SECRET: &str = "test-secret-0123456789";
+    const TEST_JWT_SECRET: &str = "test-only-jwt-secret-with-sufficient-length";
+    const TEST_DB_PASSWORD: &str = "test-only-db-password";
+    const TEST_METRICS_TOKEN: &str = "test-only-metrics-token";
+    const TEST_AI_SERVICE_TOKEN: &str = "test-only-ai-service-token";
 
     fn lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
         let map: HashMap<String, String> = pairs
@@ -243,7 +242,7 @@ mod tests {
 
     #[test]
     fn missing_database_url_is_an_error() {
-        let err = AppConfig::from_lookup(lookup(&[("JWT_SECRET", SECRET)])).unwrap_err();
+        let err = AppConfig::from_lookup(lookup(&[("JWT_SECRET", TEST_JWT_SECRET)])).unwrap_err();
         assert!(matches!(err, ConfigError::Missing("DATABASE_URL")));
     }
 
@@ -263,7 +262,7 @@ mod tests {
     fn defaults_apply_when_optional_values_absent() {
         let cfg = AppConfig::from_lookup(lookup(&[
             ("DATABASE_URL", "postgres://x"),
-            ("JWT_SECRET", SECRET),
+            ("JWT_SECRET", TEST_JWT_SECRET),
         ]))
         .unwrap();
         assert_eq!(cfg.port, DEFAULT_PORT);
@@ -279,14 +278,14 @@ mod tests {
     fn invalid_values_are_reported() {
         let err = AppConfig::from_lookup(lookup(&[
             ("DATABASE_URL", "postgres://x"),
-            ("JWT_SECRET", SECRET),
+            ("JWT_SECRET", TEST_JWT_SECRET),
             ("PORT", "abc"),
         ]))
         .unwrap_err();
         assert!(matches!(err, ConfigError::Invalid { name: "PORT", .. }));
         let err = AppConfig::from_lookup(lookup(&[
             ("DATABASE_URL", "postgres://x"),
-            ("JWT_SECRET", SECRET),
+            ("JWT_SECRET", TEST_JWT_SECRET),
             ("PASSWORD_HASH_ALGORITHM", "md5"),
         ]))
         .unwrap_err();
@@ -303,7 +302,7 @@ mod tests {
     fn cors_origins_are_split_and_trimmed() {
         let cfg = AppConfig::from_lookup(lookup(&[
             ("DATABASE_URL", "postgres://x"),
-            ("JWT_SECRET", SECRET),
+            ("JWT_SECRET", TEST_JWT_SECRET),
             (
                 "CORS_ALLOWED_ORIGINS",
                 "https://a.example, https://b.example ,",
@@ -320,7 +319,7 @@ mod tests {
     fn wildcard_cors_origin_is_rejected() {
         let err = AppConfig::from_lookup(lookup(&[
             ("DATABASE_URL", "postgres://x"),
-            ("JWT_SECRET", SECRET),
+            ("JWT_SECRET", TEST_JWT_SECRET),
             ("CORS_ALLOWED_ORIGINS", "*"),
         ]))
         .unwrap_err();
@@ -335,18 +334,19 @@ mod tests {
 
     #[test]
     fn debug_redacts_all_secrets() {
+        let db_url = format!("postgresql://postgres:{TEST_DB_PASSWORD}@db:5432/agri");
         let cfg = AppConfig::from_lookup(lookup(&[
-            ("DATABASE_URL", "postgresql://postgres:db-secret-pw@db:5432/agri"),
-            ("JWT_SECRET", "jwt-secret-0123456789"),
-            ("METRICS_TOKEN", "metrics-secret-token"),
-            ("AI_SERVICE_TOKEN", "ai-secret-token"),
+            ("DATABASE_URL", &db_url),
+            ("JWT_SECRET", TEST_JWT_SECRET),
+            ("METRICS_TOKEN", TEST_METRICS_TOKEN),
+            ("AI_SERVICE_TOKEN", TEST_AI_SERVICE_TOKEN),
         ]))
         .unwrap();
         let dbg = format!("{cfg:?}");
-        assert!(!dbg.contains("db-secret-pw"), "{dbg}");
-        assert!(!dbg.contains("jwt-secret-0123456789"), "{dbg}");
-        assert!(!dbg.contains("metrics-secret-token"), "{dbg}");
-        assert!(!dbg.contains("ai-secret-token"), "{dbg}");
+        assert!(!dbg.contains(TEST_DB_PASSWORD), "{dbg}");
+        assert!(!dbg.contains(TEST_JWT_SECRET), "{dbg}");
+        assert!(!dbg.contains(TEST_METRICS_TOKEN), "{dbg}");
+        assert!(!dbg.contains(TEST_AI_SERVICE_TOKEN), "{dbg}");
         assert!(dbg.contains("[REDACTED]"), "{dbg}");
     }
 }

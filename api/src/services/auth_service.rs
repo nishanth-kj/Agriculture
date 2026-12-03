@@ -35,7 +35,7 @@ impl AuthService {
     pub fn new(pool: DbPool, config: &AppConfig) -> Self {
         Self {
             pool,
-            keys: JwtKeys::new(&config.jwt_secret, config.jwt_ttl_seconds),
+            keys: JwtKeys::new(config.jwt_secret.expose(), config.jwt_ttl_seconds),
             algorithm: config.password_algorithm,
             cookie_secure: config.cookie_secure,
             login_limiter: RateLimiter::per_minute(config.login_rate_per_minute),

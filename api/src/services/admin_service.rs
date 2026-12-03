@@ -6,17 +6,16 @@ use serde_json::json;
 use crate::constants::PasswordAlgorithm;
 use crate::constants::Status;
 use crate::constants::{FarmRole, GlobalRole};
-use crate::models::dtos::{
-    AdminDashboardDto, AdminWorkerDto, CountByLabel, Page, UserSummaryDto, ValidPage, ValidWorker,
-};
-use crate::models::entities::{farm_memberships, farms, jobs, role, user, user_role, worker};
-use crate::models::entities::{NewAudit, NewMembership, NewUser, NewWorker, WorkerRow};
+use crate::exceptions::AppException;
+use crate::models::database::{farm_memberships, farms, jobs, role, user, user_role, worker};
+use crate::models::database::{NewAudit, NewMembership, NewUser, NewWorker, WorkerRow};
+use crate::models::{AdminDashboardDto, AdminWorkerDto, CountByLabel, UserSummaryDto, ValidWorker};
 use crate::services::audit_service;
 use crate::services::auth_service::{find_by_identifier, insert_user_with_role};
 use crate::utils::db::{self, DbPool};
 use crate::utils::password::hash_password;
-use crate::utils::AppError;
 use crate::utils::AuthUser;
+use crate::utils::{Page, ValidPage};
 
 pub struct AdminService {
     pool: DbPool,
@@ -51,7 +50,7 @@ impl AdminService {
         &self,
         actor: AuthUser,
         page: ValidPage,
-    ) -> Result<Page<AdminWorkerDto>, AppError> {
+    ) -> Result<Page<AdminWorkerDto>, AppException> {
         actor.require_admin()?;
         db::run(&self.pool, move |conn| {
             let base = || {
@@ -95,13 +94,13 @@ impl AdminService {
         actor: AuthUser,
         req: ValidWorker,
         request_id: Option<String>,
-    ) -> Result<AdminWorkerDto, AppError> {
+    ) -> Result<AdminWorkerDto, AppException> {
         actor.require_admin()?;
         let algorithm = self.algorithm;
         let password = req.password.clone();
         let hash = tokio::task::spawn_blocking(move || hash_password(&password, algorithm))
             .await
-            .map_err(|e| AppError::Internal(e.to_string()))??;
+            .map_err(|e| AppException::Internal(e.to_string()))??;
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 if find_by_identifier(conn, &req.username)?.is_some()
@@ -110,7 +109,7 @@ impl AdminService {
                         None => false,
                     }
                 {
-                    return Err(AppError::Conflict(
+                    return Err(AppException::Conflict(
                         "an account with this email or username already exists".into(),
                     ));
                 }
@@ -121,7 +120,7 @@ impl AdminService {
                         .count()
                         .get_result(conn)?;
                     if exists == 0 {
-                        return Err(AppError::NotFound("farm"));
+                        return Err(AppException::NotFound("farm"));
                     }
                 }
                 let user_id = insert_user_with_role(
@@ -188,7 +187,7 @@ impl AdminService {
         actor: AuthUser,
         worker_id: i32,
         request_id: Option<String>,
-    ) -> Result<(), AppError> {
+    ) -> Result<(), AppException> {
         actor.require_admin()?;
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
@@ -205,7 +204,7 @@ impl AdminService {
                 .returning(worker::user_id)
                 .get_result(conn)
                 .optional()?
-                .ok_or(AppError::NotFound("worker"))?;
+                .ok_or(AppException::NotFound("worker"))?;
                 diesel::update(user::table.find(user_id))
                     .set((
                         user::status.eq(Status::Inactive.code()),
@@ -228,7 +227,7 @@ impl AdminService {
         .await
     }
 
-    pub async fn dashboard(&self, actor: AuthUser) -> Result<AdminDashboardDto, AppError> {
+    pub async fn dashboard(&self, actor: AuthUser) -> Result<AdminDashboardDto, AppException> {
         actor.require_admin()?;
         db::run(&self.pool, move |conn| {
             #[derive(QueryableByName)]

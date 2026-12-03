@@ -5,13 +5,14 @@ use diesel::prelude::*;
 
 use crate::constants::FarmAction;
 use crate::constants::Status;
-use crate::models::dtos::{CropPredictionDto, Page, SoilTestDto, ValidPage};
-use crate::models::entities::{crop_prediction, soil_data};
-use crate::models::entities::{CropPredictionRow, SoilRow};
+use crate::exceptions::AppException;
+use crate::models::database::{crop_prediction, soil_data};
+use crate::models::database::{CropPredictionRow, SoilRow};
+use crate::models::{CropPredictionDto, SoilTestDto};
 use crate::services::farm_service::authorize;
 use crate::utils::db::{self, DbPool};
-use crate::utils::AppError;
 use crate::utils::AuthUser;
+use crate::utils::{Page, ValidPage};
 
 pub struct InsightService {
     pool: DbPool,
@@ -27,7 +28,7 @@ impl InsightService {
         actor: AuthUser,
         farm_id: i32,
         page: ValidPage,
-    ) -> Result<Page<SoilTestDto>, AppError> {
+    ) -> Result<Page<SoilTestDto>, AppException> {
         db::run(&self.pool, move |conn| {
             authorize(conn, &actor, farm_id, FarmAction::View)?;
             let base = || {
@@ -60,7 +61,7 @@ impl InsightService {
         actor: AuthUser,
         farm_id: i32,
         id: i32,
-    ) -> Result<SoilTestDto, AppError> {
+    ) -> Result<SoilTestDto, AppException> {
         db::run(&self.pool, move |conn| {
             authorize(conn, &actor, farm_id, FarmAction::View)?;
             soil_data::table
@@ -70,7 +71,7 @@ impl InsightService {
                 .first(conn)
                 .optional()?
                 .map(SoilTestDto::from)
-                .ok_or(AppError::NotFound("soil test"))
+                .ok_or(AppException::NotFound("soil test"))
         })
         .await
     }
@@ -80,7 +81,7 @@ impl InsightService {
         actor: AuthUser,
         farm_id: i32,
         page: ValidPage,
-    ) -> Result<Page<CropPredictionDto>, AppError> {
+    ) -> Result<Page<CropPredictionDto>, AppException> {
         db::run(&self.pool, move |conn| {
             authorize(conn, &actor, farm_id, FarmAction::View)?;
             let base = || crop_prediction::table.filter(crop_prediction::farm_id.eq(farm_id));

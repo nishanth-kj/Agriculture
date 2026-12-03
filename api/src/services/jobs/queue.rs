@@ -18,9 +18,9 @@ use uuid::Uuid;
 
 use crate::config::{QUEUE_DEFAULT_BACKOFF_SECONDS, QUEUE_MAX_BACKOFF_SECONDS};
 use crate::constants::JobStatus;
-use crate::models::entities::jobs;
-use crate::models::entities::{JobRow, NewJob};
-use crate::utils::AppError;
+use crate::exceptions::AppException;
+use crate::models::database::jobs;
+use crate::models::database::{JobRow, NewJob};
 
 pub fn is_terminal(status: &str) -> bool {
     matches!(
@@ -31,7 +31,7 @@ pub fn is_terminal(status: &str) -> bool {
 
 /// Inserts a job. With an idempotency key, a repeat call returns the existing job
 /// (`created = false`); a repeat with a different type or input is a `409`.
-pub fn enqueue(conn: &mut PgConnection, new: NewJob) -> Result<(JobRow, bool), AppError> {
+pub fn enqueue(conn: &mut PgConnection, new: NewJob) -> Result<(JobRow, bool), AppException> {
     if let Some(existing) = find_by_key(conn, new.created_by, new.idempotency_key.as_deref())? {
         return same_request(existing, &new).map(|j| (j, false));
     }
@@ -47,21 +47,21 @@ pub fn enqueue(conn: &mut PgConnection, new: NewJob) -> Result<(JobRow, bool), A
         None => {
             let existing = find_by_key(conn, new.created_by, new.idempotency_key.as_deref())?
                 .ok_or_else(|| {
-                    AppError::Internal("job insert conflicted but no row found".into())
+                    AppException::Internal("job insert conflicted but no row found".into())
                 })?;
             same_request(existing, &new).map(|j| (j, false))
         }
     }
 }
 
-fn same_request(existing: JobRow, new: &NewJob) -> Result<JobRow, AppError> {
+fn same_request(existing: JobRow, new: &NewJob) -> Result<JobRow, AppException> {
     if existing.job_type == new.job_type
         && existing.input == new.input
         && existing.farm_id == new.farm_id
     {
         Ok(existing)
     } else {
-        Err(AppError::Conflict(
+        Err(AppException::Conflict(
             "Idempotency-Key was already used for a different request".into(),
         ))
     }
@@ -71,7 +71,7 @@ fn find_by_key(
     conn: &mut PgConnection,
     created_by: Option<i32>,
     key: Option<&str>,
-) -> Result<Option<JobRow>, AppError> {
+) -> Result<Option<JobRow>, AppException> {
     let Some(key) = key else { return Ok(None) };
     let mut q = jobs::table
         .filter(jobs::idempotency_key.eq(key))
@@ -88,7 +88,7 @@ pub fn claim_next(
     conn: &mut PgConnection,
     worker_id: &str,
     lease_seconds: i32,
-) -> Result<Option<JobRow>, AppError> {
+) -> Result<Option<JobRow>, AppException> {
     Ok(diesel::sql_query(
         "UPDATE jobs SET status = 'RUNNING', locked_by = $1,
                 lease_expires_at = now() + make_interval(secs => $2),
@@ -114,7 +114,7 @@ pub fn claim_by_id(
     id: Uuid,
     worker_id: &str,
     lease_seconds: i32,
-) -> Result<Option<JobRow>, AppError> {
+) -> Result<Option<JobRow>, AppException> {
     Ok(diesel::sql_query(
         "UPDATE jobs SET status = 'RUNNING', locked_by = $1,
                 lease_expires_at = now() + make_interval(secs => $2),
@@ -138,7 +138,7 @@ pub fn heartbeat(
     id: Uuid,
     worker_id: &str,
     lease_seconds: i32,
-) -> Result<bool, AppError> {
+) -> Result<bool, AppException> {
     let n = diesel::sql_query(
         "UPDATE jobs SET lease_expires_at = now() + make_interval(secs => $1), updated_at = now()
          WHERE id = $2 AND locked_by = $3 AND status = 'RUNNING'",
@@ -156,7 +156,7 @@ pub fn lock_owned(
     conn: &mut PgConnection,
     id: Uuid,
     worker_id: &str,
-) -> Result<Option<JobRow>, AppError> {
+) -> Result<Option<JobRow>, AppException> {
     Ok(jobs::table
         .filter(jobs::id.eq(id))
         .filter(jobs::locked_by.eq(worker_id))
@@ -172,7 +172,7 @@ pub fn mark_completed(
     id: Uuid,
     worker_id: &str,
     result: Value,
-) -> Result<Option<JobRow>, AppError> {
+) -> Result<Option<JobRow>, AppException> {
     let now = chrono::Utc::now();
     Ok(diesel::update(
         jobs::table
@@ -219,7 +219,7 @@ pub fn mark_failed(
     worker_id: &str,
     error: &str,
     retryable: bool,
-) -> Result<Option<JobRow>, AppError> {
+) -> Result<Option<JobRow>, AppException> {
     let now = chrono::Utc::now();
     let status = status_after_failure(job.attempts, job.max_attempts, retryable);
     let run_at = if status == JobStatus::Pending {
@@ -258,7 +258,7 @@ pub fn release(
     conn: &mut PgConnection,
     id: Uuid,
     worker_id: &str,
-) -> Result<Option<JobRow>, AppError> {
+) -> Result<Option<JobRow>, AppException> {
     let now = chrono::Utc::now();
     Ok(diesel::update(
         jobs::table
@@ -279,7 +279,7 @@ pub fn release(
 }
 
 /// Returns jobs whose worker vanished (lease expired) to the queue. Returns how many.
-pub fn recover_expired(conn: &mut PgConnection) -> Result<usize, AppError> {
+pub fn recover_expired(conn: &mut PgConnection) -> Result<usize, AppException> {
     Ok(diesel::sql_query(
         "UPDATE jobs SET
              status = CASE WHEN attempts >= max_attempts THEN 'DEAD' ELSE 'PENDING' END,
@@ -295,7 +295,7 @@ pub fn recover_expired(conn: &mut PgConnection) -> Result<usize, AppError> {
 }
 
 /// Cancels a job that has not started. Returns `None` if it is not `PENDING`.
-pub fn cancel(conn: &mut PgConnection, id: Uuid) -> Result<Option<JobRow>, AppError> {
+pub fn cancel(conn: &mut PgConnection, id: Uuid) -> Result<Option<JobRow>, AppException> {
     let now = chrono::Utc::now();
     Ok(diesel::update(
         jobs::table
@@ -312,7 +312,7 @@ pub fn cancel(conn: &mut PgConnection, id: Uuid) -> Result<Option<JobRow>, AppEr
     .optional()?)
 }
 
-pub fn get(conn: &mut PgConnection, id: Uuid) -> Result<Option<JobRow>, AppError> {
+pub fn get(conn: &mut PgConnection, id: Uuid) -> Result<Option<JobRow>, AppException> {
     Ok(jobs::table
         .find(id)
         .select(JobRow::as_select())

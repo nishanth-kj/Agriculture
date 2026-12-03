@@ -17,10 +17,10 @@ pub fn create_pool(database_url: &str, max_size: u32) -> DbPool {
 }
 
 /// Runs blocking Diesel work on the blocking thread pool and maps pool/join errors to
-/// [`AppError`]. Works under both the Actix runtime (API) and plain Tokio (worker).
-pub async fn run<F, T>(pool: &DbPool, f: F) -> Result<T, crate::utils::AppError>
+/// [`AppException`]. Works under both the Actix runtime (API) and plain Tokio (worker).
+pub async fn run<F, T>(pool: &DbPool, f: F) -> Result<T, crate::exceptions::AppException>
 where
-    F: FnOnce(&mut PgConnection) -> Result<T, crate::utils::AppError> + Send + 'static,
+    F: FnOnce(&mut PgConnection) -> Result<T, crate::exceptions::AppException> + Send + 'static,
     T: Send + 'static,
 {
     let pool = pool.clone();
@@ -29,5 +29,5 @@ where
         f(&mut conn)
     })
     .await
-    .map_err(|e| crate::utils::AppError::Internal(format!("blocking task: {e}")))?
+    .map_err(|e| crate::exceptions::AppException::Internal(format!("blocking task: {e}")))?
 }

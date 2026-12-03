@@ -6,8 +6,9 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::constants::JobType;
-use crate::models::dtos::SoilParameters;
-use crate::utils::{validate, AppError};
+use crate::exceptions::AppException;
+use crate::models::SoilParameters;
+use crate::utils::validate;
 
 #[derive(Debug)]
 pub struct JobTypeSpec {
@@ -148,17 +149,17 @@ struct ReminderInput {
     audience: Option<String>,
 }
 
-fn parse<T: DeserializeOwned>(input: &Value) -> Result<T, AppError> {
+fn parse<T: DeserializeOwned>(input: &Value) -> Result<T, AppException> {
     serde_json::from_value(input.clone())
-        .map_err(|e| AppError::BadRequest(format!("invalid `input`: {e}")))
+        .map_err(|e| AppException::BadRequest(format!("invalid `input`: {e}")))
 }
 
-fn to_value<T: Serialize>(v: &T) -> Result<Value, AppError> {
-    serde_json::to_value(v).map_err(|e| AppError::Internal(e.to_string()))
+fn to_value<T: Serialize>(v: &T) -> Result<Value, AppException> {
+    serde_json::to_value(v).map_err(|e| AppException::Internal(e.to_string()))
 }
 
 /// Validates `input` for `job_type` and returns the normalized payload to store.
-pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppError> {
+pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppException> {
     match JobType::from_value(job_type) {
         Some(JobType::SoilFertility) => {
             let p: SoilParameters = parse(input)?;
@@ -189,7 +190,7 @@ pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppError> 
             p.crop_type = validate::text("crop_type", &p.crop_type, 1, 60)?;
             p.location = validate::text("location", &p.location, 1, 120)?;
             if p.observed_symptoms.len() > 20 {
-                return Err(AppError::BadRequest(
+                return Err(AppException::BadRequest(
                     "`observed_symptoms` allows at most 20 entries".into(),
                 ));
             }
@@ -207,13 +208,13 @@ pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppError> 
             let mut p: ChatInput = parse(input)?;
             p.message = validate::text("message", &p.message, 1, 2000)?;
             if p.history.len() > 20 {
-                return Err(AppError::BadRequest(
+                return Err(AppException::BadRequest(
                     "`history` allows at most 20 turns".into(),
                 ));
             }
             for t in &mut p.history {
                 if t.role != "user" && t.role != "assistant" {
-                    return Err(AppError::BadRequest(
+                    return Err(AppException::BadRequest(
                         "`history[].role` must be `user` or `assistant`".into(),
                     ));
                 }
@@ -228,14 +229,14 @@ pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppError> 
             match p.audience.as_deref() {
                 None | Some("members") | Some("managers") => {}
                 Some(_) => {
-                    return Err(AppError::BadRequest(
+                    return Err(AppException::BadRequest(
                         "`audience` must be `members` or `managers`".into(),
                     ))
                 }
             }
             to_value(&p)
         }
-        None => Err(AppError::BadRequest(format!(
+        None => Err(AppException::BadRequest(format!(
             "unknown job type `{job_type}`"
         ))),
     }
@@ -251,7 +252,7 @@ mod tests {
         for s in JOB_TYPES {
             let err = validate_input(s.name, &json!({ "__bogus": 1 })).unwrap_err();
             assert!(
-                matches!(err, AppError::BadRequest(ref m) if m.contains("invalid `input`")),
+                matches!(err, AppException::BadRequest(ref m) if m.contains("invalid `input`")),
                 "{}: {err:?}",
                 s.name
             );

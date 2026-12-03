@@ -2,13 +2,13 @@ use actix_web::{web, HttpResponse};
 use tracing_actix_web::RequestId;
 
 use crate::controllers::auth_controller::rid;
-use crate::models::dtos::{
-    AdminDashboardDto, AdminWorkerDto, AuditLogDto, AuditQuery, CreateWorkerRequest, Page,
-    PageQuery,
+use crate::exceptions::{AppException, ProblemDetails};
+use crate::models::{
+    AdminDashboardDto, AdminWorkerDto, AuditLogDto, AuditQuery, CreateWorkerRequest,
 };
 use crate::services::{AdminService, AuditService};
 use crate::utils::AuthUser;
-use crate::utils::{AppError, ProblemDetails};
+use crate::utils::{Page, PageQuery};
 
 #[utoipa::path(get, path = "/api/v1/admin/workers", tag = "Admin",
     params(PageQuery),
@@ -18,7 +18,7 @@ pub async fn list_workers(
     user: AuthUser,
     svc: web::Data<AdminService>,
     q: web::Query<PageQuery>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let page = q.into_inner().validate()?;
     Ok(HttpResponse::Ok().json(svc.list_workers(user, page).await?))
 }
@@ -32,7 +32,7 @@ pub async fn create_worker(
     svc: web::Data<AdminService>,
     body: web::Json<CreateWorkerRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     user.require_admin()?;
     let body = body.into_inner().validate()?;
     Ok(HttpResponse::Created().json(svc.create_worker(user, body, rid(&request_id)).await?))
@@ -47,7 +47,7 @@ pub async fn delete_worker(
     svc: web::Data<AdminService>,
     path: web::Path<i32>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     svc.delete_worker(user, path.into_inner(), rid(&request_id))
         .await?;
     Ok(HttpResponse::NoContent().finish())
@@ -59,7 +59,7 @@ pub async fn delete_worker(
 pub async fn dashboard(
     user: AuthUser,
     svc: web::Data<AdminService>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.dashboard(user).await?))
 }
 
@@ -71,7 +71,7 @@ pub async fn audit_logs(
     user: AuthUser,
     svc: web::Data<AuditService>,
     q: web::Query<AuditQuery>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     user.require_admin()?;
     Ok(HttpResponse::Ok().json(svc.list(q.into_inner()).await?))
 }

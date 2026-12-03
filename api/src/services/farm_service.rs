@@ -4,16 +4,16 @@ use serde_json::json;
 
 use crate::constants::Status;
 use crate::constants::{FarmAction, FarmRole, JobStatus};
-use crate::models::dtos::{
+use crate::exceptions::AppException;
+use crate::models::database::{farm_memberships, farms, jobs, soil_data, user};
+use crate::models::database::{FarmRow, MembershipRow, NewAudit, NewFarm, NewMembership};
+use crate::models::{
     AddMemberRequest, FarmDashboardDto, FarmDto, MemberDto, ValidFarm, ValidFarmUpdate,
 };
-use crate::models::entities::{farm_memberships, farms, jobs, soil_data, user};
-use crate::models::entities::{FarmRow, MembershipRow, NewAudit, NewFarm, NewMembership};
 use crate::services::audit_service;
 use crate::services::auth_service::find_by_identifier;
 use crate::utils::auth_user::farm_action_allowed;
 use crate::utils::db::{self, DbPool};
-use crate::utils::AppError;
 use crate::utils::AuthUser;
 
 /// Authorizes `actor` for `action` on `farm_id`.
@@ -27,7 +27,7 @@ pub fn authorize(
     actor: &AuthUser,
     farm_id: i32,
     action: FarmAction,
-) -> Result<Option<FarmRole>, AppError> {
+) -> Result<Option<FarmRole>, AppException> {
     let row: Option<(i32, Option<String>)> = farms::table
         .left_join(
             farm_memberships::table.on(farm_memberships::farm_id
@@ -41,16 +41,16 @@ pub fn authorize(
         .first(conn)
         .optional()?;
     let Some((_, role)) = row else {
-        return Err(AppError::NotFound("farm"));
+        return Err(AppException::NotFound("farm"));
     };
     let role = role.as_deref().and_then(FarmRole::from_value);
     if actor.is_admin() {
         return Ok(role);
     }
     match role {
-        None => Err(AppError::NotFound("farm")),
+        None => Err(AppException::NotFound("farm")),
         Some(r) if farm_action_allowed(r, action) => Ok(Some(r)),
-        Some(_) => Err(AppError::Forbidden),
+        Some(_) => Err(AppException::Forbidden),
     }
 }
 
@@ -68,7 +68,7 @@ impl FarmService {
     }
 
     /// Farms the caller belongs to (admins: every active farm).
-    pub async fn list(&self, actor: AuthUser) -> Result<Vec<FarmDto>, AppError> {
+    pub async fn list(&self, actor: AuthUser) -> Result<Vec<FarmDto>, AppException> {
         db::run(&self.pool, move |conn| {
             let rows: Vec<(FarmRow, Option<String>)> = farms::table
                 .left_join(
@@ -102,7 +102,7 @@ impl FarmService {
         actor: AuthUser,
         req: ValidFarm,
         request_id: Option<String>,
-    ) -> Result<FarmDto, AppError> {
+    ) -> Result<FarmDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 let row: FarmRow = diesel::insert_into(farms::table)
@@ -136,7 +136,7 @@ impl FarmService {
         .await
     }
 
-    pub async fn get(&self, actor: AuthUser, farm_id: i32) -> Result<FarmDto, AppError> {
+    pub async fn get(&self, actor: AuthUser, farm_id: i32) -> Result<FarmDto, AppException> {
         db::run(&self.pool, move |conn| {
             let role = authorize(conn, &actor, farm_id, FarmAction::View)?;
             let row: FarmRow = farms::table
@@ -154,7 +154,7 @@ impl FarmService {
         farm_id: i32,
         req: ValidFarmUpdate,
         request_id: Option<String>,
-    ) -> Result<FarmDto, AppError> {
+    ) -> Result<FarmDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 let role = authorize(conn, &actor, farm_id, FarmAction::EditFarm)?;
@@ -197,7 +197,7 @@ impl FarmService {
         actor: AuthUser,
         farm_id: i32,
         request_id: Option<String>,
-    ) -> Result<(), AppError> {
+    ) -> Result<(), AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageMembers)?;
@@ -219,7 +219,11 @@ impl FarmService {
         .await
     }
 
-    pub async fn members(&self, actor: AuthUser, farm_id: i32) -> Result<Vec<MemberDto>, AppError> {
+    pub async fn members(
+        &self,
+        actor: AuthUser,
+        farm_id: i32,
+    ) -> Result<Vec<MemberDto>, AppException> {
         db::run(&self.pool, move |conn| {
             authorize(conn, &actor, farm_id, FarmAction::View)?;
             let rows: Vec<(MembershipRow, String, String)> = farm_memberships::table
@@ -252,13 +256,13 @@ impl FarmService {
         farm_id: i32,
         req: AddMemberRequest,
         request_id: Option<String>,
-    ) -> Result<MemberDto, AppError> {
+    ) -> Result<MemberDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageMembers)?;
                 let target = find_by_identifier(conn, req.identifier.trim())?
                     .filter(|u| u.status == Status::Active.code())
-                    .ok_or(AppError::NotFound("user"))?;
+                    .ok_or(AppException::NotFound("user"))?;
                 if target.id == actor.id && req.role != FarmRole::FarmOwner {
                     ensure_other_owner(conn, farm_id, actor.id)?;
                 }
@@ -303,7 +307,7 @@ impl FarmService {
         farm_id: i32,
         member_id: i32,
         request_id: Option<String>,
-    ) -> Result<(), AppError> {
+    ) -> Result<(), AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 // Members may always leave; removing others needs ManageMembers.
@@ -318,7 +322,7 @@ impl FarmService {
                     .select(farm_memberships::role)
                     .first(conn)
                     .optional()?;
-                let role = role.ok_or(AppError::NotFound("member"))?;
+                let role = role.ok_or(AppException::NotFound("member"))?;
                 if role == FarmRole::FarmOwner.as_str() {
                     ensure_other_owner(conn, farm_id, member_id)?;
                 }
@@ -339,7 +343,7 @@ impl FarmService {
         &self,
         actor: AuthUser,
         farm_id: i32,
-    ) -> Result<FarmDashboardDto, AppError> {
+    ) -> Result<FarmDashboardDto, AppException> {
         db::run(&self.pool, move |conn| {
             authorize(conn, &actor, farm_id, FarmAction::View)?;
             farm_dashboard(conn, farm_id)
@@ -348,7 +352,11 @@ impl FarmService {
     }
 }
 
-fn ensure_other_owner(conn: &mut PgConnection, farm_id: i32, except: i32) -> Result<(), AppError> {
+fn ensure_other_owner(
+    conn: &mut PgConnection,
+    farm_id: i32,
+    except: i32,
+) -> Result<(), AppException> {
     let others: i64 = farm_memberships::table
         .filter(farm_memberships::farm_id.eq(farm_id))
         .filter(farm_memberships::role.eq(FarmRole::FarmOwner.as_str()))
@@ -357,7 +365,7 @@ fn ensure_other_owner(conn: &mut PgConnection, farm_id: i32, except: i32) -> Res
         .count()
         .get_result(conn)?;
     if others == 0 {
-        Err(AppError::Conflict(
+        Err(AppException::Conflict(
             "a farm must keep at least one owner".into(),
         ))
     } else {
@@ -379,7 +387,7 @@ struct InventoryTotals {
     profit: String,
 }
 
-fn farm_dashboard(conn: &mut PgConnection, farm_id: i32) -> Result<FarmDashboardDto, AppError> {
+fn farm_dashboard(conn: &mut PgConnection, farm_id: i32) -> Result<FarmDashboardDto, AppException> {
     let totals: InventoryTotals = diesel::sql_query(
         "SELECT count(*) AS items,
                 coalesce(sum(quantity), 0)::bigint AS units,

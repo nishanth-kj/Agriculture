@@ -105,7 +105,7 @@ async fn process(
     pool: DbPool,
     executor: Arc<JobExecutor>,
     settings: WorkerSettings,
-    job: crate::models::entities::JobRow,
+    job: crate::models::database::JobRow,
 ) {
     let id = job.id;
     info!("job started");

@@ -9,9 +9,10 @@ use uuid::Uuid;
 use crate::config::AppConfig;
 use crate::constants::Status;
 use crate::constants::{FarmAction, JobStatus, JobType};
-use crate::models::dtos::{CreateJobRequest, JobDto, ListJobsQuery, Page};
-use crate::models::entities::{jobs, soil_data};
-use crate::models::entities::{JobRow, NewAudit, NewJob, SoilRow};
+use crate::exceptions::AppException;
+use crate::models::database::{jobs, soil_data};
+use crate::models::database::{JobRow, NewAudit, NewJob, SoilRow};
+use crate::models::{CreateJobRequest, JobDto, ListJobsQuery};
 use crate::services::audit_service;
 use crate::services::farm_service::authorize;
 use crate::services::jobs::ai_client::AiError;
@@ -20,8 +21,8 @@ use crate::services::jobs::job_types::{spec, validate_input};
 use crate::services::jobs::queue;
 use crate::services::metrics;
 use crate::utils::db::{self, DbPool};
-use crate::utils::AppError;
 use crate::utils::AuthUser;
+use crate::utils::Page;
 
 pub struct SubmitOutcome {
     pub job: JobDto,
@@ -58,13 +59,14 @@ impl JobService {
         idempotency_key: Option<String>,
         wait: bool,
         request_id: Option<String>,
-    ) -> Result<SubmitOutcome, AppError> {
-        let spec = spec(&req.job_type)
-            .ok_or_else(|| AppError::BadRequest(format!("unknown job type `{}`", req.job_type)))?;
+    ) -> Result<SubmitOutcome, AppException> {
+        let spec = spec(&req.job_type).ok_or_else(|| {
+            AppException::BadRequest(format!("unknown job type `{}`", req.job_type))
+        })?;
         let mut input = validate_input(spec.name, &req.input)?;
         if let Some(k) = &idempotency_key {
             if k.is_empty() || k.len() > 200 {
-                return Err(AppError::BadRequest(
+                return Err(AppException::BadRequest(
                     "Idempotency-Key must be 1-200 characters".into(),
                 ));
             }
@@ -114,7 +116,7 @@ impl JobService {
     }
 
     /// Runs a just-created job inline if capacity allows. `Ok(None)` = left for workers.
-    async fn try_inline(&self, id: Uuid) -> Result<Option<JobRow>, AppError> {
+    async fn try_inline(&self, id: Uuid) -> Result<Option<JobRow>, AppException> {
         let Ok(_permit) = self.sync_limiter.clone().try_acquire_owned() else {
             return Ok(None);
         };
@@ -153,21 +155,25 @@ impl JobService {
         }
     }
 
-    pub async fn get(&self, actor: AuthUser, id: Uuid) -> Result<JobDto, AppError> {
+    pub async fn get(&self, actor: AuthUser, id: Uuid) -> Result<JobDto, AppException> {
         db::run(&self.pool, move |conn| {
-            let job = queue::get(conn, id)?.ok_or(AppError::NotFound("job"))?;
+            let job = queue::get(conn, id)?.ok_or(AppException::NotFound("job"))?;
             authorize_job(conn, &actor, &job, FarmAction::View)?;
             Ok(job.into())
         })
         .await
     }
 
-    pub async fn list(&self, actor: AuthUser, q: ListJobsQuery) -> Result<Page<JobDto>, AppError> {
+    pub async fn list(
+        &self,
+        actor: AuthUser,
+        q: ListJobsQuery,
+    ) -> Result<Page<JobDto>, AppException> {
         let limit = q.limit.unwrap_or(20).clamp(1, 100);
         let offset = q.offset.unwrap_or(0).max(0);
         if let Some(s) = &q.status {
             if !JobStatus::ALL.iter().any(|st| st.value() == s) {
-                return Err(AppError::BadRequest(format!("unknown status `{s}`")));
+                return Err(AppException::BadRequest(format!("unknown status `{s}`")));
             }
         }
         db::run(&self.pool, move |conn| {
@@ -204,13 +210,13 @@ impl JobService {
         actor: AuthUser,
         id: Uuid,
         request_id: Option<String>,
-    ) -> Result<JobDto, AppError> {
+    ) -> Result<JobDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                let job = queue::get(conn, id)?.ok_or(AppError::NotFound("job"))?;
+                let job = queue::get(conn, id)?.ok_or(AppException::NotFound("job"))?;
                 authorize_job(conn, &actor, &job, FarmAction::RunAnalysis)?;
                 let cancelled = queue::cancel(conn, id)?.ok_or_else(|| {
-                    AppError::Conflict(format!(
+                    AppException::Conflict(format!(
                         "job is {} and can no longer be cancelled",
                         job.status
                     ))
@@ -242,25 +248,29 @@ fn authorize_job(
     actor: &AuthUser,
     job: &JobRow,
     action: FarmAction,
-) -> Result<(), AppError> {
+) -> Result<(), AppException> {
     match job.farm_id {
         Some(f) => authorize(conn, actor, f, action)
             .map(|_| ())
             .map_err(|e| match e {
-                AppError::NotFound(_) => AppError::NotFound("job"),
+                AppException::NotFound(_) => AppException::NotFound("job"),
                 other => other,
             }),
         None if actor.is_admin() || job.created_by == Some(actor.id) => Ok(()),
-        None => Err(AppError::NotFound("job")),
+        None => Err(AppException::NotFound("job")),
     }
 }
 
 /// Copies the referenced soil test (same farm only) into the job input as `soil_health`.
-fn attach_soil(conn: &mut PgConnection, farm_id: i32, input: &mut Value) -> Result<(), AppError> {
+fn attach_soil(
+    conn: &mut PgConnection,
+    farm_id: i32,
+    input: &mut Value,
+) -> Result<(), AppException> {
     let Some(id) = input.get("soil_test_id").and_then(Value::as_i64) else {
         return Ok(());
     };
-    let id = i32::try_from(id).map_err(|_| AppError::NotFound("soil test"))?;
+    let id = i32::try_from(id).map_err(|_| AppException::NotFound("soil test"))?;
     let row: SoilRow = soil_data::table
         .filter(soil_data::id.eq(id))
         .filter(soil_data::farm_id.eq(farm_id))
@@ -268,7 +278,7 @@ fn attach_soil(conn: &mut PgConnection, farm_id: i32, input: &mut Value) -> Resu
         .select(SoilRow::as_select())
         .first(conn)
         .optional()?
-        .ok_or(AppError::NotFound("soil test"))?;
+        .ok_or(AppException::NotFound("soil test"))?;
     if let Value::Object(map) = input {
         map.insert(
             "soil_health".into(),

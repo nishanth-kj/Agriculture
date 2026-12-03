@@ -1,5 +1,6 @@
 use crate::constants::Crop;
-use crate::models::dtos::{CropDto, Page, ValidListCropsQuery};
+use crate::models::{CropDto, ValidListCropsQuery};
+use crate::utils::Page;
 
 /// Read-only reference data used by client forms (no database access).
 #[derive(Clone, Default)]

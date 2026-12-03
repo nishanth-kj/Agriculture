@@ -21,9 +21,9 @@ use tracing::{error, info};
 use agriculture_api::config::AppConfig;
 use agriculture_api::config::{SHUTDOWN_TIMEOUT_SECONDS, STALE_LEASE_RECOVERY_INTERVAL_MS};
 use agriculture_api::constants::{GlobalRole, Status};
-use agriculture_api::models::dtos::validate_password;
-use agriculture_api::models::entities::{role, user, user_role};
-use agriculture_api::models::entities::{NewAudit, NewUser, NewUserRole};
+use agriculture_api::exceptions::AppException;
+use agriculture_api::models::database::{role, user, user_role};
+use agriculture_api::models::database::{NewAudit, NewUser, NewUserRole};
 use agriculture_api::services::audit_service;
 use agriculture_api::services::auth_service::{find_by_identifier, insert_user_with_role};
 use agriculture_api::services::jobs::{HttpAiClient, JobExecutor};
@@ -32,7 +32,8 @@ use agriculture_api::services::workers::{
 };
 use agriculture_api::utils::db::{self, create_pool, DbPool};
 use agriculture_api::utils::run_migrations;
-use agriculture_api::utils::{password::hash_password, validate, AppError, EnvReader};
+use agriculture_api::utils::validate::validate_password;
+use agriculture_api::utils::{password::hash_password, validate, EnvReader};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -82,12 +83,14 @@ async fn migrate(pool: DbPool) -> ExitCode {
 }
 
 async fn create_admin(pool: DbPool, config: &AppConfig, args: &[String]) -> ExitCode {
-    let result: Result<i32, AppError> = async {
+    let result: Result<i32, AppException> = async {
         let username = validate::username(args.first().map(String::as_str).unwrap_or_default())?;
         let email = args.get(1).map(|e| validate::email(e)).transpose()?;
         let password = EnvReader::process()
             .optional("ADMIN_PASSWORD")
-            .ok_or_else(|| AppError::BadRequest("set ADMIN_PASSWORD in the environment".into()))?;
+            .ok_or_else(|| {
+                AppException::BadRequest("set ADMIN_PASSWORD in the environment".into())
+            })?;
         validate_password(&password)?;
         let hash = hash_password(&password, config.password_algorithm)?;
         db::run(&pool, move |conn| {

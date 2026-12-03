@@ -1,8 +1,9 @@
 use actix_web::{web, HttpResponse};
 
-use crate::models::dtos::{CropDto, ListCropsQuery, Page};
+use crate::exceptions::{AppException, ProblemDetails};
+use crate::models::{CropDto, ListCropsQuery};
 use crate::services::ReferenceService;
-use crate::utils::{AppError, ProblemDetails};
+use crate::utils::Page;
 
 /// Crops supported by the crop-recommendation model.
 #[utoipa::path(
@@ -19,7 +20,7 @@ use crate::utils::{AppError, ProblemDetails};
 pub async fn list_crops(
     service: web::Data<ReferenceService>,
     query: web::Query<ListCropsQuery>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let valid = query.into_inner().validate()?;
     Ok(HttpResponse::Ok().json(service.list_crops(&valid)))
 }

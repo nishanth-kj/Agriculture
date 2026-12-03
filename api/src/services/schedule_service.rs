@@ -19,29 +19,30 @@ use uuid::Uuid;
 
 use crate::config::SCHEDULER_ADVISORY_LOCK_KEY;
 use crate::constants::FarmAction;
-use crate::models::dtos::{CreateScheduleRequest, ScheduleDto, UpdateScheduleRequest};
-use crate::models::entities::{schedule_runs, schedules};
-use crate::models::entities::{NewAudit, NewJob, NewSchedule, ScheduleRow};
+use crate::exceptions::AppException;
+use crate::models::database::{schedule_runs, schedules};
+use crate::models::database::{NewAudit, NewJob, NewSchedule, ScheduleRow};
+use crate::models::{CreateScheduleRequest, ScheduleDto, UpdateScheduleRequest};
 use crate::services::audit_service;
 use crate::services::farm_service::authorize;
 use crate::services::jobs::job_types::{spec, validate_input};
 use crate::services::jobs::queue;
 use crate::utils::db::{self, DbPool};
+use crate::utils::validate;
 use crate::utils::AuthUser;
-use crate::utils::{validate, AppError};
 
 /// Parses a standard 5-field cron expression (minute hour day-of-month month day-of-week).
 /// Use names (`MON-FRI`) for day-of-week to avoid numbering ambiguity.
-pub fn parse_cron(expr: &str) -> Result<cron::Schedule, AppError> {
+pub fn parse_cron(expr: &str) -> Result<cron::Schedule, AppException> {
     let fields: Vec<&str> = expr.split_whitespace().collect();
     if fields.len() != 5 {
-        return Err(AppError::BadRequest(
+        return Err(AppException::BadRequest(
             "`cron_expression` must have 5 fields: minute hour day-of-month month day-of-week"
                 .into(),
         ));
     }
     cron::Schedule::from_str(&format!("0 {}", fields.join(" ")))
-        .map_err(|e| AppError::BadRequest(format!("invalid `cron_expression`: {e}")))
+        .map_err(|e| AppException::BadRequest(format!("invalid `cron_expression`: {e}")))
 }
 
 pub fn next_fire(schedule: &cron::Schedule, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
@@ -49,7 +50,7 @@ pub fn next_fire(schedule: &cron::Schedule, after: DateTime<Utc>) -> Option<Date
 }
 
 /// Fires every due schedule once. Returns the number of jobs enqueued.
-pub fn tick(conn: &mut PgConnection, now: DateTime<Utc>) -> Result<usize, AppError> {
+pub fn tick(conn: &mut PgConnection, now: DateTime<Utc>) -> Result<usize, AppException> {
     conn.transaction(|conn| {
         #[derive(QueryableByName)]
         struct Locked {
@@ -135,11 +136,11 @@ struct ValidSchedule {
     enabled: bool,
 }
 
-fn validate_schedule(req: CreateScheduleRequest) -> Result<ValidSchedule, AppError> {
+fn validate_schedule(req: CreateScheduleRequest) -> Result<ValidSchedule, AppException> {
     let s = spec(&req.job_type)
         .filter(|s| s.schedulable)
         .ok_or_else(|| {
-            AppError::BadRequest(format!("job type `{}` cannot be scheduled", req.job_type))
+            AppException::BadRequest(format!("job type `{}` cannot be scheduled", req.job_type))
         })?;
     let cron_expression = req
         .cron_expression
@@ -148,7 +149,7 @@ fn validate_schedule(req: CreateScheduleRequest) -> Result<ValidSchedule, AppErr
         .join(" ");
     let parsed = parse_cron(&cron_expression)?;
     let next_run_at = next_fire(&parsed, Utc::now())
-        .ok_or_else(|| AppError::BadRequest("`cron_expression` never fires".into()))?;
+        .ok_or_else(|| AppException::BadRequest("`cron_expression` never fires".into()))?;
     Ok(ValidSchedule {
         name: validate::text("name", &req.name, 1, 120)?,
         job_type: s.name.to_string(),
@@ -164,7 +165,11 @@ impl ScheduleService {
         Self { pool }
     }
 
-    pub async fn list(&self, actor: AuthUser, farm_id: i32) -> Result<Vec<ScheduleDto>, AppError> {
+    pub async fn list(
+        &self,
+        actor: AuthUser,
+        farm_id: i32,
+    ) -> Result<Vec<ScheduleDto>, AppException> {
         db::run(&self.pool, move |conn| {
             authorize(conn, &actor, farm_id, FarmAction::View)?;
             Ok(schedules::table
@@ -185,7 +190,7 @@ impl ScheduleService {
         farm_id: i32,
         req: CreateScheduleRequest,
         request_id: Option<String>,
-    ) -> Result<ScheduleDto, AppError> {
+    ) -> Result<ScheduleDto, AppException> {
         let v = validate_schedule(req)?;
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
@@ -225,7 +230,7 @@ impl ScheduleService {
         id: Uuid,
         req: UpdateScheduleRequest,
         request_id: Option<String>,
-    ) -> Result<ScheduleDto, AppError> {
+    ) -> Result<ScheduleDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageSchedules)?;
@@ -236,7 +241,7 @@ impl ScheduleService {
                     .for_update()
                     .first(conn)
                     .optional()?
-                    .ok_or(AppError::NotFound("schedule"))?;
+                    .ok_or(AppException::NotFound("schedule"))?;
                 let v = validate_schedule(CreateScheduleRequest {
                     name: req.name.unwrap_or(current.name),
                     job_type: current.job_type,
@@ -274,7 +279,7 @@ impl ScheduleService {
         farm_id: i32,
         id: Uuid,
         request_id: Option<String>,
-    ) -> Result<(), AppError> {
+    ) -> Result<(), AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageSchedules)?;
@@ -285,7 +290,7 @@ impl ScheduleService {
                 )
                 .execute(conn)?;
                 if n == 0 {
-                    return Err(AppError::NotFound("schedule"));
+                    return Err(AppException::NotFound("schedule"));
                 }
                 audit_service::record(
                     conn,

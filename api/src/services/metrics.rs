@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use diesel::prelude::*;
 use diesel::PgConnection;
 
-use crate::models::entities::jobs;
-use crate::utils::AppError;
+use crate::exceptions::AppException;
+use crate::models::database::jobs;
 
 pub static HTTP_2XX: AtomicU64 = AtomicU64::new(0);
 pub static HTTP_3XX: AtomicU64 = AtomicU64::new(0);
@@ -39,7 +39,7 @@ pub struct QueueSnapshot {
     pub oldest_pending_seconds: f64,
 }
 
-pub fn queue_snapshot(conn: &mut PgConnection) -> Result<QueueSnapshot, AppError> {
+pub fn queue_snapshot(conn: &mut PgConnection) -> Result<QueueSnapshot, AppException> {
     let by_status: Vec<(String, String, i64)> = jobs::table
         .group_by((jobs::job_type, jobs::status))
         .select((jobs::job_type, jobs::status, diesel::dsl::count_star()))

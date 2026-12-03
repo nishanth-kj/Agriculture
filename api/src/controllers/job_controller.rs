@@ -3,11 +3,12 @@ use tracing_actix_web::RequestId;
 use uuid::Uuid;
 
 use crate::controllers::auth_controller::rid;
-use crate::models::dtos::{CreateJobRequest, JobDto, JobTypeDto, ListJobsQuery, Page, WaitQuery};
+use crate::exceptions::{AppException, ProblemDetails};
+use crate::models::{CreateJobRequest, JobDto, JobTypeDto, ListJobsQuery, WaitQuery};
 use crate::services::jobs::job_types::JOB_TYPES;
 use crate::services::JobService;
 use crate::utils::AuthUser;
-use crate::utils::{AppError, ProblemDetails};
+use crate::utils::Page;
 
 #[utoipa::path(post, path = "/api/v1/jobs", tag = "Jobs",
     request_body = CreateJobRequest,
@@ -26,14 +27,14 @@ pub async fn create_job(
     q: web::Query<WaitQuery>,
     body: web::Json<CreateJobRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let key = req
         .headers()
         .get("idempotency-key")
         .map(|v| {
             v.to_str()
                 .map(|s| s.trim().to_string())
-                .map_err(|_| AppError::BadRequest("Idempotency-Key must be ASCII".into()))
+                .map_err(|_| AppException::BadRequest("Idempotency-Key must be ASCII".into()))
         })
         .transpose()?;
     let outcome = svc
@@ -60,7 +61,7 @@ pub async fn list_jobs(
     user: AuthUser,
     svc: web::Data<JobService>,
     q: web::Query<ListJobsQuery>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.list(user, q.into_inner()).await?))
 }
 
@@ -88,7 +89,7 @@ pub async fn get_job(
     user: AuthUser,
     svc: web::Data<JobService>,
     path: web::Path<Uuid>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.get(user, path.into_inner()).await?))
 }
 
@@ -101,7 +102,7 @@ pub async fn cancel_job(
     svc: web::Data<JobService>,
     path: web::Path<Uuid>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(
         svc.cancel(user, path.into_inner(), rid(&request_id))
             .await?,

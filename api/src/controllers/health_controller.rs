@@ -3,7 +3,7 @@ use std::time::Instant;
 use actix_web::{web, HttpResponse};
 use chrono::Utc;
 
-use crate::models::dtos::{LivenessDto, ReadinessDto};
+use crate::models::{LivenessDto, ReadinessDto};
 use crate::services::HealthService;
 
 pub struct AppStartTime(pub Instant);

@@ -5,9 +5,9 @@ use actix_web::middleware::Next;
 use actix_web::{web, HttpRequest, HttpResponse};
 
 use crate::config::AppConfig;
+use crate::exceptions::AppException;
 use crate::services::metrics;
 use crate::utils::db::{self, DbPool};
-use crate::utils::AppError;
 
 /// Prometheus scrape endpoint. When `METRICS_TOKEN` is set, requires
 /// `Authorization: Bearer <METRICS_TOKEN>`.
@@ -15,7 +15,7 @@ pub async fn metrics_endpoint(
     req: HttpRequest,
     pool: Option<web::Data<DbPool>>,
     config: Option<web::Data<AppConfig>>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     if let Some(expected) = config.as_ref().and_then(|c| c.metrics_token.as_ref()) {
         let given = req
             .headers()
@@ -30,7 +30,7 @@ pub async fn metrics_endpoint(
             .unwrap_u8()
             != 1
         {
-            return Err(AppError::Unauthorized);
+            return Err(AppException::Unauthorized);
         }
     }
     let snapshot = match pool {

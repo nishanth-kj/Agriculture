@@ -10,8 +10,8 @@ use diesel::prelude::*;
 use serde_json::json;
 use uuid::Uuid;
 
-use agriculture_api::models::entities::NewJob;
-use agriculture_api::models::entities::{jobs, notifications, schedule_runs};
+use agriculture_api::models::database::NewJob;
+use agriculture_api::models::database::{jobs, notifications, schedule_runs};
 use agriculture_api::services::jobs::executor::{finalize_success, JobExecutor};
 use agriculture_api::services::jobs::queue;
 use agriculture_api::services::schedule_service;

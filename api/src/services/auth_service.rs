@@ -6,17 +6,18 @@ use crate::config::AppConfig;
 use crate::constants::PasswordAlgorithm;
 use crate::constants::Status;
 use crate::constants::{FarmRole, GlobalRole};
-use crate::models::dtos::{
-    validate_password, ChangePasswordRequest, FarmMembershipSummary, MeDto, UpdateProfileRequest,
-    ValidRegister,
+use crate::exceptions::AppException;
+use crate::models::database::{farm_memberships, farms, role, user, user_role};
+use crate::models::database::{NewAudit, NewFarm, NewMembership, NewUser, NewUserRole, UserRow};
+use crate::models::{
+    ChangePasswordRequest, FarmMembershipSummary, MeDto, UpdateProfileRequest, ValidRegister,
 };
-use crate::models::entities::{farm_memberships, farms, role, user, user_role};
-use crate::models::entities::{NewAudit, NewFarm, NewMembership, NewUser, NewUserRole, UserRow};
 use crate::services::audit_service;
 use crate::utils::db::{self, DbPool};
 use crate::utils::jwt::JwtKeys;
 use crate::utils::password::{dummy_verify, hash_password, verify_password, Verified};
-use crate::utils::{validate, AppError};
+use crate::utils::validate;
+use crate::utils::validate::validate_password;
 use crate::utils::{AuthUser, RateLimiter};
 
 pub struct AuthOutcome {
@@ -48,11 +49,11 @@ impl AuthService {
         self.keys.ttl_seconds
     }
 
-    async fn hash(&self, password: String) -> Result<String, AppError> {
+    async fn hash(&self, password: String) -> Result<String, AppException> {
         let algorithm = self.algorithm;
         tokio::task::spawn_blocking(move || hash_password(&password, algorithm))
             .await
-            .map_err(|e| AppError::Internal(e.to_string()))?
+            .map_err(|e| AppException::Internal(e.to_string()))?
     }
 
     /// Creates a FARMER account plus a default farm the new user owns.
@@ -60,7 +61,7 @@ impl AuthService {
         &self,
         req: ValidRegister,
         request_id: Option<String>,
-    ) -> Result<AuthOutcome, AppError> {
+    ) -> Result<AuthOutcome, AppException> {
         let password_hash = self.hash(req.password.clone()).await?;
         let user_id = db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
@@ -74,7 +75,7 @@ impl AuthService {
                         None => false,
                     }
                 {
-                    return Err(AppError::Conflict(
+                    return Err(AppException::Conflict(
                         "an account with this email or username already exists".into(),
                     ));
                 }
@@ -134,7 +135,7 @@ impl AuthService {
         identifier: String,
         password: String,
         request_id: Option<String>,
-    ) -> Result<AuthOutcome, AppError> {
+    ) -> Result<AuthOutcome, AppException> {
         let algorithm = self.algorithm;
         let (user_id, version) = db::run(&self.pool, move |conn| {
             let Some(found) = find_by_identifier(conn, &identifier)? else {
@@ -145,7 +146,7 @@ impl AuthService {
                         .detail(json!({ "reason": "unknown_identifier" }))
                         .request(request_id),
                 )?;
-                return Err(AppError::InvalidCredentials);
+                return Err(AppException::InvalidCredentials);
             };
             let verified = verify_password(&password, &found.password, algorithm);
             if verified == Verified::No || found.status != Status::Active.code() {
@@ -156,7 +157,7 @@ impl AuthService {
                         .detail(json!({ "reason": if verified == Verified::No { "bad_password" } else { "inactive" } }))
                         .request(request_id),
                 )?;
-                return Err(AppError::InvalidCredentials);
+                return Err(AppException::InvalidCredentials);
             }
             if verified == Verified::YesNeedsRehash {
                 let upgraded = hash_password(&password, algorithm)?;
@@ -184,7 +185,11 @@ impl AuthService {
     }
 
     /// Revokes every token issued to the user so far.
-    pub async fn logout(&self, user_id: i32, request_id: Option<String>) -> Result<(), AppError> {
+    pub async fn logout(
+        &self,
+        user_id: i32,
+        request_id: Option<String>,
+    ) -> Result<(), AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 bump_token_version(conn, user_id)?;
@@ -204,7 +209,7 @@ impl AuthService {
         user_id: i32,
         req: ChangePasswordRequest,
         request_id: Option<String>,
-    ) -> Result<AuthOutcome, AppError> {
+    ) -> Result<AuthOutcome, AppException> {
         validate_password(&req.new_password)?;
         let new_hash = self.hash(req.new_password.clone()).await?;
         let algorithm = self.algorithm;
@@ -217,7 +222,7 @@ impl AuthService {
                 if verify_password(&req.current_password, &found.password, algorithm)
                     == Verified::No
                 {
-                    return Err(AppError::InvalidCredentials);
+                    return Err(AppException::InvalidCredentials);
                 }
                 diesel::update(user::table.find(user_id))
                     .set((
@@ -247,7 +252,7 @@ impl AuthService {
     }
 
     /// Verifies a token and re-checks the account (active, token not revoked).
-    pub async fn authenticate(&self, token: &str) -> Result<AuthUser, AppError> {
+    pub async fn authenticate(&self, token: &str) -> Result<AuthUser, AppException> {
         let claims = self.keys.verify(token)?;
         db::run(&self.pool, move |conn| {
             let found: Option<UserRow> = user::table
@@ -255,9 +260,9 @@ impl AuthService {
                 .select(UserRow::as_select())
                 .first(conn)
                 .optional()?;
-            let found = found.ok_or(AppError::Unauthorized)?;
+            let found = found.ok_or(AppException::Unauthorized)?;
             if found.status != Status::Active.code() || found.token_version != claims.ver {
-                return Err(AppError::Unauthorized);
+                return Err(AppException::Unauthorized);
             }
             Ok(AuthUser {
                 id: found.id,
@@ -268,7 +273,7 @@ impl AuthService {
         .await
     }
 
-    pub async fn me(&self, user_id: i32) -> Result<MeDto, AppError> {
+    pub async fn me(&self, user_id: i32) -> Result<MeDto, AppException> {
         db::run(&self.pool, move |conn| load_me(conn, user_id)).await
     }
 
@@ -276,7 +281,7 @@ impl AuthService {
         &self,
         user_id: i32,
         req: UpdateProfileRequest,
-    ) -> Result<MeDto, AppError> {
+    ) -> Result<MeDto, AppException> {
         let name = req
             .name
             .as_deref()
@@ -304,7 +309,7 @@ impl AuthService {
 pub fn find_by_identifier(
     conn: &mut PgConnection,
     identifier: &str,
-) -> Result<Option<UserRow>, AppError> {
+) -> Result<Option<UserRow>, AppException> {
     let lower = identifier.to_ascii_lowercase();
     Ok(user::table
         .filter(
@@ -319,7 +324,7 @@ pub fn find_by_identifier(
 }
 
 /// Highest global role among the user's active role grants.
-pub fn global_role(conn: &mut PgConnection, user_id: i32) -> Result<GlobalRole, AppError> {
+pub fn global_role(conn: &mut PgConnection, user_id: i32) -> Result<GlobalRole, AppException> {
     let names: Vec<String> = user_role::table
         .inner_join(role::table)
         .filter(user_role::user_id.eq(user_id))
@@ -344,7 +349,7 @@ pub fn insert_user_with_role(
     new_user: NewUser<'_>,
     global: GlobalRole,
     created_by: Option<i32>,
-) -> Result<i32, AppError> {
+) -> Result<i32, AppException> {
     let id: i32 = diesel::insert_into(user::table)
         .values(&new_user)
         .returning(user::id)
@@ -367,14 +372,14 @@ pub fn insert_user_with_role(
     Ok(id)
 }
 
-fn bump_token_version(conn: &mut PgConnection, user_id: i32) -> Result<i32, AppError> {
+fn bump_token_version(conn: &mut PgConnection, user_id: i32) -> Result<i32, AppException> {
     Ok(diesel::update(user::table.find(user_id))
         .set(user::token_version.eq(user::token_version + 1))
         .returning(user::token_version)
         .get_result(conn)?)
 }
 
-pub fn load_me(conn: &mut PgConnection, user_id: i32) -> Result<MeDto, AppError> {
+pub fn load_me(conn: &mut PgConnection, user_id: i32) -> Result<MeDto, AppException> {
     let found: UserRow = user::table
         .find(user_id)
         .select(UserRow::as_select())

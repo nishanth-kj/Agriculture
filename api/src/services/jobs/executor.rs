@@ -10,13 +10,13 @@ use serde_json::{json, Value};
 
 use crate::constants::Status;
 use crate::constants::{FarmRole, JobType};
-use crate::models::dtos::SoilParameters;
-use crate::models::entities::{crop_prediction, farm_memberships, notifications, soil_data};
-use crate::models::entities::{JobRow, NewCropPrediction, NewNotification, NewSoil};
+use crate::exceptions::AppException;
+use crate::models::database::{crop_prediction, farm_memberships, notifications, soil_data};
+use crate::models::database::{JobRow, NewCropPrediction, NewNotification, NewSoil};
+use crate::models::SoilParameters;
 use crate::services::jobs::ai_client::{AiClient, AiError};
 use crate::services::jobs::job_types::{self, CropYieldInput};
 use crate::services::jobs::queue;
-use crate::utils::AppError;
 
 pub struct JobExecutor {
     ai: Arc<dyn AiClient>,
@@ -46,7 +46,7 @@ pub fn finalize_success(
     job_id: uuid::Uuid,
     worker_id: &str,
     output: Value,
-) -> Result<Option<JobRow>, AppError> {
+) -> Result<Option<JobRow>, AppException> {
     conn.transaction(|conn| {
         let Some(job) = queue::lock_owned(conn, job_id, worker_id)? else {
             return Ok(None);
@@ -61,7 +61,7 @@ pub fn finalize_failure(
     job_id: uuid::Uuid,
     worker_id: &str,
     error: &AiError,
-) -> Result<Option<JobRow>, AppError> {
+) -> Result<Option<JobRow>, AppException> {
     conn.transaction(|conn| {
         let Some(job) = queue::lock_owned(conn, job_id, worker_id)? else {
             return Ok(None);
@@ -79,12 +79,12 @@ fn apply_side_effects(
     conn: &mut PgConnection,
     job: &JobRow,
     output: Value,
-) -> Result<Value, AppError> {
+) -> Result<Value, AppException> {
     let user_id = job.created_by;
     match JobType::from_value(&job.job_type) {
         Some(JobType::SoilFertility) => {
             let params: SoilParameters = serde_json::from_value(job.input.clone())
-                .map_err(|e| AppError::Internal(format!("stored soil input: {e}")))?;
+                .map_err(|e| AppException::Internal(format!("stored soil input: {e}")))?;
             let fertility_class = output["output"]["fertility_class"]
                 .as_str()
                 .unwrap_or("Unknown")
@@ -119,7 +119,7 @@ fn apply_side_effects(
         }
         Some(JobType::CropYield) => {
             let input: CropYieldInput = serde_json::from_value(strip_soil(&job.input))
-                .map_err(|e| AppError::Internal(format!("stored crop_yield input: {e}")))?;
+                .map_err(|e| AppException::Internal(format!("stored crop_yield input: {e}")))?;
             let text = output["output"]["response"]
                 .as_str()
                 .unwrap_or_default()

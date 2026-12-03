@@ -3,16 +3,15 @@ use serde_json::json;
 
 use crate::constants::FarmAction;
 use crate::constants::Status;
-use crate::models::dtos::{
-    InventoryItemDto, Page, ValidInventory, ValidInventoryUpdate, ValidPage,
-};
-use crate::models::entities::stock;
-use crate::models::entities::{NewAudit, NewStock, StockChanges, StockRow};
+use crate::exceptions::AppException;
+use crate::models::database::stock;
+use crate::models::database::{NewAudit, NewStock, StockChanges, StockRow};
+use crate::models::{InventoryItemDto, ValidInventory, ValidInventoryUpdate};
 use crate::services::audit_service;
 use crate::services::farm_service::authorize;
 use crate::utils::db::{self, DbPool};
-use crate::utils::AppError;
 use crate::utils::AuthUser;
+use crate::utils::{Page, ValidPage};
 
 /// Farm inventory (`stock` table). Every query filters on `farm_id` after authorization,
 /// so an item id from another farm behaves exactly like a missing one.
@@ -30,7 +29,7 @@ impl InventoryService {
         actor: AuthUser,
         farm_id: i32,
         page: ValidPage,
-    ) -> Result<Page<InventoryItemDto>, AppError> {
+    ) -> Result<Page<InventoryItemDto>, AppException> {
         db::run(&self.pool, move |conn| {
             authorize(conn, &actor, farm_id, FarmAction::View)?;
             let base = || {
@@ -69,7 +68,7 @@ impl InventoryService {
         farm_id: i32,
         req: ValidInventory,
         request_id: Option<String>,
-    ) -> Result<InventoryItemDto, AppError> {
+    ) -> Result<InventoryItemDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageInventory)?;
@@ -107,7 +106,7 @@ impl InventoryService {
         item_id: i32,
         req: ValidInventoryUpdate,
         request_id: Option<String>,
-    ) -> Result<InventoryItemDto, AppError> {
+    ) -> Result<InventoryItemDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageInventory)?;
@@ -130,7 +129,7 @@ impl InventoryService {
                 .returning(StockRow::as_returning())
                 .get_result(conn)
                 .optional()?
-                .ok_or(AppError::NotFound("inventory item"))?;
+                .ok_or(AppException::NotFound("inventory item"))?;
                 audit_service::record(
                     conn,
                     NewAudit::new(Some(actor.id), "inventory.update", "stock")
@@ -151,7 +150,7 @@ impl InventoryService {
         farm_id: i32,
         item_id: i32,
         request_id: Option<String>,
-    ) -> Result<(), AppError> {
+    ) -> Result<(), AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageInventory)?;
@@ -163,7 +162,7 @@ impl InventoryService {
                 .returning(StockRow::as_returning())
                 .get_result(conn)
                 .optional()?;
-                let deleted = deleted.ok_or(AppError::NotFound("inventory item"))?;
+                let deleted = deleted.ok_or(AppException::NotFound("inventory item"))?;
                 audit_service::record(
                     conn,
                     NewAudit::new(Some(actor.id), "inventory.delete", "stock")

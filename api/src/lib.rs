@@ -6,6 +6,7 @@
 pub mod config;
 pub mod constants;
 pub mod controllers;
+pub mod exceptions;
 pub mod models;
 pub mod services;
 pub mod utils;

@@ -5,8 +5,8 @@ use actix_web::{dev::Payload, http::header, web, FromRequest, HttpRequest};
 
 use crate::config::AUTH_COOKIE_NAME;
 use crate::constants::{FarmAction, FarmRole, GlobalRole};
+use crate::exceptions::AppException;
 use crate::services::AuthService;
-use crate::utils::AppError;
 
 /// The authenticated caller. Add it as a handler argument to require authentication.
 ///
@@ -25,11 +25,11 @@ impl AuthUser {
         self.role == GlobalRole::Admin
     }
 
-    pub fn require_admin(&self) -> Result<(), AppError> {
+    pub fn require_admin(&self) -> Result<(), AppException> {
         if self.is_admin() {
             Ok(())
         } else {
-            Err(AppError::Forbidden)
+            Err(AppException::Forbidden)
         }
     }
 }
@@ -69,16 +69,16 @@ pub fn token_from_request(req: &HttpRequest) -> Option<String> {
 }
 
 impl FromRequest for AuthUser {
-    type Error = AppError;
-    type Future = Pin<Box<dyn Future<Output = Result<Self, AppError>>>>;
+    type Error = AppException;
+    type Future = Pin<Box<dyn Future<Output = Result<Self, AppException>>>>;
 
     fn from_request(req: &HttpRequest, _: &mut Payload) -> Self::Future {
         let token = token_from_request(req);
         let auth = req.app_data::<web::Data<AuthService>>().cloned();
         Box::pin(async move {
             let auth =
-                auth.ok_or_else(|| AppError::Internal("AuthService not registered".into()))?;
-            let token = token.ok_or(AppError::Unauthorized)?;
+                auth.ok_or_else(|| AppException::Internal("AuthService not registered".into()))?;
+            let token = token.ok_or(AppException::Unauthorized)?;
             auth.authenticate(&token).await
         })
     }

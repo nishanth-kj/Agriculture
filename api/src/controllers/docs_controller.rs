@@ -9,8 +9,8 @@ use crate::controllers::{
     admin_controller, auth_controller, farm_controller, health_controller, job_controller,
     reference_controller,
 };
-use crate::models::dtos::*;
-use crate::utils::ProblemDetails;
+use crate::exceptions::ProblemDetails;
+use crate::models::*;
 
 struct BearerAuth;
 

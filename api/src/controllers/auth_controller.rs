@@ -4,14 +4,15 @@ use actix_web::{web, HttpRequest, HttpResponse};
 use tracing_actix_web::RequestId;
 
 use crate::config::AUTH_COOKIE_NAME;
-use crate::models::dtos::{
-    AuthResponse, ChangePasswordRequest, LoginRequest, MeDto, NotificationDto, Page, PageQuery,
-    RegisterRequest, UpdateProfileRequest,
+use crate::exceptions::AppException;
+use crate::models::{
+    AuthResponse, ChangePasswordRequest, LoginRequest, MeDto, NotificationDto, RegisterRequest,
+    UpdateProfileRequest,
 };
 use crate::services::auth_service::AuthOutcome;
 use crate::services::{metrics, AuthService, NotificationService};
-use crate::utils::AppError;
 use crate::utils::AuthUser;
+use crate::utils::{Page, PageQuery};
 
 pub fn rid(id: &RequestId) -> Option<String> {
     Some(id.to_string())
@@ -44,7 +45,7 @@ fn auth_response(
         })
 }
 
-fn rate_limit(auth: &AuthService, req: &HttpRequest, identifier: &str) -> Result<(), AppError> {
+fn rate_limit(auth: &AuthService, req: &HttpRequest, identifier: &str) -> Result<(), AppException> {
     let ip = req
         .connection_info()
         .realip_remote_addr()
@@ -59,7 +60,7 @@ fn rate_limit(auth: &AuthService, req: &HttpRequest, identifier: &str) -> Result
         Ok(())
     } else {
         metrics::inc(&metrics::LOGIN_RATE_LIMITED);
-        Err(AppError::TooManyRequests)
+        Err(AppException::TooManyRequests)
     }
 }
 
@@ -68,9 +69,9 @@ fn rate_limit(auth: &AuthService, req: &HttpRequest, identifier: &str) -> Result
     request_body = RegisterRequest,
     responses(
         (status = 201, description = "Account and default farm created; sets the `token` cookie", body = AuthResponse),
-        (status = 400, description = "Validation error", body = crate::utils::ProblemDetails),
-        (status = 409, description = "Email or username taken", body = crate::utils::ProblemDetails),
-        (status = 429, description = "Too many attempts", body = crate::utils::ProblemDetails)
+        (status = 400, description = "Validation error", body = crate::exceptions::ProblemDetails),
+        (status = 409, description = "Email or username taken", body = crate::exceptions::ProblemDetails),
+        (status = 429, description = "Too many attempts", body = crate::exceptions::ProblemDetails)
     )
 )]
 pub async fn register(
@@ -78,7 +79,7 @@ pub async fn register(
     auth: web::Data<AuthService>,
     body: web::Json<RegisterRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let body = body.into_inner().validate()?;
     let key = body
         .email
@@ -99,8 +100,8 @@ pub async fn register(
     request_body = LoginRequest,
     responses(
         (status = 200, description = "Logged in; sets the `token` cookie", body = AuthResponse),
-        (status = 401, description = "Invalid credentials", body = crate::utils::ProblemDetails),
-        (status = 429, description = "Too many attempts", body = crate::utils::ProblemDetails)
+        (status = 401, description = "Invalid credentials", body = crate::exceptions::ProblemDetails),
+        (status = 429, description = "Too many attempts", body = crate::exceptions::ProblemDetails)
     )
 )]
 pub async fn login(
@@ -108,7 +109,7 @@ pub async fn login(
     auth: web::Data<AuthService>,
     body: web::Json<LoginRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let identifier = body.identifier()?;
     rate_limit(&auth, &req, &identifier)?;
     let outcome = auth
@@ -130,7 +131,7 @@ pub async fn logout(
     user: AuthUser,
     auth: web::Data<AuthService>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     auth.logout(user.id, rid(&request_id)).await?;
     Ok(HttpResponse::NoContent()
         .insert_header((header::CACHE_CONTROL, "no-store"))
@@ -142,11 +143,14 @@ pub async fn logout(
     get, path = "/api/v1/me", tag = "Me",
     responses(
         (status = 200, description = "Current user with farm memberships", body = MeDto),
-        (status = 401, description = "Not authenticated", body = crate::utils::ProblemDetails)
+        (status = 401, description = "Not authenticated", body = crate::exceptions::ProblemDetails)
     ),
     security(("bearer" = []))
 )]
-pub async fn me(user: AuthUser, auth: web::Data<AuthService>) -> Result<HttpResponse, AppError> {
+pub async fn me(
+    user: AuthUser,
+    auth: web::Data<AuthService>,
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(auth.me(user.id).await?))
 }
 
@@ -160,7 +164,7 @@ pub async fn update_me(
     user: AuthUser,
     auth: web::Data<AuthService>,
     body: web::Json<UpdateProfileRequest>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(auth.update_profile(user.id, body.into_inner()).await?))
 }
 
@@ -169,7 +173,7 @@ pub async fn update_me(
     request_body = ChangePasswordRequest,
     responses(
         (status = 200, description = "Password changed; other sessions are signed out", body = AuthResponse),
-        (status = 401, description = "Current password wrong", body = crate::utils::ProblemDetails)
+        (status = 401, description = "Current password wrong", body = crate::exceptions::ProblemDetails)
     ),
     security(("bearer" = []))
 )]
@@ -179,7 +183,7 @@ pub async fn change_password(
     auth: web::Data<AuthService>,
     body: web::Json<ChangePasswordRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     rate_limit(&auth, &req, &format!("pw:{}", user.id))?;
     let outcome = auth
         .change_password(user.id, body.into_inner(), rid(&request_id))
@@ -201,7 +205,7 @@ pub async fn notifications(
     user: AuthUser,
     svc: web::Data<NotificationService>,
     q: web::Query<PageQuery>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let page = q.into_inner().validate()?;
     Ok(HttpResponse::Ok().json(svc.list(user, page).await?))
 }
@@ -211,7 +215,7 @@ pub async fn notifications(
     params(("id" = i64, Path, description = "Notification id")),
     responses(
         (status = 200, description = "Marked read", body = NotificationDto),
-        (status = 404, description = "Not found", body = crate::utils::ProblemDetails)
+        (status = 404, description = "Not found", body = crate::exceptions::ProblemDetails)
     ),
     security(("bearer" = []))
 )]
@@ -219,7 +223,7 @@ pub async fn read_notification(
     user: AuthUser,
     svc: web::Data<NotificationService>,
     path: web::Path<i64>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.mark_read(user, path.into_inner()).await?))
 }
 

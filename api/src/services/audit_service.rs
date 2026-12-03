@@ -5,11 +5,12 @@ use diesel::prelude::*;
 use diesel::PgConnection;
 use serde_json::{json, Value};
 
-use crate::models::dtos::{AuditLogDto, AuditQuery, Page};
-use crate::models::entities::audit_logs;
-use crate::models::entities::{AuditRow, NewAudit};
+use crate::exceptions::AppException;
+use crate::models::database::audit_logs;
+use crate::models::database::{AuditRow, NewAudit};
+use crate::models::{AuditLogDto, AuditQuery};
 use crate::utils::db::{self, DbPool};
-use crate::utils::AppError;
+use crate::utils::Page;
 
 impl NewAudit {
     pub fn new(actor: Option<i32>, action: &str, entity_type: &str) -> Self {
@@ -41,7 +42,7 @@ impl NewAudit {
     }
 }
 
-pub fn record(conn: &mut PgConnection, entry: NewAudit) -> Result<(), AppError> {
+pub fn record(conn: &mut PgConnection, entry: NewAudit) -> Result<(), AppException> {
     diesel::insert_into(audit_logs::table)
         .values(&entry)
         .execute(conn)?;
@@ -57,7 +58,7 @@ impl AuditService {
         Self { pool }
     }
 
-    pub async fn list(&self, q: AuditQuery) -> Result<Page<AuditLogDto>, AppError> {
+    pub async fn list(&self, q: AuditQuery) -> Result<Page<AuditLogDto>, AppException> {
         let limit = q.limit.unwrap_or(50).clamp(1, 200);
         let offset = q.offset.unwrap_or(0).max(0);
         db::run(&self.pool, move |conn| {

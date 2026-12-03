@@ -6,22 +6,22 @@ use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, Salt
 use argon2::Argon2;
 
 use crate::constants::PasswordAlgorithm;
-use crate::utils::AppError;
+use crate::exceptions::AppException;
 
 /// Matches the cost the legacy code used (`bcrypt.hash(password, 10)`).
 const BCRYPT_COST: u32 = 10;
 
-pub fn hash_password(password: &str, algorithm: PasswordAlgorithm) -> Result<String, AppError> {
+pub fn hash_password(password: &str, algorithm: PasswordAlgorithm) -> Result<String, AppException> {
     match algorithm {
         PasswordAlgorithm::Argon2id => {
             let salt = SaltString::generate(&mut OsRng);
             Argon2::default()
                 .hash_password(password.as_bytes(), &salt)
                 .map(|h| h.to_string())
-                .map_err(|e| AppError::Internal(format!("argon2 hash: {e}")))
+                .map_err(|e| AppException::Internal(format!("argon2 hash: {e}")))
         }
         PasswordAlgorithm::Bcrypt => bcrypt::hash(password, BCRYPT_COST)
-            .map_err(|e| AppError::Internal(format!("bcrypt hash: {e}"))),
+            .map_err(|e| AppException::Internal(format!("bcrypt hash: {e}"))),
     }
 }
 

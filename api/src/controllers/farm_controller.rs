@@ -3,14 +3,15 @@ use tracing_actix_web::RequestId;
 use uuid::Uuid;
 
 use crate::controllers::auth_controller::rid;
-use crate::models::dtos::{
+use crate::exceptions::{AppException, ProblemDetails};
+use crate::models::{
     AddMemberRequest, CreateFarmRequest, CreateInventoryRequest, CreateScheduleRequest,
-    CropPredictionDto, FarmDashboardDto, FarmDto, InventoryItemDto, MemberDto, Page, PageQuery,
-    ScheduleDto, SoilTestDto, UpdateFarmRequest, UpdateInventoryRequest, UpdateScheduleRequest,
+    CropPredictionDto, FarmDashboardDto, FarmDto, InventoryItemDto, MemberDto, ScheduleDto,
+    SoilTestDto, UpdateFarmRequest, UpdateInventoryRequest, UpdateScheduleRequest,
 };
 use crate::services::{FarmService, InsightService, InventoryService, ScheduleService};
 use crate::utils::AuthUser;
-use crate::utils::{AppError, ProblemDetails};
+use crate::utils::{Page, PageQuery};
 
 // ---------- Farms ----------
 
@@ -20,7 +21,7 @@ use crate::utils::{AppError, ProblemDetails};
 pub async fn list_farms(
     user: AuthUser,
     svc: web::Data<FarmService>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.list(user).await?))
 }
 
@@ -33,7 +34,7 @@ pub async fn create_farm(
     svc: web::Data<FarmService>,
     body: web::Json<CreateFarmRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let body = body.into_inner().validate()?;
     Ok(HttpResponse::Created().json(svc.create(user, body, rid(&request_id)).await?))
 }
@@ -46,7 +47,7 @@ pub async fn get_farm(
     user: AuthUser,
     svc: web::Data<FarmService>,
     path: web::Path<i32>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.get(user, path.into_inner()).await?))
 }
 
@@ -60,7 +61,7 @@ pub async fn update_farm(
     path: web::Path<i32>,
     body: web::Json<UpdateFarmRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let body = body.into_inner().validate()?;
     Ok(HttpResponse::Ok().json(
         svc.update(user, path.into_inner(), body, rid(&request_id))
@@ -77,7 +78,7 @@ pub async fn archive_farm(
     svc: web::Data<FarmService>,
     path: web::Path<i32>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     svc.archive(user, path.into_inner(), rid(&request_id))
         .await?;
     Ok(HttpResponse::NoContent().finish())
@@ -91,7 +92,7 @@ pub async fn farm_dashboard(
     user: AuthUser,
     svc: web::Data<FarmService>,
     path: web::Path<i32>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.dashboard(user, path.into_inner()).await?))
 }
 
@@ -103,7 +104,7 @@ pub async fn list_members(
     user: AuthUser,
     svc: web::Data<FarmService>,
     path: web::Path<i32>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.members(user, path.into_inner()).await?))
 }
 
@@ -118,7 +119,7 @@ pub async fn add_member(
     path: web::Path<i32>,
     body: web::Json<AddMemberRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(
         svc.add_member(user, path.into_inner(), body.into_inner(), rid(&request_id))
             .await?,
@@ -134,7 +135,7 @@ pub async fn remove_member(
     svc: web::Data<FarmService>,
     path: web::Path<(i32, i32)>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let (farm_id, member_id) = path.into_inner();
     svc.remove_member(user, farm_id, member_id, rid(&request_id))
         .await?;
@@ -152,7 +153,7 @@ pub async fn list_inventory(
     svc: web::Data<InventoryService>,
     path: web::Path<i32>,
     q: web::Query<PageQuery>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let page = q.into_inner().validate()?;
     Ok(HttpResponse::Ok().json(svc.list(user, path.into_inner(), page).await?))
 }
@@ -167,7 +168,7 @@ pub async fn create_inventory(
     path: web::Path<i32>,
     body: web::Json<CreateInventoryRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let body = body.into_inner().validate()?;
     Ok(HttpResponse::Created().json(
         svc.create(user, path.into_inner(), body, rid(&request_id))
@@ -185,7 +186,7 @@ pub async fn update_inventory(
     path: web::Path<(i32, i32)>,
     body: web::Json<UpdateInventoryRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let (farm_id, item_id) = path.into_inner();
     let body = body.into_inner().validate()?;
     Ok(HttpResponse::Ok().json(
@@ -203,7 +204,7 @@ pub async fn delete_inventory(
     svc: web::Data<InventoryService>,
     path: web::Path<(i32, i32)>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let (farm_id, item_id) = path.into_inner();
     svc.delete(user, farm_id, item_id, rid(&request_id)).await?;
     Ok(HttpResponse::NoContent().finish())
@@ -220,7 +221,7 @@ pub async fn list_soil_tests(
     svc: web::Data<InsightService>,
     path: web::Path<i32>,
     q: web::Query<PageQuery>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let page = q.into_inner().validate()?;
     Ok(HttpResponse::Ok().json(svc.soil_tests(user, path.into_inner(), page).await?))
 }
@@ -233,7 +234,7 @@ pub async fn get_soil_test(
     user: AuthUser,
     svc: web::Data<InsightService>,
     path: web::Path<(i32, i32)>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let (farm_id, id) = path.into_inner();
     Ok(HttpResponse::Ok().json(svc.soil_test(user, farm_id, id).await?))
 }
@@ -247,7 +248,7 @@ pub async fn list_crop_predictions(
     svc: web::Data<InsightService>,
     path: web::Path<i32>,
     q: web::Query<PageQuery>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let page = q.into_inner().validate()?;
     Ok(HttpResponse::Ok().json(svc.crop_predictions(user, path.into_inner(), page).await?))
 }
@@ -262,7 +263,7 @@ pub async fn list_schedules(
     user: AuthUser,
     svc: web::Data<ScheduleService>,
     path: web::Path<i32>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Ok().json(svc.list(user, path.into_inner()).await?))
 }
 
@@ -276,7 +277,7 @@ pub async fn create_schedule(
     path: web::Path<i32>,
     body: web::Json<CreateScheduleRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     Ok(HttpResponse::Created().json(
         svc.create(user, path.into_inner(), body.into_inner(), rid(&request_id))
             .await?,
@@ -293,7 +294,7 @@ pub async fn update_schedule(
     path: web::Path<(i32, Uuid)>,
     body: web::Json<UpdateScheduleRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let (farm_id, id) = path.into_inner();
     Ok(HttpResponse::Ok().json(
         svc.update(user, farm_id, id, body.into_inner(), rid(&request_id))
@@ -310,7 +311,7 @@ pub async fn delete_schedule(
     svc: web::Data<ScheduleService>,
     path: web::Path<(i32, Uuid)>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let (farm_id, id) = path.into_inner();
     svc.delete(user, farm_id, id, rid(&request_id)).await?;
     Ok(HttpResponse::NoContent().finish())

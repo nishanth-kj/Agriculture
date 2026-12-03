@@ -4,7 +4,7 @@ use serde_json::Value;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::models::database::JobRow;
+use crate::models::database::Job;
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct JobDto {
@@ -27,10 +27,10 @@ pub struct JobDto {
     pub finished_at: Option<DateTime<Utc>>,
 }
 
-impl From<JobRow> for JobDto {
-    fn from(r: JobRow) -> Self {
+impl From<Job> for JobDto {
+    fn from(r: Job) -> Self {
         Self {
-            id: r.id,
+            id: r.jobs_id,
             job_type: r.job_type,
             status: r.status,
             farm_id: r.farm_id,

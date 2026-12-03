@@ -4,7 +4,7 @@ use serde_json::Value;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::models::database::ScheduleRow;
+use crate::models::database::Schedule;
 
 // ---------- Schedules ----------
 
@@ -25,10 +25,10 @@ pub struct ScheduleDto {
     pub created_at: DateTime<Utc>,
 }
 
-impl From<ScheduleRow> for ScheduleDto {
-    fn from(r: ScheduleRow) -> Self {
+impl From<Schedule> for ScheduleDto {
+    fn from(r: Schedule) -> Self {
         Self {
-            id: r.id,
+            id: r.schedules_id,
             name: r.name,
             farm_id: r.farm_id,
             job_type: r.job_type,

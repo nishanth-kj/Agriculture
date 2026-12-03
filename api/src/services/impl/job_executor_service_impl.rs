@@ -14,7 +14,7 @@ use crate::constants::{FarmRole, JobType};
 use crate::exceptions::AiError;
 use crate::exceptions::AppException;
 use crate::models::database::{crop_prediction, farm_memberships, notifications, soil_data};
-use crate::models::database::{JobRow, NewCropPrediction, NewNotification, NewSoil};
+use crate::models::database::{CropPrediction, Job, Notification, SoilData};
 use crate::models::SoilParameters;
 use crate::services::ai_service::AiServiceTrait;
 use crate::utils::job_queue as queue;
@@ -33,7 +33,7 @@ impl JobExecutorServiceImpl {
 impl JobExecutorServiceTrait for JobExecutorServiceImpl {
     /// Runs the job's work (an AI call, or nothing for Rust-local types). Side effects on
     /// the database happen later in [`finalize_success`], inside the fenced transaction.
-    async fn execute(&self, job: &JobRow, deadline: Duration) -> Result<Value, AiError> {
+    async fn execute(&self, job: &Job, deadline: Duration) -> Result<Value, AiError> {
         let spec = job_types::spec(&job.job_type)
             .ok_or_else(|| AiError::Permanent(format!("unknown job type `{}`", job.job_type)))?;
         match spec.ai_endpoint {
@@ -50,7 +50,7 @@ pub fn finalize_success(
     job_id: uuid::Uuid,
     worker_id: &str,
     output: Value,
-) -> Result<Option<JobRow>, AppException> {
+) -> Result<Option<Job>, AppException> {
     conn.transaction(|conn| {
         let Some(job) = queue::lock_owned(conn, job_id, worker_id)? else {
             return Ok(None);
@@ -65,7 +65,7 @@ pub fn finalize_failure(
     job_id: uuid::Uuid,
     worker_id: &str,
     error: &AiError,
-) -> Result<Option<JobRow>, AppException> {
+) -> Result<Option<Job>, AppException> {
     conn.transaction(|conn| {
         let Some(job) = queue::lock_owned(conn, job_id, worker_id)? else {
             return Ok(None);
@@ -81,7 +81,7 @@ pub fn finalize_failure(
 /// Per-type persistence of results. Returns the JSON stored in `jobs.result`.
 fn apply_side_effects(
     conn: &mut PgConnection,
-    job: &JobRow,
+    job: &Job,
     output: Value,
 ) -> Result<Value, AppException> {
     let user_id = job.created_by;
@@ -98,7 +98,7 @@ fn apply_side_effects(
                 return Ok(output);
             };
             let id: i32 = diesel::insert_into(soil_data::table)
-                .values(NewSoil {
+                .values(SoilData {
                     user_id,
                     n: params.N,
                     p: params.P,
@@ -116,8 +116,9 @@ fn apply_side_effects(
                     confidence,
                     created_by: Some(user_id),
                     farm_id: job.farm_id,
+                    ..Default::default()
                 })
-                .returning(soil_data::id)
+                .returning(soil_data::soil_data_id)
                 .get_result(conn)?;
             Ok(with_field(output, "soil_test_id", json!(id)))
         }
@@ -133,7 +134,7 @@ fn apply_side_effects(
                 return Ok(output);
             };
             let id: i32 = diesel::insert_into(crop_prediction::table)
-                .values(NewCropPrediction {
+                .values(CropPrediction {
                     user_id,
                     soil_data_id: input.soil_test_id,
                     crop: input.crop,
@@ -148,8 +149,9 @@ fn apply_side_effects(
                     techniques: parsed.techniques.clone(),
                     raw_ai_response: Some(text),
                     farm_id: job.farm_id,
+                    ..Default::default()
                 })
-                .returning(crop_prediction::id)
+                .returning(crop_prediction::crop_prediction_id)
                 .get_result(conn)?;
             let out = with_field(output, "crop_prediction_id", json!(id));
             Ok(with_field(
@@ -184,14 +186,15 @@ fn apply_side_effects(
                 .unwrap_or("Reminder")
                 .to_string();
             let body = job.input["body"].as_str().unwrap_or_default().to_string();
-            let rows: Vec<NewNotification> = recipients
+            let rows: Vec<Notification> = recipients
                 .iter()
-                .map(|&u| NewNotification {
+                .map(|&u| Notification {
                     user_id: u,
                     farm_id: Some(farm_id),
                     title: title.clone(),
                     body: body.clone(),
-                    job_id: Some(job.id),
+                    job_id: Some(job.jobs_id),
+                    ..Default::default()
                 })
                 .collect();
             let n = diesel::insert_into(notifications::table)

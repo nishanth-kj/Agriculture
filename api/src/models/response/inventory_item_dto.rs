@@ -1,7 +1,7 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::models::database::StockRow;
+use crate::models::database::Stock;
 use crate::utils::validate::money_string;
 
 // ---------- Inventory ----------
@@ -20,10 +20,10 @@ pub struct InventoryItemDto {
     pub updated_at: i64,
 }
 
-impl From<StockRow> for InventoryItemDto {
-    fn from(r: StockRow) -> Self {
+impl From<Stock> for InventoryItemDto {
+    fn from(r: Stock) -> Self {
         Self {
-            id: r.id,
+            id: r.stock_id,
             farm_id: r.farm_id,
             name: r.name,
             quantity: r.quantity,

@@ -3,7 +3,7 @@ use serde::Serialize;
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::models::database::AuditRow;
+use crate::models::database::AuditLog;
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct AuditLogDto {
@@ -19,10 +19,10 @@ pub struct AuditLogDto {
     pub created_at: DateTime<Utc>,
 }
 
-impl From<AuditRow> for AuditLogDto {
-    fn from(r: AuditRow) -> Self {
+impl From<AuditLog> for AuditLogDto {
+    fn from(r: AuditLog) -> Self {
         Self {
-            id: r.id,
+            id: r.audit_logs_id,
             actor_user_id: r.actor_user_id,
             action: r.action,
             entity_type: r.entity_type,

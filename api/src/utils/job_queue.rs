@@ -20,7 +20,7 @@ use crate::config::{QUEUE_DEFAULT_BACKOFF_SECONDS, QUEUE_MAX_BACKOFF_SECONDS};
 use crate::constants::JobStatus;
 use crate::exceptions::AppException;
 use crate::models::database::jobs;
-use crate::models::database::{JobRow, NewJob};
+use crate::models::database::Job;
 
 pub fn is_terminal(status: &str) -> bool {
     matches!(
@@ -31,14 +31,14 @@ pub fn is_terminal(status: &str) -> bool {
 
 /// Inserts a job. With an idempotency key, a repeat call returns the existing job
 /// (`created = false`); a repeat with a different type or input is a `409`.
-pub fn enqueue(conn: &mut PgConnection, new: NewJob) -> Result<(JobRow, bool), AppException> {
+pub fn enqueue(conn: &mut PgConnection, new: Job) -> Result<(Job, bool), AppException> {
     if let Some(existing) = find_by_key(conn, new.created_by, new.idempotency_key.as_deref())? {
         return same_request(existing, &new).map(|j| (j, false));
     }
-    let inserted: Option<JobRow> = diesel::insert_into(jobs::table)
+    let inserted: Option<Job> = diesel::insert_into(jobs::table)
         .values(&new)
         .on_conflict_do_nothing()
-        .returning(JobRow::as_returning())
+        .returning(Job::as_returning())
         .get_result(conn)
         .optional()?;
     match inserted {
@@ -54,7 +54,7 @@ pub fn enqueue(conn: &mut PgConnection, new: NewJob) -> Result<(JobRow, bool), A
     }
 }
 
-fn same_request(existing: JobRow, new: &NewJob) -> Result<JobRow, AppException> {
+fn same_request(existing: Job, new: &Job) -> Result<Job, AppException> {
     if existing.job_type == new.job_type
         && existing.input == new.input
         && existing.farm_id == new.farm_id
@@ -71,7 +71,7 @@ fn find_by_key(
     conn: &mut PgConnection,
     created_by: Option<i32>,
     key: Option<&str>,
-) -> Result<Option<JobRow>, AppException> {
+) -> Result<Option<Job>, AppException> {
     let Some(key) = key else { return Ok(None) };
     let mut q = jobs::table
         .filter(jobs::idempotency_key.eq(key))
@@ -80,7 +80,7 @@ fn find_by_key(
         Some(c) => q.filter(jobs::created_by.eq(c)),
         None => q.filter(jobs::created_by.is_null()),
     };
-    Ok(q.select(JobRow::as_select()).first(conn).optional()?)
+    Ok(q.select(Job::as_select()).first(conn).optional()?)
 }
 
 /// Claims the next due job, or `None` when the queue is empty.
@@ -88,14 +88,14 @@ pub fn claim_next(
     conn: &mut PgConnection,
     worker_id: &str,
     lease_seconds: i32,
-) -> Result<Option<JobRow>, AppException> {
+) -> Result<Option<Job>, AppException> {
     Ok(diesel::sql_query(
         "UPDATE jobs SET status = 'RUNNING', locked_by = $1,
                 lease_expires_at = now() + make_interval(secs => $2),
                 attempts = attempts + 1, started_at = coalesce(started_at, now()),
                 updated_at = now()
-         WHERE id = (
-             SELECT id FROM jobs
+         WHERE jobs_id = (
+             SELECT jobs_id FROM jobs
              WHERE status = 'PENDING' AND run_at <= now()
              ORDER BY priority DESC, run_at, created_at
              LIMIT 1
@@ -104,7 +104,7 @@ pub fn claim_next(
     )
     .bind::<Text, _>(worker_id)
     .bind::<Double, _>(f64::from(lease_seconds))
-    .get_result::<JobRow>(conn)
+    .get_result::<Job>(conn)
     .optional()?)
 }
 
@@ -114,21 +114,21 @@ pub fn claim_by_id(
     id: Uuid,
     worker_id: &str,
     lease_seconds: i32,
-) -> Result<Option<JobRow>, AppException> {
+) -> Result<Option<Job>, AppException> {
     Ok(diesel::sql_query(
         "UPDATE jobs SET status = 'RUNNING', locked_by = $1,
                 lease_expires_at = now() + make_interval(secs => $2),
                 attempts = attempts + 1, started_at = coalesce(started_at, now()),
                 updated_at = now()
-         WHERE id = (
-             SELECT id FROM jobs WHERE id = $3 AND status = 'PENDING'
+         WHERE jobs_id = (
+             SELECT jobs_id FROM jobs WHERE jobs_id = $3 AND status = 'PENDING'
              FOR UPDATE SKIP LOCKED)
          RETURNING *",
     )
     .bind::<Text, _>(worker_id)
     .bind::<Double, _>(f64::from(lease_seconds))
     .bind::<SqlUuid, _>(id)
-    .get_result::<JobRow>(conn)
+    .get_result::<Job>(conn)
     .optional()?)
 }
 
@@ -141,7 +141,7 @@ pub fn heartbeat(
 ) -> Result<bool, AppException> {
     let n = diesel::sql_query(
         "UPDATE jobs SET lease_expires_at = now() + make_interval(secs => $1), updated_at = now()
-         WHERE id = $2 AND locked_by = $3 AND status = 'RUNNING'",
+         WHERE jobs_id = $2 AND locked_by = $3 AND status = 'RUNNING'",
     )
     .bind::<Double, _>(f64::from(lease_seconds))
     .bind::<SqlUuid, _>(id)
@@ -156,12 +156,12 @@ pub fn lock_owned(
     conn: &mut PgConnection,
     id: Uuid,
     worker_id: &str,
-) -> Result<Option<JobRow>, AppException> {
+) -> Result<Option<Job>, AppException> {
     Ok(jobs::table
-        .filter(jobs::id.eq(id))
+        .filter(jobs::jobs_id.eq(id))
         .filter(jobs::locked_by.eq(worker_id))
         .filter(jobs::status.eq(JobStatus::Running.value()))
-        .select(JobRow::as_select())
+        .select(Job::as_select())
         .for_update()
         .first(conn)
         .optional()?)
@@ -172,11 +172,11 @@ pub fn mark_completed(
     id: Uuid,
     worker_id: &str,
     result: Value,
-) -> Result<Option<JobRow>, AppException> {
+) -> Result<Option<Job>, AppException> {
     let now = chrono::Utc::now();
     Ok(diesel::update(
         jobs::table
-            .filter(jobs::id.eq(id))
+            .filter(jobs::jobs_id.eq(id))
             .filter(jobs::locked_by.eq(worker_id))
             .filter(jobs::status.eq(JobStatus::Running.value())),
     )
@@ -189,7 +189,7 @@ pub fn mark_completed(
         jobs::finished_at.eq(Some(now)),
         jobs::updated_at.eq(now),
     ))
-    .returning(JobRow::as_returning())
+    .returning(Job::as_returning())
     .get_result(conn)
     .optional()?)
 }
@@ -215,11 +215,11 @@ pub fn status_after_failure(attempts: i32, max_attempts: i32, retryable: bool) -
 /// or `DEAD` (attempts exhausted).
 pub fn mark_failed(
     conn: &mut PgConnection,
-    job: &JobRow,
+    job: &Job,
     worker_id: &str,
     error: &str,
     retryable: bool,
-) -> Result<Option<JobRow>, AppException> {
+) -> Result<Option<Job>, AppException> {
     let now = chrono::Utc::now();
     let status = status_after_failure(job.attempts, job.max_attempts, retryable);
     let run_at = if status == JobStatus::Pending {
@@ -235,7 +235,7 @@ pub fn mark_failed(
     let error: String = error.chars().take(2000).collect();
     Ok(diesel::update(
         jobs::table
-            .filter(jobs::id.eq(job.id))
+            .filter(jobs::jobs_id.eq(job.jobs_id))
             .filter(jobs::locked_by.eq(worker_id))
             .filter(jobs::status.eq(JobStatus::Running.value())),
     )
@@ -248,7 +248,7 @@ pub fn mark_failed(
         jobs::finished_at.eq(finished),
         jobs::updated_at.eq(now),
     ))
-    .returning(JobRow::as_returning())
+    .returning(Job::as_returning())
     .get_result(conn)
     .optional()?)
 }
@@ -258,11 +258,11 @@ pub fn release(
     conn: &mut PgConnection,
     id: Uuid,
     worker_id: &str,
-) -> Result<Option<JobRow>, AppException> {
+) -> Result<Option<Job>, AppException> {
     let now = chrono::Utc::now();
     Ok(diesel::update(
         jobs::table
-            .filter(jobs::id.eq(id))
+            .filter(jobs::jobs_id.eq(id))
             .filter(jobs::locked_by.eq(worker_id))
             .filter(jobs::status.eq(JobStatus::Running.value())),
     )
@@ -273,7 +273,7 @@ pub fn release(
         jobs::lease_expires_at.eq(None::<chrono::DateTime<chrono::Utc>>),
         jobs::updated_at.eq(now),
     ))
-    .returning(JobRow::as_returning())
+    .returning(Job::as_returning())
     .get_result(conn)
     .optional()?)
 }
@@ -286,8 +286,8 @@ pub fn recover_expired(conn: &mut PgConnection) -> Result<usize, AppException> {
              error = 'lease expired: worker stopped responding',
              finished_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,
              run_at = now(), locked_by = NULL, lease_expires_at = NULL, updated_at = now()
-         WHERE id IN (
-             SELECT id FROM jobs
+         WHERE jobs_id IN (
+             SELECT jobs_id FROM jobs
              WHERE status = 'RUNNING' AND lease_expires_at < now()
              FOR UPDATE SKIP LOCKED)",
     )
@@ -295,11 +295,11 @@ pub fn recover_expired(conn: &mut PgConnection) -> Result<usize, AppException> {
 }
 
 /// Cancels a job that has not started. Returns `None` if it is not `PENDING`.
-pub fn cancel(conn: &mut PgConnection, id: Uuid) -> Result<Option<JobRow>, AppException> {
+pub fn cancel(conn: &mut PgConnection, id: Uuid) -> Result<Option<Job>, AppException> {
     let now = chrono::Utc::now();
     Ok(diesel::update(
         jobs::table
-            .filter(jobs::id.eq(id))
+            .filter(jobs::jobs_id.eq(id))
             .filter(jobs::status.eq(JobStatus::Pending.value())),
     )
     .set((
@@ -307,15 +307,15 @@ pub fn cancel(conn: &mut PgConnection, id: Uuid) -> Result<Option<JobRow>, AppEx
         jobs::finished_at.eq(Some(now)),
         jobs::updated_at.eq(now),
     ))
-    .returning(JobRow::as_returning())
+    .returning(Job::as_returning())
     .get_result(conn)
     .optional()?)
 }
 
-pub fn get(conn: &mut PgConnection, id: Uuid) -> Result<Option<JobRow>, AppException> {
+pub fn get(conn: &mut PgConnection, id: Uuid) -> Result<Option<Job>, AppException> {
     Ok(jobs::table
         .find(id)
-        .select(JobRow::as_select())
+        .select(Job::as_select())
         .first(conn)
         .optional()?)
 }

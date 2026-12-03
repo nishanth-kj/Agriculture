@@ -3,7 +3,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::models::database::NotificationRow;
+use crate::models::database::Notification;
 
 // ---------- Notifications ----------
 
@@ -18,10 +18,10 @@ pub struct NotificationDto {
     pub created_at: DateTime<Utc>,
 }
 
-impl From<NotificationRow> for NotificationDto {
-    fn from(r: NotificationRow) -> Self {
+impl From<Notification> for NotificationDto {
+    fn from(r: Notification) -> Self {
         Self {
-            id: r.id,
+            id: r.notifications_id,
             farm_id: r.farm_id,
             title: r.title,
             body: r.body,

@@ -1,7 +1,7 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::models::database::CropPredictionRow;
+use crate::models::database::CropPrediction;
 
 // ---------- Crop predictions ----------
 
@@ -23,10 +23,10 @@ pub struct CropPredictionDto {
     pub created_at: i64,
 }
 
-impl From<CropPredictionRow> for CropPredictionDto {
-    fn from(r: CropPredictionRow) -> Self {
+impl From<CropPrediction> for CropPredictionDto {
+    fn from(r: CropPrediction) -> Self {
         Self {
-            id: r.id,
+            id: r.crop_prediction_id,
             farm_id: r.farm_id,
             soil_test_id: r.soil_data_id,
             crop: r.crop,

@@ -23,7 +23,7 @@ One binary, `agriculture-api`; the first argument picks what it runs.
 ```text
 api/
 ├── Cargo.toml, build.rs        # build.rs embeds migrations/*.sql; links libpq on Windows (PostgreSQL 16–18)
-├── migrations/                 # V0001_<name>.sql files
+├── migrations/                 # V0001_init.sql (whole schema); later changes as V0002_<name>.sql …
 ├── tests/                      # HTTP + PostgreSQL integration tests (one throwaway DB per test)
 └── src/
     ├── config/                 # all settings: defaults + resolve_* per area (app, database, jwt, ai, worker)
@@ -67,39 +67,31 @@ Runtime behaviour:
 
 ## Migrations
 
-Migrations are plain SQL files in [migrations/](migrations), one file per version:
+Migrations are plain SQL files in [migrations/](migrations), one file per version. The
+whole schema is in [V0001_init.sql](migrations/V0001_init.sql). Every table's primary key is
+`<table>_id` (for example `farms.farms_id`), and global roles are stored as codes in
+`user_role.role_id` (1 = ADMIN, 2 = FARMER, 3 = WORKER); there is no `role` table.
 
-```text
-migrations/V0001_legacy_baseline.sql
-migrations/V0002_farms_auth_audit.sql
-migrations/V0003_jobs.sql
-migrations/V0004_schedules_notifications.sql
-```
-
-`build.rs` embeds every `migrations/*.sql` file into both binaries, and
+`build.rs` embeds every `migrations/*.sql` file into the binary, and
 [src/utils/migrate.rs](src/utils/migrate.rs) applies the pending ones in file-name order,
 each in its own transaction. Applied versions are recorded in `schema_migrations`.
 
 - `cargo run` (the API) applies pending migrations on start when `RUN_MIGRATIONS=true`.
 - `agriculture-api migrate` applies them and exits. Use this for releases.
 
-To add a migration, create the next file (`V0005_<name>.sql`) by hand. There are no down
-files. Keep changes expand-only: add things, and never drop or rename in the same
-release. Never edit a file that has already been applied; add a new one. Update
-the table in `src/models/database/<table>.rs` to match.
+To change the schema, add the next file (`V0002_<name>.sql`) by hand. There are no down
+files. Never edit a file that has already been applied; add a new one. Update the table in
+`src/models/database/<table>.rs` to match.
 
 A file can also be run directly against a scratch database:
 
 ```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/V0001_legacy_baseline.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/V0001_init.sql
 ```
 
-Running a file directly does not record it in `schema_migrations`, so use the binaries
-for any shared database.
-
-Databases migrated before this layout have their history in diesel's
-`__diesel_schema_migrations`; the first run copies it into `schema_migrations`, so
-nothing is re-applied.
+Running a file directly does not record it in `schema_migrations`, so use the binary
+for any shared database. `V0001_init.sql` expects an empty database; a database created
+by the earlier migrations must be recreated.
 
 ## Endpoints
 

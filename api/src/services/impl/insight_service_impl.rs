@@ -8,7 +8,7 @@ use crate::constants::FarmAction;
 use crate::constants::Status;
 use crate::exceptions::AppException;
 use crate::models::database::{crop_prediction, soil_data};
-use crate::models::database::{CropPredictionRow, SoilRow};
+use crate::models::database::{CropPrediction, SoilData};
 use crate::models::{CropPredictionDto, SoilTestDto};
 use crate::services::authorize;
 use crate::utils::db::{self, DbPool};
@@ -41,10 +41,10 @@ impl InsightServiceTrait for InsightServiceImpl {
             };
             let total: i64 = base().count().get_result(conn)?;
             let items = base()
-                .order((soil_data::created_at.desc(), soil_data::id.desc()))
+                .order((soil_data::created_at.desc(), soil_data::soil_data_id.desc()))
                 .limit(page.limit)
                 .offset(page.offset)
-                .select(SoilRow::as_select())
+                .select(SoilData::as_select())
                 .load(conn)?
                 .into_iter()
                 .map(SoilTestDto::from)
@@ -68,9 +68,9 @@ impl InsightServiceTrait for InsightServiceImpl {
         db::run(&self.pool, move |conn| {
             authorize(conn, &actor, farm_id, FarmAction::View)?;
             soil_data::table
-                .filter(soil_data::id.eq(id))
+                .filter(soil_data::soil_data_id.eq(id))
                 .filter(soil_data::farm_id.eq(farm_id))
-                .select(SoilRow::as_select())
+                .select(SoilData::as_select())
                 .first(conn)
                 .optional()?
                 .map(SoilTestDto::from)
@@ -92,11 +92,11 @@ impl InsightServiceTrait for InsightServiceImpl {
             let items = base()
                 .order((
                     crop_prediction::created_at.desc(),
-                    crop_prediction::id.desc(),
+                    crop_prediction::crop_prediction_id.desc(),
                 ))
                 .limit(page.limit)
                 .offset(page.offset)
-                .select(CropPredictionRow::as_select())
+                .select(CropPrediction::as_select())
                 .load(conn)?
                 .into_iter()
                 .map(CropPredictionDto::from)

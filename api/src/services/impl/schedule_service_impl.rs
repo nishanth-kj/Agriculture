@@ -22,7 +22,7 @@ use crate::config::SCHEDULER_ADVISORY_LOCK_KEY;
 use crate::constants::FarmAction;
 use crate::exceptions::AppException;
 use crate::models::database::{schedule_runs, schedules};
-use crate::models::database::{NewAudit, NewJob, NewSchedule, ScheduleRow};
+use crate::models::database::{AuditLog, Job, Schedule};
 use crate::models::{CreateScheduleRequest, ScheduleDto, UpdateScheduleRequest};
 use crate::services::authorize;
 use crate::services::record_audit;
@@ -64,7 +64,7 @@ pub fn tick(conn: &mut PgConnection, now: DateTime<Utc>) -> Result<usize, AppExc
         if !lock.locked {
             return Ok(0);
         }
-        let due: Vec<ScheduleRow> = diesel::sql_query(
+        let due: Vec<Schedule> = diesel::sql_query(
             "SELECT * FROM schedules WHERE enabled AND next_run_at <= $1
              ORDER BY next_run_at LIMIT 100 FOR UPDATE SKIP LOCKED",
         )
@@ -76,7 +76,7 @@ pub fn tick(conn: &mut PgConnection, now: DateTime<Utc>) -> Result<usize, AppExc
             let fire_time = s.next_run_at;
             let inserted = diesel::insert_into(schedule_runs::table)
                 .values((
-                    schedule_runs::schedule_id.eq(s.id),
+                    schedule_runs::schedule_id.eq(s.schedules_id),
                     schedule_runs::fire_time.eq(fire_time),
                 ))
                 .on_conflict_do_nothing()
@@ -86,8 +86,8 @@ pub fn tick(conn: &mut PgConnection, now: DateTime<Utc>) -> Result<usize, AppExc
                 if let Some(job_spec) = job_spec {
                     let (job, _) = queue::enqueue(
                         conn,
-                        NewJob {
-                            id: Uuid::new_v4(),
+                        Job {
+                            jobs_id: Uuid::new_v4(),
                             job_type: s.job_type.clone(),
                             farm_id: s.farm_id,
                             created_by: s.created_by,
@@ -96,13 +96,14 @@ pub fn tick(conn: &mut PgConnection, now: DateTime<Utc>) -> Result<usize, AppExc
                             priority: job_spec.priority,
                             idempotency_key: Some(format!(
                                 "schedule:{}:{}",
-                                s.id,
+                                s.schedules_id,
                                 fire_time.timestamp()
                             )),
+                            ..Default::default()
                         },
                     )?;
-                    diesel::update(schedule_runs::table.find((s.id, fire_time)))
-                        .set(schedule_runs::job_id.eq(job.id))
+                    diesel::update(schedule_runs::table.find((s.schedules_id, fire_time)))
+                        .set(schedule_runs::job_id.eq(job.jobs_id))
                         .execute(conn)?;
                     fired += 1;
                 }
@@ -111,7 +112,7 @@ pub fn tick(conn: &mut PgConnection, now: DateTime<Utc>) -> Result<usize, AppExc
                 .ok()
                 .and_then(|c| next_fire(&c, fire_time.max(now)));
             let enabled = next.is_some() && job_spec.is_some();
-            diesel::update(schedules::table.find(s.id))
+            diesel::update(schedules::table.find(s.schedules_id))
                 .set((
                     schedules::next_run_at.eq(next.unwrap_or(fire_time)),
                     schedules::last_run_at.eq(Some(fire_time)),
@@ -174,7 +175,7 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
             Ok(schedules::table
                 .filter(schedules::farm_id.eq(farm_id))
                 .order(schedules::created_at.asc())
-                .select(ScheduleRow::as_select())
+                .select(Schedule::as_select())
                 .load(conn)?
                 .into_iter()
                 .map(ScheduleDto::from)
@@ -194,9 +195,9 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageSchedules)?;
-                let row: ScheduleRow = diesel::insert_into(schedules::table)
-                    .values(NewSchedule {
-                        id: Uuid::new_v4(),
+                let row: Schedule = diesel::insert_into(schedules::table)
+                    .values(Schedule {
+                        schedules_id: Uuid::new_v4(),
                         name: v.name,
                         farm_id: Some(farm_id),
                         job_type: v.job_type,
@@ -205,13 +206,14 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
                         enabled: v.enabled,
                         next_run_at: v.next_run_at,
                         created_by: Some(actor.id),
+                        ..Default::default()
                     })
-                    .returning(ScheduleRow::as_returning())
+                    .returning(Schedule::as_returning())
                     .get_result(conn)?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(actor.id), "schedule.create", "schedule")
-                        .entity(row.id)
+                    AuditLog::new(Some(actor.id), "schedule.create", "schedule")
+                        .entity(row.schedules_id)
                         .farm(Some(farm_id))
                         .detail(json!({ "cron": row.cron_expression, "job_type": row.job_type }))
                         .request(request_id),
@@ -233,10 +235,10 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageSchedules)?;
-                let current: ScheduleRow = schedules::table
-                    .filter(schedules::id.eq(id))
+                let current: Schedule = schedules::table
+                    .filter(schedules::schedules_id.eq(id))
                     .filter(schedules::farm_id.eq(farm_id))
-                    .select(ScheduleRow::as_select())
+                    .select(Schedule::as_select())
                     .for_update()
                     .first(conn)
                     .optional()?
@@ -248,7 +250,7 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
                     cron_expression: req.cron_expression.unwrap_or(current.cron_expression),
                     enabled: Some(req.enabled.unwrap_or(current.enabled)),
                 })?;
-                let row: ScheduleRow = diesel::update(schedules::table.find(id))
+                let row: Schedule = diesel::update(schedules::table.find(id))
                     .set((
                         schedules::name.eq(v.name),
                         schedules::input.eq(v.input),
@@ -257,11 +259,11 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
                         schedules::next_run_at.eq(v.next_run_at),
                         schedules::updated_at.eq(Utc::now()),
                     ))
-                    .returning(ScheduleRow::as_returning())
+                    .returning(Schedule::as_returning())
                     .get_result(conn)?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(actor.id), "schedule.update", "schedule")
+                    AuditLog::new(Some(actor.id), "schedule.update", "schedule")
                         .entity(id)
                         .farm(Some(farm_id))
                         .request(request_id),
@@ -284,7 +286,7 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
                 authorize(conn, &actor, farm_id, FarmAction::ManageSchedules)?;
                 let n = diesel::delete(
                     schedules::table
-                        .filter(schedules::id.eq(id))
+                        .filter(schedules::schedules_id.eq(id))
                         .filter(schedules::farm_id.eq(farm_id)),
                 )
                 .execute(conn)?;
@@ -293,7 +295,7 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
                 }
                 record_audit(
                     conn,
-                    NewAudit::new(Some(actor.id), "schedule.delete", "schedule")
+                    AuditLog::new(Some(actor.id), "schedule.delete", "schedule")
                         .entity(id)
                         .farm(Some(farm_id))
                         .request(request_id),

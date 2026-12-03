@@ -7,21 +7,9 @@ import * as dbSchema from '../schema';
 async function main() {
   console.log('🌱 Seeding database...');
 
-  // 1. Seed Roles
-  console.log('👥 Seeding roles...');
-  const rolesToSeed = [
-    { id: 1, name: 'ADMIN', status: 1 },
-    { id: 2, name: 'FARMER', status: 1 },
-    { id: 3, name: 'WORKER', status: 1 },
-  ];
-
-  for (const r of rolesToSeed) {
-    await db.insert(dbSchema.role).values(r).onConflictDoNothing();
-  }
-
-  const allRoles = await db.select().from(dbSchema.role);
-  const adminRole = allRoles.find(r => r.name === 'ADMIN')!;
-  const workerRole = allRoles.find(r => r.name === 'WORKER')!;
+  // 1. Global role codes stored in user_role.role_id (no lookup table).
+  const ADMIN_ROLE_ID = 1;
+  const WORKER_ROLE_ID = 3;
   const ADMIN_ROLE_NAME = 'ADMIN';
 
   // 2. Seed Admin User
@@ -47,7 +35,7 @@ async function main() {
   // 3. Assign Admin Role explicitly to the seeded admin user
   await db.insert(dbSchema.userRole).values({
     userId: adminUser.id,
-    roleId: adminRole.id,
+    roleId: ADMIN_ROLE_ID,
     status: 1
   }).onConflictDoNothing();
 
@@ -111,7 +99,7 @@ async function main() {
     if (u) {
       await db.insert(dbSchema.userRole).values({
         userId: u.id,
-        roleId: workerRole.id,
+        roleId: WORKER_ROLE_ID,
         status: 1
       }).onConflictDoNothing();
 

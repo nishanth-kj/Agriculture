@@ -97,7 +97,7 @@ async fn auth_lifecycle() {
     let mut conn = db.conn();
     let actions: Vec<String> = audit_logs::table
         .select(audit_logs::action)
-        .order(audit_logs::id)
+        .order(audit_logs::audit_logs_id)
         .load(&mut conn)
         .unwrap();
     for expected in [

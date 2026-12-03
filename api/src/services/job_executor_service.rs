@@ -1,5 +1,5 @@
 use crate::exceptions::AiError;
-use crate::models::database::JobRow;
+use crate::models::database::Job;
 use serde_json::Value;
 use std::time::Duration;
 
@@ -7,6 +7,6 @@ use std::time::Duration;
 #[rustfmt::skip]
 pub trait JobExecutorServiceTrait: Send + Sync {
 
-    async fn execute(&self, job: &JobRow, deadline: Duration) -> Result<Value, AiError>;
+    async fn execute(&self, job: &Job, deadline: Duration) -> Result<Value, AiError>;
 
 }

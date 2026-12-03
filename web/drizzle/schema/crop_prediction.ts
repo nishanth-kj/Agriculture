@@ -4,7 +4,7 @@ import { user } from "./user";
 import { soilData } from "./soil_data";
 
 export const cropPrediction = pgTable("crop_prediction", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  id: integer("crop_prediction_id").primaryKey().generatedAlwaysAsIdentity(),
   userId: integer("user_id").notNull().references(() => user.id),
   soilDataId: integer("soil_data_id").references(() => soilData.id),
   crop: text("crop").notNull(),

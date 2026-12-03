@@ -9,8 +9,8 @@ use crate::constants::PasswordAlgorithm;
 use crate::constants::Status;
 use crate::constants::{FarmRole, GlobalRole};
 use crate::exceptions::AppException;
-use crate::models::database::{farm_memberships, farms, role, user, user_role};
-use crate::models::database::{NewAudit, NewFarm, NewMembership, NewUser, NewUserRole, UserRow};
+use crate::models::database::{farm_memberships, farms, user, user_role};
+use crate::models::database::{AuditLog, Farm, FarmMembership, User, UserRole};
 use crate::models::{
     ChangePasswordRequest, FarmMembershipSummary, MeDto, UpdateProfileRequest, ValidRegister,
 };
@@ -80,40 +80,40 @@ impl AuthServiceTrait for AuthServiceImpl {
                 }
                 let id = insert_user_with_role(
                     conn,
-                    NewUser {
-                        username: &username,
-                        email: req.email.as_deref(),
-                        name: &req.name,
-                        password: &password_hash,
-                        parent_user_id: None,
+                    User {
+                        username: username.clone(),
+                        email: req.email.clone(),
+                        name: req.name.clone(),
+                        password: password_hash.clone(),
                         status: Status::Active.code(),
-                        created_by: None,
+                        ..Default::default()
                     },
                     GlobalRole::Farmer,
                     None,
                 )?;
                 let farm_name = format!("{}'s farm", req.name);
-                let farm_name: String = farm_name.chars().take(120).collect();
-                let farm_id: i32 = diesel::insert_into(farms::table)
-                    .values(NewFarm {
-                        name: &farm_name,
-                        location: None,
-                        area_hectares: None,
+                let farm = Farm::create(
+                    conn,
+                    &Farm {
+                        name: farm_name.chars().take(120).collect(),
                         owner_user_id: id,
-                    })
-                    .returning(farms::id)
-                    .get_result(conn)?;
-                diesel::insert_into(farm_memberships::table)
-                    .values(NewMembership {
+                        ..Default::default()
+                    },
+                )?;
+                let farm_id = farm.farms_id;
+                FarmMembership::create(
+                    conn,
+                    &FarmMembership {
                         farm_id,
                         user_id: id,
-                        role: FarmRole::FarmOwner.as_str(),
+                        role: FarmRole::FarmOwner.as_str().to_string(),
                         created_by: Some(id),
-                    })
-                    .execute(conn)?;
+                        ..Default::default()
+                    },
+                )?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(id), "auth.register", "user")
+                    AuditLog::new(Some(id), "auth.register", "user")
                         .entity(id)
                         .farm(Some(farm_id))
                         .request(request_id),
@@ -141,7 +141,7 @@ impl AuthServiceTrait for AuthServiceImpl {
                 dummy_verify(&password);
                 record_audit(
                     conn,
-                    NewAudit::new(None, "auth.login_failed", "user")
+                    AuditLog::new(None, "auth.login_failed", "user")
                         .detail(json!({ "reason": "unknown_identifier" }))
                         .request(request_id),
                 )?;
@@ -151,8 +151,8 @@ impl AuthServiceTrait for AuthServiceImpl {
             if verified == Verified::No || found.status != Status::Active.code() {
                 record_audit(
                     conn,
-                    NewAudit::new(Some(found.id), "auth.login_failed", "user")
-                        .entity(found.id)
+                    AuditLog::new(Some(found.user_id), "auth.login_failed", "user")
+                        .entity(found.user_id)
                         .detail(json!({ "reason": if verified == Verified::No { "bad_password" } else { "inactive" } }))
                         .request(request_id),
                 )?;
@@ -160,17 +160,17 @@ impl AuthServiceTrait for AuthServiceImpl {
             }
             if verified == Verified::YesNeedsRehash {
                 let upgraded = hash_password(&password, algorithm)?;
-                diesel::update(user::table.find(found.id))
+                diesel::update(user::table.find(found.user_id))
                     .set(user::password.eq(upgraded))
                     .execute(conn)?;
             }
             record_audit(
                 conn,
-                NewAudit::new(Some(found.id), "auth.login", "user")
-                    .entity(found.id)
+                AuditLog::new(Some(found.user_id), "auth.login", "user")
+                    .entity(found.user_id)
                     .request(request_id),
             )?;
-            Ok((found.id, found.token_version))
+            Ok((found.user_id, found.token_version))
         })
         .await?;
         let user = self.me(user_id).await?;
@@ -190,7 +190,7 @@ impl AuthServiceTrait for AuthServiceImpl {
                 bump_token_version(conn, user_id)?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(user_id), "auth.logout", "user")
+                    AuditLog::new(Some(user_id), "auth.logout", "user")
                         .entity(user_id)
                         .request(request_id),
                 )
@@ -210,9 +210,9 @@ impl AuthServiceTrait for AuthServiceImpl {
         let algorithm = self.algorithm;
         let version = db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                let found: UserRow = user::table
+                let found: User = user::table
                     .find(user_id)
-                    .select(UserRow::as_select())
+                    .select(User::as_select())
                     .first(conn)?;
                 if verify_password(&req.current_password, &found.password, algorithm)
                     == Verified::No
@@ -228,7 +228,7 @@ impl AuthServiceTrait for AuthServiceImpl {
                 let v = bump_token_version(conn, user_id)?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(user_id), "auth.password_changed", "user")
+                    AuditLog::new(Some(user_id), "auth.password_changed", "user")
                         .entity(user_id)
                         .request(request_id),
                 )?;
@@ -250,9 +250,9 @@ impl AuthServiceTrait for AuthServiceImpl {
     async fn authenticate(&self, token: &str) -> Result<AuthUser, AppException> {
         let claims = self.keys.verify(token)?;
         db::run(&self.pool, move |conn| {
-            let found: Option<UserRow> = user::table
+            let found: Option<User> = user::table
                 .find(claims.id)
-                .select(UserRow::as_select())
+                .select(User::as_select())
                 .first(conn)
                 .optional()?;
             let found = found.ok_or(AppException::Unauthorized)?;
@@ -260,9 +260,9 @@ impl AuthServiceTrait for AuthServiceImpl {
                 return Err(AppException::Unauthorized);
             }
             Ok(AuthUser {
-                id: found.id,
+                id: found.user_id,
                 username: found.username,
-                role: global_role(conn, found.id)?,
+                role: global_role(conn, found.user_id)?,
             })
         })
         .await
@@ -304,7 +304,7 @@ impl AuthServiceTrait for AuthServiceImpl {
 pub fn find_by_identifier(
     conn: &mut PgConnection,
     identifier: &str,
-) -> Result<Option<UserRow>, AppException> {
+) -> Result<Option<User>, AppException> {
     let lower = identifier.to_ascii_lowercase();
     Ok(user::table
         .filter(
@@ -313,22 +313,21 @@ pub fn find_by_identifier(
                 .or(user::email.eq(identifier))
                 .or(user::email.eq(lower)),
         )
-        .select(UserRow::as_select())
+        .select(User::as_select())
         .first(conn)
         .optional()?)
 }
 
 /// Highest global role among the user's active role grants.
 pub fn global_role(conn: &mut PgConnection, user_id: i32) -> Result<GlobalRole, AppException> {
-    let names: Vec<String> = user_role::table
-        .inner_join(role::table)
+    let codes: Vec<i32> = user_role::table
         .filter(user_role::user_id.eq(user_id))
         .filter(user_role::status.eq(Status::Active.code()))
-        .select(role::name)
+        .select(user_role::role_id)
         .load(conn)?;
-    let roles: Vec<GlobalRole> = names
-        .iter()
-        .map(|n| GlobalRole::from_value(n).unwrap_or(GlobalRole::Farmer))
+    let roles: Vec<GlobalRole> = codes
+        .into_iter()
+        .map(|c| GlobalRole::from_code(c).unwrap_or(GlobalRole::Farmer))
         .collect();
     Ok(if roles.contains(&GlobalRole::Admin) {
         GlobalRole::Admin
@@ -341,29 +340,21 @@ pub fn global_role(conn: &mut PgConnection, user_id: i32) -> Result<GlobalRole, 
 
 pub fn insert_user_with_role(
     conn: &mut PgConnection,
-    new_user: NewUser<'_>,
+    new_user: User,
     global: GlobalRole,
     created_by: Option<i32>,
 ) -> Result<i32, AppException> {
-    let id: i32 = diesel::insert_into(user::table)
-        .values(&new_user)
-        .returning(user::id)
-        .get_result(conn)?;
-    let role_id: Option<i32> = role::table
-        .filter(role::name.eq(global.as_str()))
-        .select(role::id)
-        .first(conn)
-        .optional()?;
-    if let Some(role_id) = role_id {
-        diesel::insert_into(user_role::table)
-            .values(NewUserRole {
-                user_id: id,
-                role_id,
-                status: Status::Active.code(),
-                created_by,
-            })
-            .execute(conn)?;
-    }
+    let id = User::create(conn, &new_user)?.user_id;
+    UserRole::create(
+        conn,
+        &UserRole {
+            user_id: id,
+            role_id: global.code(),
+            status: Status::Active.code(),
+            created_by,
+            ..Default::default()
+        },
+    )?;
     Ok(id)
 }
 
@@ -375,20 +366,20 @@ fn bump_token_version(conn: &mut PgConnection, user_id: i32) -> Result<i32, AppE
 }
 
 pub fn load_me(conn: &mut PgConnection, user_id: i32) -> Result<MeDto, AppException> {
-    let found: UserRow = user::table
+    let found: User = user::table
         .find(user_id)
-        .select(UserRow::as_select())
+        .select(User::as_select())
         .first(conn)?;
     let farms: Vec<(i32, String, String)> = farm_memberships::table
         .inner_join(farms::table)
         .filter(farm_memberships::user_id.eq(user_id))
         .filter(farm_memberships::status.eq(Status::Active.code()))
         .filter(farms::status.eq(Status::Active.code()))
-        .order(farms::id.asc())
-        .select((farms::id, farms::name, farm_memberships::role))
+        .order(farms::farms_id.asc())
+        .select((farms::farms_id, farms::name, farm_memberships::role))
         .load(conn)?;
     Ok(MeDto {
-        id: found.id,
+        id: found.user_id,
         username: found.username,
         name: found.name,
         email: found.email,

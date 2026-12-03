@@ -8,10 +8,8 @@ use crate::constants::PasswordAlgorithm;
 use crate::constants::Status;
 use crate::constants::{FarmRole, GlobalRole};
 use crate::exceptions::AppException;
-use crate::models::database::{farm_memberships, farms, jobs, role, user, user_role, worker};
-use crate::models::database::{
-    NewAudit, NewMembership, NewUser, NewUserRole, NewWorker, WorkerRow,
-};
+use crate::models::database::{farm_memberships, farms, jobs, user, user_role, worker};
+use crate::models::database::{AuditLog, FarmMembership, User, UserRole, Worker};
 use crate::models::{AdminDashboardDto, AdminWorkerDto, CountByLabel, UserSummaryDto, ValidWorker};
 use crate::services::record_audit;
 use crate::services::{find_by_identifier, insert_user_with_role};
@@ -26,11 +24,11 @@ pub struct AdminServiceImpl {
     algorithm: PasswordAlgorithm,
 }
 
-type WorkerJoin = (WorkerRow, (i32, String, String, Option<String>));
+type WorkerJoin = (Worker, (i32, String, String, Option<String>));
 
 fn to_dto((w, (id, username, name, email)): WorkerJoin) -> AdminWorkerDto {
     AdminWorkerDto {
-        id: w.id,
+        id: w.worker_id,
         farm: w.farm,
         role: w.role,
         farm_id: w.farm_id,
@@ -80,8 +78,8 @@ impl AdminServiceTrait for AdminServiceImpl {
                 .limit(page.limit)
                 .offset(page.offset)
                 .select((
-                    WorkerRow::as_select(),
-                    (user::id, user::username, user::name, user::email),
+                    Worker::as_select(),
+                    (user::user_id, user::username, user::name, user::email),
                 ))
                 .load(conn)?;
             Ok(Page {
@@ -120,7 +118,7 @@ impl AdminServiceTrait for AdminServiceImpl {
                 }
                 if let Some(farm_id) = req.farm_id {
                     let exists: i64 = farms::table
-                        .filter(farms::id.eq(farm_id))
+                        .filter(farms::farms_id.eq(farm_id))
                         .filter(farms::status.eq(Status::Active.code()))
                         .count()
                         .get_result(conn)?;
@@ -130,43 +128,46 @@ impl AdminServiceTrait for AdminServiceImpl {
                 }
                 let user_id = insert_user_with_role(
                     conn,
-                    NewUser {
-                        username: &req.username,
-                        email: req.email.as_deref(),
-                        name: &req.name,
-                        password: &hash,
+                    User {
+                        username: req.username.clone(),
+                        email: req.email.clone(),
+                        name: req.name.clone(),
+                        password: hash.clone(),
                         parent_user_id: Some(actor.id),
                         status: Status::Active.code(),
                         created_by: Some(actor.id),
+                        ..Default::default()
                     },
                     GlobalRole::Worker,
                     Some(actor.id),
                 )?;
-                let w: WorkerRow = diesel::insert_into(worker::table)
-                    .values(NewWorker {
+                let w = Worker::create(
+                    conn,
+                    &Worker {
                         user_id,
-                        farm: req.farm.as_deref(),
-                        role: req.role.as_deref(),
+                        farm: req.farm.clone(),
+                        role: req.role.clone(),
                         created_by: Some(actor.id),
                         farm_id: req.farm_id,
-                    })
-                    .returning(WorkerRow::as_returning())
-                    .get_result(conn)?;
+                        ..Default::default()
+                    },
+                )?;
                 if let Some(farm_id) = req.farm_id {
                     diesel::insert_into(farm_memberships::table)
-                        .values(NewMembership {
+                        .values(FarmMembership {
                             farm_id,
                             user_id,
-                            role: FarmRole::FieldWorker.as_str(),
+                            role: FarmRole::FieldWorker.as_str().to_string(),
                             created_by: Some(actor.id),
+                            ..Default::default()
                         })
                         .on_conflict_do_nothing()
                         .execute(conn)?;
                 }
                 record_audit(
                     conn,
-                    NewAudit::new(Some(actor.id), "admin.worker_create", "worker")
-                        .entity(w.id)
+                    AuditLog::new(Some(actor.id), "admin.worker_create", "worker")
+                        .entity(w.worker_id)
                         .farm(req.farm_id)
                         .detail(json!({ "user_id": user_id, "username": req.username }))
                         .request(request_id),
@@ -198,7 +199,7 @@ impl AdminServiceTrait for AdminServiceImpl {
             conn.transaction(|conn| {
                 let user_id: i32 = diesel::update(
                     worker::table
-                        .filter(worker::id.eq(worker_id))
+                        .filter(worker::worker_id.eq(worker_id))
                         .filter(worker::status.eq(Status::Active.code())),
                 )
                 .set((
@@ -222,7 +223,7 @@ impl AdminServiceTrait for AdminServiceImpl {
                 .execute(conn)?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(actor.id), "admin.worker_delete", "worker")
+                    AuditLog::new(Some(actor.id), "admin.worker_delete", "worker")
                         .entity(worker_id)
                         .detail(json!({ "user_id": user_id }))
                         .request(request_id),
@@ -249,12 +250,20 @@ impl AdminServiceTrait for AdminServiceImpl {
                 "SELECT round(coalesce(sum(selling_price * quantity), 0), 2)::text AS value FROM stock WHERE status = 1",
             )
             .get_result(conn)?;
-            let roles: Vec<(String, i64)> = role::table
-                .left_join(user_role::table)
-                .group_by(role::name)
-                .select((role::name, diesel::dsl::count(user_role::user_id.nullable())))
-                .order(role::name.asc())
+            let role_counts: Vec<(i32, i64)> = user_role::table
+                .group_by(user_role::role_id)
+                .select((user_role::role_id, diesel::dsl::count_star()))
                 .load(conn)?;
+            let roles: Vec<(String, i64)> = GlobalRole::ALL
+                .iter()
+                .map(|r| {
+                    let n = role_counts
+                        .iter()
+                        .find(|(code, _)| *code == r.code())
+                        .map_or(0, |(_, n)| *n);
+                    (r.as_str().to_string(), n)
+                })
+                .collect();
             let job_counts: Vec<(String, i64)> = jobs::table
                 .group_by(jobs::status)
                 .select((jobs::status, diesel::dsl::count_star()))
@@ -290,45 +299,40 @@ impl AdminServiceTrait for AdminServiceImpl {
             conn.transaction(|conn| {
                 let id = match find_by_identifier(conn, &username)? {
                     Some(existing) => {
-                        diesel::update(user::table.find(existing.id))
+                        diesel::update(user::table.find(existing.user_id))
                             .set((
                                 user::password.eq(&hash),
                                 user::status.eq(Status::Active.code()),
                             ))
                             .execute(conn)?;
-                        existing.id
+                        existing.user_id
                     }
                     None => insert_user_with_role(
                         conn,
-                        NewUser {
-                            username: &username,
-                            email: email.as_deref(),
-                            name: &username,
-                            password: &hash,
-                            parent_user_id: None,
+                        User {
+                            username: username.clone(),
+                            email: email.clone(),
+                            name: username.clone(),
+                            password: hash.clone(),
                             status: Status::Active.code(),
-                            created_by: None,
+                            ..Default::default()
                         },
                         GlobalRole::Admin,
                         None,
                     )?,
                 };
-                let admin_role: i32 = role::table
-                    .filter(role::name.eq(GlobalRole::Admin.as_str()))
-                    .select(role::id)
-                    .first(conn)?;
-                diesel::insert_into(user_role::table)
-                    .values(NewUserRole {
+                UserRole::create(
+                    conn,
+                    &UserRole {
                         user_id: id,
-                        role_id: admin_role,
+                        role_id: GlobalRole::Admin.code(),
                         status: Status::Active.code(),
-                        created_by: None,
-                    })
-                    .on_conflict_do_nothing()
-                    .execute(conn)?;
+                        ..Default::default()
+                    },
+                )?;
                 record_audit(
                     conn,
-                    NewAudit::new(None, "admin.bootstrap", "user").entity(id),
+                    AuditLog::new(None, "admin.bootstrap", "user").entity(id),
                 )?;
                 Ok(id)
             })

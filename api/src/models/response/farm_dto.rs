@@ -3,7 +3,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::constants::FarmRole;
-use crate::models::database::FarmRow;
+use crate::models::database::Farm;
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct FarmDto {
@@ -19,9 +19,9 @@ pub struct FarmDto {
 }
 
 impl FarmDto {
-    pub fn from_row(r: FarmRow, my_role: Option<FarmRole>) -> Self {
+    pub fn from_row(r: Farm, my_role: Option<FarmRole>) -> Self {
         Self {
-            id: r.id,
+            id: r.farms_id,
             name: r.name,
             location: r.location,
             area_hectares: r.area_hectares,

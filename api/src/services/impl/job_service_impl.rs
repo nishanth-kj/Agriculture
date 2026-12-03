@@ -15,7 +15,7 @@ use crate::constants::{FarmAction, JobStatus, JobType};
 use crate::exceptions::AiError;
 use crate::exceptions::AppException;
 use crate::models::database::{jobs, soil_data};
-use crate::models::database::{JobRow, NewAudit, NewJob, SoilRow};
+use crate::models::database::{AuditLog, Job, SoilData};
 use crate::models::{CreateJobRequest, JobDto, ListJobsQuery};
 use crate::services::authorize;
 use crate::services::record_audit;
@@ -50,7 +50,7 @@ impl JobServiceImpl {
     }
 
     /// Runs a just-created job inline if capacity allows. `Ok(None)` = left for workers.
-    async fn try_inline(&self, id: Uuid) -> Result<Option<JobRow>, AppException> {
+    async fn try_inline(&self, id: Uuid) -> Result<Option<Job>, AppException> {
         let Ok(_permit) = self.sync_limiter.clone().try_acquire_owned() else {
             return Ok(None);
         };
@@ -119,8 +119,8 @@ impl JobServiceTrait for JobServiceImpl {
                 }
                 let (job, created) = queue::enqueue(
                     conn,
-                    NewJob {
-                        id: Uuid::new_v4(),
+                    Job {
+                        jobs_id: Uuid::new_v4(),
                         job_type: spec.name.to_string(),
                         farm_id: Some(farm_id),
                         created_by: Some(actor.id),
@@ -128,13 +128,14 @@ impl JobServiceTrait for JobServiceImpl {
                         max_attempts: spec.max_attempts,
                         priority: spec.priority,
                         idempotency_key,
+                        ..Default::default()
                     },
                 )?;
                 if created {
                     record_audit(
                         conn,
-                        NewAudit::new(Some(actor.id), "job.create", "job")
-                            .entity(job.id)
+                        AuditLog::new(Some(actor.id), "job.create", "job")
+                            .entity(job.jobs_id)
                             .farm(Some(farm_id))
                             .detail(json!({ "job_type": job.job_type }))
                             .request(request_id),
@@ -146,7 +147,7 @@ impl JobServiceTrait for JobServiceImpl {
         .await?;
 
         if created && wait && spec.sync_allowed {
-            if let Some(done) = self.try_inline(job.id).await? {
+            if let Some(done) = self.try_inline(job.jobs_id).await? {
                 return Ok(outcome(done));
             }
             metrics::inc(&metrics::SYNC_FALLBACKS);
@@ -185,7 +186,7 @@ impl JobServiceTrait for JobServiceImpl {
                 .order(jobs::created_at.desc())
                 .limit(limit)
                 .offset(offset)
-                .select(JobRow::as_select())
+                .select(Job::as_select())
                 .load(conn)?
                 .into_iter()
                 .map(JobDto::from)
@@ -218,7 +219,7 @@ impl JobServiceTrait for JobServiceImpl {
                 })?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(actor.id), "job.cancel", "job")
+                    AuditLog::new(Some(actor.id), "job.cancel", "job")
                         .entity(id)
                         .farm(job.farm_id)
                         .request(request_id),
@@ -230,7 +231,7 @@ impl JobServiceTrait for JobServiceImpl {
     }
 }
 
-fn outcome(job: JobRow) -> SubmitOutcome {
+fn outcome(job: Job) -> SubmitOutcome {
     let finished = queue::is_terminal(&job.status);
     SubmitOutcome {
         job: job.into(),
@@ -241,7 +242,7 @@ fn outcome(job: JobRow) -> SubmitOutcome {
 fn authorize_job(
     conn: &mut PgConnection,
     actor: &AuthUser,
-    job: &JobRow,
+    job: &Job,
     action: FarmAction,
 ) -> Result<(), AppException> {
     match job.farm_id {
@@ -266,11 +267,11 @@ fn attach_soil(
         return Ok(());
     };
     let id = i32::try_from(id).map_err(|_| AppException::NotFound("soil test"))?;
-    let row: SoilRow = soil_data::table
-        .filter(soil_data::id.eq(id))
+    let row: SoilData = soil_data::table
+        .filter(soil_data::soil_data_id.eq(id))
         .filter(soil_data::farm_id.eq(farm_id))
         .filter(soil_data::status.eq(Status::Active.code()))
-        .select(SoilRow::as_select())
+        .select(SoilData::as_select())
         .first(conn)
         .optional()?
         .ok_or(AppException::NotFound("soil test"))?;

@@ -6,7 +6,7 @@ use crate::constants::FarmAction;
 use crate::constants::Status;
 use crate::exceptions::AppException;
 use crate::models::database::stock;
-use crate::models::database::{NewAudit, NewStock, StockChanges, StockRow};
+use crate::models::database::{AuditLog, Stock};
 use crate::models::{InventoryItemDto, ValidInventory, ValidInventoryUpdate};
 use crate::services::authorize;
 use crate::services::record_audit;
@@ -47,10 +47,10 @@ impl InventoryServiceTrait for InventoryServiceImpl {
             };
             let total: i64 = base().count().get_result(conn)?;
             let items = base()
-                .order(stock::id.desc())
+                .order(stock::stock_id.desc())
                 .limit(page.limit)
                 .offset(page.offset)
-                .select(StockRow::as_select())
+                .select(Stock::as_select())
                 .load(conn)?
                 .into_iter()
                 .map(InventoryItemDto::from)
@@ -75,23 +75,24 @@ impl InventoryServiceTrait for InventoryServiceImpl {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageInventory)?;
-                let row: StockRow = diesel::insert_into(stock::table)
-                    .values(NewStock {
-                        name: &req.name,
+                let row = Stock::create(
+                    conn,
+                    &Stock {
+                        name: req.name.clone(),
                         quantity: req.quantity,
-                        location: &req.location,
+                        location: req.location.clone(),
                         cost: req.cost.clone(),
                         selling_price: req.selling_price.clone(),
                         user_id: actor.id,
                         created_by: Some(actor.id),
                         farm_id: Some(farm_id),
-                    })
-                    .returning(StockRow::as_returning())
-                    .get_result(conn)?;
+                        ..Default::default()
+                    },
+                )?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(actor.id), "inventory.create", "stock")
-                        .entity(row.id)
+                    AuditLog::new(Some(actor.id), "inventory.create", "stock")
+                        .entity(row.stock_id)
                         .farm(Some(farm_id))
                         .detail(json!({ "name": row.name, "quantity": row.quantity }))
                         .request(request_id),
@@ -113,29 +114,29 @@ impl InventoryServiceTrait for InventoryServiceImpl {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageInventory)?;
-                let changes = StockChanges {
-                    name: req.name,
-                    quantity: req.quantity,
-                    location: req.location,
-                    cost: req.cost,
-                    selling_price: req.selling_price,
-                    updated_by: Some(actor.id),
-                    updated_at: Some(chrono::Utc::now().timestamp()),
-                };
-                let row: StockRow = diesel::update(
-                    stock::table
-                        .filter(stock::id.eq(item_id))
-                        .filter(stock::farm_id.eq(farm_id))
-                        .filter(stock::status.eq(Status::Active.code())),
-                )
-                .set(&changes)
-                .returning(StockRow::as_returning())
-                .get_result(conn)
-                .optional()?
-                .ok_or(AppException::NotFound("inventory item"))?;
+                let mut row = Stock::find_on_farm(conn, item_id, farm_id)?
+                    .ok_or(AppException::NotFound("inventory item"))?;
+                if let Some(name) = req.name {
+                    row.name = name;
+                }
+                if let Some(quantity) = req.quantity {
+                    row.quantity = quantity;
+                }
+                if let Some(location) = req.location {
+                    row.location = location;
+                }
+                if let Some(cost) = req.cost {
+                    row.cost = cost;
+                }
+                if let Some(selling_price) = req.selling_price {
+                    row.selling_price = selling_price;
+                }
+                row.updated_by = Some(actor.id);
+                row.updated_at = chrono::Utc::now().timestamp();
+                let row = Stock::update(conn, &row)?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(actor.id), "inventory.update", "stock")
+                    AuditLog::new(Some(actor.id), "inventory.update", "stock")
                         .entity(item_id)
                         .farm(Some(farm_id))
                         .request(request_id),
@@ -157,18 +158,18 @@ impl InventoryServiceTrait for InventoryServiceImpl {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::ManageInventory)?;
-                let deleted: Option<StockRow> = diesel::delete(
+                let deleted: Option<Stock> = diesel::delete(
                     stock::table
-                        .filter(stock::id.eq(item_id))
+                        .filter(stock::stock_id.eq(item_id))
                         .filter(stock::farm_id.eq(farm_id)),
                 )
-                .returning(StockRow::as_returning())
+                .returning(Stock::as_returning())
                 .get_result(conn)
                 .optional()?;
                 let deleted = deleted.ok_or(AppException::NotFound("inventory item"))?;
                 record_audit(
                     conn,
-                    NewAudit::new(Some(actor.id), "inventory.delete", "stock")
+                    AuditLog::new(Some(actor.id), "inventory.delete", "stock")
                         .entity(item_id)
                         .farm(Some(farm_id))
                         .detail(json!({ "name": deleted.name, "quantity": deleted.quantity }))

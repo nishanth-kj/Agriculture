@@ -6,7 +6,7 @@ use tracing::{error, info, warn, Instrument};
 
 use crate::config::WorkerSettings;
 use crate::exceptions::AiError;
-use crate::models::database::JobRow;
+use crate::models::database::Job;
 use crate::services::job_executor_service::JobExecutorServiceTrait;
 use crate::services::worker_service::WorkerServiceTrait;
 use crate::services::{finalize_failure, finalize_success, tick, JobExecutorServiceImpl};
@@ -56,7 +56,7 @@ impl WorkerServiceTrait for WorkerServiceImpl {
                     let settings = settings.clone();
                     let span = tracing::info_span!(
                         "job",
-                        job_id = %job.id,
+                        job_id = %job.jobs_id,
                         job_type = %job.job_type,
                         attempt = job.attempts
                     );
@@ -138,9 +138,9 @@ async fn process(
     pool: DbPool,
     executor: Arc<JobExecutorServiceImpl>,
     settings: WorkerSettings,
-    job: JobRow,
+    job: Job,
 ) {
-    let id = job.id;
+    let id = job.jobs_id;
     info!("job started");
 
     // Heartbeat keeps the lease alive while the AI call runs.

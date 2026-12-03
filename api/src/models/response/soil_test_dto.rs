@@ -1,7 +1,7 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::models::database::SoilRow;
+use crate::models::database::SoilData;
 use crate::models::request::SoilParameters;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -14,10 +14,10 @@ pub struct SoilTestDto {
     pub created_at: i64,
 }
 
-impl From<SoilRow> for SoilTestDto {
-    fn from(r: SoilRow) -> Self {
+impl From<SoilData> for SoilTestDto {
+    fn from(r: SoilData) -> Self {
         Self {
-            id: r.id,
+            id: r.soil_data_id,
             farm_id: r.farm_id,
             parameters: SoilParameters {
                 N: r.n,

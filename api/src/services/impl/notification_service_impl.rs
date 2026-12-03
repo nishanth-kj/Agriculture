@@ -3,7 +3,7 @@ use diesel::prelude::*;
 
 use crate::exceptions::AppException;
 use crate::models::database::notifications;
-use crate::models::database::NotificationRow;
+use crate::models::database::Notification;
 use crate::models::NotificationDto;
 use crate::utils::db::{self, DbPool};
 use crate::utils::AuthUser;
@@ -29,10 +29,10 @@ impl NotificationServiceTrait for NotificationServiceImpl {
             let base = || notifications::table.filter(notifications::user_id.eq(actor.id));
             let total: i64 = base().count().get_result(conn)?;
             let items = base()
-                .order(notifications::id.desc())
+                .order(notifications::notifications_id.desc())
                 .limit(page.limit)
                 .offset(page.offset)
-                .select(NotificationRow::as_select())
+                .select(Notification::as_select())
                 .load(conn)?
                 .into_iter()
                 .map(NotificationDto::from)
@@ -51,11 +51,11 @@ impl NotificationServiceTrait for NotificationServiceImpl {
         db::run(&self.pool, move |conn| {
             diesel::update(
                 notifications::table
-                    .filter(notifications::id.eq(id))
+                    .filter(notifications::notifications_id.eq(id))
                     .filter(notifications::user_id.eq(actor.id)),
             )
             .set(notifications::read_at.eq(Some(chrono::Utc::now())))
-            .returning(NotificationRow::as_returning())
+            .returning(Notification::as_returning())
             .get_result(conn)
             .optional()?
             .map(NotificationDto::from)

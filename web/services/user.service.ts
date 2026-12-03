@@ -3,7 +3,13 @@ import { ROLE, STATUS } from '@/lib';
 import { NewUser, User, ApiErrorCode } from '@/types';
 import { eq, or, sql, count } from "drizzle-orm";
 import db from '@/lib/drizzle';
-import { user, role, userRole, worker, stock } from "@/drizzle/schema";
+import { user, userRole, worker, stock } from "@/drizzle/schema";
+
+/** Global role codes stored in `user_role.role_id` (same values as the Rust `GlobalRole`). */
+const ROLE_CODES: Record<string, number> = { ADMIN: 1, FARMER: 2, WORKER: 3 };
+
+/** `user_role.role_id` as its role name (`ADMIN`, `FARMER`, `WORKER`). */
+const roleName = sql<string>`CASE ${userRole.roleId} WHEN 1 THEN 'ADMIN' WHEN 2 THEN 'FARMER' WHEN 3 THEN 'WORKER' END`;
 
 export class UserService {
     /**
@@ -18,12 +24,11 @@ export class UserService {
 
             // Get role distribution
             const roles = await db.select({
-                name: role.name,
+                name: roleName,
                 count: count(userRole.userId)
             })
-                .from(role)
-                .leftJoin(userRole, eq(role.id, userRole.roleId))
-                .groupBy(role.name);
+                .from(userRole)
+                .groupBy(userRole.roleId);
 
             return {
                 totalUsers: userStats.count,
@@ -78,11 +83,10 @@ export class UserService {
             name: user.name,
             username: user.username,
             password: user.password,
-            role: role.name
+            role: roleName
         })
             .from(user)
             .leftJoin(userRole, eq(user.id, userRole.userId))
-            .leftJoin(role, eq(userRole.roleId, role.id))
             .where(or(eq(user.email, identifier), eq(user.username, identifier)))
             .limit(1);
 
@@ -151,12 +155,12 @@ export class UserService {
             }).returning();
 
             const targetRoleName = (userData.roleName || ROLE.FARMER.value).toUpperCase();
-            const [roleRecord] = await tx.select().from(role).where(eq(role.name, targetRoleName)).limit(1);
+            const roleId = ROLE_CODES[targetRoleName];
 
-            if (roleRecord) {
+            if (roleId) {
                 await tx.insert(userRole).values({
                     userId: newUser.id,
-                    roleId: roleRecord.id,
+                    roleId,
                     status: STATUS.ACTIVE.code
                 });
             }
@@ -189,11 +193,10 @@ export class UserService {
             email: user.email,
             name: user.name,
             username: user.username,
-            role: role.name
+            role: roleName
         })
             .from(user)
             .leftJoin(userRole, eq(user.id, userRole.userId))
-            .leftJoin(role, eq(userRole.roleId, role.id))
             .where(eq(user.id, id))
             .limit(1);
 

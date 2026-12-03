@@ -142,4 +142,43 @@ mod tests {
         assert_eq!(v["model"]["name"], "m");
         assert!(normalize_response(json!({"x": 1})).is_err());
     }
+
+    #[tokio::test]
+    async fn sends_service_token_header_and_maps_403_to_permanent() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 2048];
+            let n = sock.read(&mut buf).await.unwrap();
+            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            let body = r#"{"detail":"forbidden"}"#;
+            let resp = format!(
+                "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            sock.write_all(resp.as_bytes()).await.unwrap();
+            req
+        });
+
+        let client = HttpAiClient::new(&format!("http://{addr}"), Some("svc-secret-xyz".into()));
+        let err = client
+            .infer("soil-fertility", &json!({"N": 1}), Duration::from_secs(2))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, AiError::Permanent(ref m) if m.contains("403")), "{err:?}");
+
+        let raw_req = server.await.unwrap();
+        assert!(
+            raw_req
+                .to_ascii_lowercase()
+                .contains("x-service-token: svc-secret-xyz"),
+            "missing X-Service-Token header in request:\n{raw_req}"
+        );
+    }
 }

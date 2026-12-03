@@ -1,4 +1,5 @@
 use actix_web::cookie::{time::Duration as CookieDuration, Cookie, SameSite};
+use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse};
 use tracing_actix_web::RequestId;
 
@@ -33,6 +34,7 @@ fn auth_response(
 ) -> HttpResponse {
     let ttl = auth.token_ttl_seconds();
     HttpResponse::build(status)
+        .insert_header((header::CACHE_CONTROL, "no-store"))
         .cookie(auth_cookie(&outcome.token, auth.cookie_secure, ttl))
         .json(AuthResponse {
             token: outcome.token,
@@ -44,8 +46,10 @@ fn auth_response(
 
 fn rate_limit(auth: &AuthService, req: &HttpRequest, identifier: &str) -> Result<(), AppError> {
     let ip = req
-        .peer_addr()
-        .map(|a| a.ip().to_string())
+        .connection_info()
+        .realip_remote_addr()
+        .map(str::to_string)
+        .or_else(|| req.peer_addr().map(|a| a.ip().to_string()))
         .unwrap_or_else(|| "unknown".into());
     let ok_ip = auth.login_limiter.check(&format!("ip:{ip}"));
     let ok_id = auth
@@ -129,6 +133,7 @@ pub async fn logout(
 ) -> Result<HttpResponse, AppError> {
     auth.logout(user.id, rid(&request_id)).await?;
     Ok(HttpResponse::NoContent()
+        .insert_header((header::CACHE_CONTROL, "no-store"))
         .cookie(auth_cookie("", auth.cookie_secure, 0))
         .finish())
 }
@@ -169,11 +174,13 @@ pub async fn update_me(
     security(("bearer" = []))
 )]
 pub async fn change_password(
+    req: HttpRequest,
     user: AuthUser,
     auth: web::Data<AuthService>,
     body: web::Json<ChangePasswordRequest>,
     request_id: RequestId,
 ) -> Result<HttpResponse, AppError> {
+    rate_limit(&auth, &req, &format!("pw:{}", user.id))?;
     let outcome = auth
         .change_password(user.id, body.into_inner(), rid(&request_id))
         .await?;

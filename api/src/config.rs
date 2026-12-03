@@ -1,4 +1,5 @@
 use std::env;
+use std::fmt;
 
 use thiserror::Error;
 
@@ -45,7 +46,7 @@ impl std::str::FromStr for PasswordAlgorithm {
 ///
 /// Unlike Post-Board, there are no hard-coded fallback secrets: a missing required
 /// value stops the process instead of silently running with an insecure default.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct AppConfig {
     pub port: u16,
     pub database_url: String,
@@ -76,6 +77,45 @@ pub struct AppConfig {
     pub scheduler_tick_ms: u64,
 }
 
+impl fmt::Debug for AppConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppConfig")
+            .field("port", &self.port)
+            .field(
+                "database_url",
+                &crate::utils::telemetry::redact_url_credentials(&self.database_url),
+            )
+            .field("db_pool_size", &self.db_pool_size)
+            .field("run_migrations", &self.run_migrations)
+            .field("cors_allowed_origins", &self.cors_allowed_origins)
+            .field("jwt_secret", &"[REDACTED]")
+            .field("jwt_ttl_seconds", &self.jwt_ttl_seconds)
+            .field("cookie_secure", &self.cookie_secure)
+            .field("password_algorithm", &self.password_algorithm)
+            .field("login_rate_per_minute", &self.login_rate_per_minute)
+            .field(
+                "metrics_token",
+                &self.metrics_token.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field("ai_service_url", &self.ai_service_url)
+            .field(
+                "ai_service_token",
+                &self.ai_service_token.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field("ai_sync_max_concurrency", &self.ai_sync_max_concurrency)
+            .field("ai_sync_timeout_ms", &self.ai_sync_timeout_ms)
+            .field("ai_request_timeout_ms", &self.ai_request_timeout_ms)
+            .field("worker_id", &self.worker_id)
+            .field("worker_concurrency", &self.worker_concurrency)
+            .field("poll_interval_ms", &self.poll_interval_ms)
+            .field("heartbeat_interval_ms", &self.heartbeat_interval_ms)
+            .field("lease_duration_seconds", &self.lease_duration_seconds)
+            .field("scheduler_enabled", &self.scheduler_enabled)
+            .field("scheduler_tick_ms", &self.scheduler_tick_ms)
+            .finish()
+    }
+}
+
 impl AppConfig {
     /// Loads `.env` (if present) and then reads the process environment.
     pub fn from_env() -> Result<Self, ConfigError> {
@@ -97,12 +137,18 @@ impl AppConfig {
             return Err(ConfigError::TooShort("JWT_SECRET", MIN_JWT_SECRET_LENGTH));
         }
 
-        let cors_allowed_origins = get("CORS_ALLOWED_ORIGINS")
+        let cors_allowed_origins: Vec<String> = get("CORS_ALLOWED_ORIGINS")
             .unwrap_or_else(|| "http://localhost:3000".to_string())
             .split(',')
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect();
+        if cors_allowed_origins.iter().any(|o| o == "*") {
+            return Err(ConfigError::Invalid {
+                name: "CORS_ALLOWED_ORIGINS",
+                value: "*".to_string(),
+            });
+        }
 
         let worker_id = non_empty("WORKER_ID").unwrap_or_else(|| {
             format!(
@@ -268,5 +314,39 @@ mod tests {
             cfg.cors_allowed_origins,
             vec!["https://a.example", "https://b.example"]
         );
+    }
+
+    #[test]
+    fn wildcard_cors_origin_is_rejected() {
+        let err = AppConfig::from_lookup(lookup(&[
+            ("DATABASE_URL", "postgres://x"),
+            ("JWT_SECRET", SECRET),
+            ("CORS_ALLOWED_ORIGINS", "*"),
+        ]))
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            ConfigError::Invalid {
+                name: "CORS_ALLOWED_ORIGINS",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn debug_redacts_all_secrets() {
+        let cfg = AppConfig::from_lookup(lookup(&[
+            ("DATABASE_URL", "postgresql://postgres:db-secret-pw@db:5432/agri"),
+            ("JWT_SECRET", "jwt-secret-0123456789"),
+            ("METRICS_TOKEN", "metrics-secret-token"),
+            ("AI_SERVICE_TOKEN", "ai-secret-token"),
+        ]))
+        .unwrap();
+        let dbg = format!("{cfg:?}");
+        assert!(!dbg.contains("db-secret-pw"), "{dbg}");
+        assert!(!dbg.contains("jwt-secret-0123456789"), "{dbg}");
+        assert!(!dbg.contains("metrics-secret-token"), "{dbg}");
+        assert!(!dbg.contains("ai-secret-token"), "{dbg}");
+        assert!(dbg.contains("[REDACTED]"), "{dbg}");
     }
 }

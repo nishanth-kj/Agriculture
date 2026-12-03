@@ -1,7 +1,7 @@
 # ADR-0002: Authentication and farm-scoped authorization
 
-- Status: Proposed
-- Date: 2026-11-30
+- Status: Accepted
+- Date: 2026-11-30 (reviewed & accepted 2026-12-03)
 - Issues: #37
 
 ## Context
@@ -46,7 +46,7 @@ decision above. The deviations are tracked in [06-threat-model.md](../06-threat-
 | Decision | Shipped | Why / follow-up |
 | --- | --- | --- |
 | Short-lived EdDSA access token + rotating refresh tokens | HS256 token (7-day default, `JWT_TTL_SECONDS`) revocable through `user.token_version`, checked on every request | Must stay readable by the legacy Next.js routes during the strangler phase. Switch to short-lived + refresh tokens at P10 |
-| Cookie `SameSite=Lax` + CSRF token | Cookie `SameSite=Strict`, HttpOnly, Secure; JSON-only bodies | Strict needs no CSRF token. Revisit only if cross-site navigation must stay logged in |
+| Cookie `SameSite=Lax` + CSRF token | Cookie `SameSite=Strict`, HttpOnly, Secure (`Cache-Control: no-store` on auth responses); JSON-only bodies | Strict needs no CSRF token. Revisit only if cross-site navigation must stay logged in |
 | Argon2id, bcrypt upgraded on login | As decided, behind `PASSWORD_HASH_ALGORITHM` (`bcrypt` while legacy login is live) | — |
 | organization → farm → plot scopes | farm scope only (`farms`, `farm_memberships`); global `ADMIN` = platform admin | Organizations and plots wait for real multi-farm customers ([roadmap](../../roadmap.md)) |
 | Roles `farm_owner`, `farm_manager`, `field_worker`, `agronomist` | As decided; matrix in `api/src/guards/roles.rs` (`FarmAction::allowed`) with unit tests | — |

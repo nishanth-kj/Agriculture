@@ -715,3 +715,287 @@ async fn schedules_and_admin() {
     let text = String::from_utf8(actix_web::test::read_body(resp).await.to_vec()).unwrap();
     assert!(text.contains("agri_jobs_oldest_pending_seconds"));
 }
+
+#[actix_rt::test]
+async fn expired_and_wrong_secret_tokens_are_rejected() {
+    let Some(db) = TestDb::new() else { return };
+    let ai = FakeAi::new();
+    let app = test_app!(db, ai);
+    let (_, uid, _) = register!(app, "expiry_user");
+    let cfg = db.config();
+
+    let expired = agriculture_api::utils::jwt::JwtKeys::new(&cfg.jwt_secret, -120)
+        .issue(uid, None, Some("FARMER".into()), 0)
+        .unwrap();
+    let wrong = agriculture_api::utils::jwt::JwtKeys::new("wrong-secret-0123456789", 300)
+        .issue(uid, None, Some("FARMER".into()), 0)
+        .unwrap();
+
+    for bad in [&expired, &wrong] {
+        let (s, _) = call!(app, get, "/api/v1/me", Some(bad), None);
+        assert_eq!(s, 401);
+
+        let resp = actix_web::test::call_service(
+            &app,
+            actix_web::test::TestRequest::get()
+                .uri("/api/v1/me")
+                .cookie(actix_web::cookie::Cookie::new("token", bad.clone()))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(resp.status().as_u16(), 401);
+    }
+}
+
+#[actix_rt::test]
+async fn change_password_revokes_prior_tokens_and_rotates_token() {
+    let Some(db) = TestDb::new() else { return };
+    let ai = FakeAi::new();
+    let app = test_app!(db, ai);
+    let (token1, _, _) = register!(app, "pw_rotator");
+
+    let resp = actix_web::test::call_service(
+        &app,
+        actix_web::test::TestRequest::post()
+            .uri("/api/v1/me/password")
+            .insert_header(("Authorization", format!("Bearer {token1}")))
+            .set_json(json!({
+                "current_password": "correct-horse-1",
+                "new_password": "new-secure-horse-2"
+            }))
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status().as_u16(), 200);
+    assert_eq!(
+        resp.headers()
+            .get("cache-control")
+            .and_then(|v| v.to_str().ok()),
+        Some("no-store")
+    );
+    let body: serde_json::Value = actix_web::test::read_body_json(resp).await;
+    let token2 = body["token"].as_str().unwrap().to_string();
+
+    // Old token was revoked immediately via token_version bump.
+    let (s, _) = call!(app, get, "/api/v1/me", Some(&token1), None);
+    assert_eq!(s, 401);
+
+    // New token succeeds.
+    let (s, _) = call!(app, get, "/api/v1/me", Some(&token2), None);
+    assert_eq!(s, 200);
+
+    // Old password fails; new password logs in.
+    let (s, _) = call!(
+        app,
+        post,
+        "/api/v1/auth/login",
+        None,
+        Some(json!({ "identifier": "pw_rotator", "password": "correct-horse-1" }))
+    );
+    assert_eq!(s, 401);
+    let (s, _) = call!(
+        app,
+        post,
+        "/api/v1/auth/login",
+        None,
+        Some(json!({ "identifier": "pw_rotator", "password": "new-secure-horse-2" }))
+    );
+    assert_eq!(s, 200);
+}
+
+#[actix_rt::test]
+async fn role_downgrade_and_removal_take_effect_immediately() {
+    let Some(db) = TestDb::new() else { return };
+    let ai = FakeAi::new();
+    let app = test_app!(db, ai);
+    let (owner, _, farm_a) = register!(app, "owner_r");
+    let (member, member_id, _) = register!(app, "member_r");
+
+    // Promote to farm_manager -> allowed to manage inventory.
+    let (s, _) = call!(
+        app,
+        post,
+        &format!("/api/v1/farms/{farm_a}/members"),
+        Some(&owner),
+        Some(json!({ "identifier": "member_r", "role": "farm_manager" }))
+    );
+    assert_eq!(s, 200);
+    let (s, _) = call!(
+        app,
+        post,
+        &format!("/api/v1/farms/{farm_a}/inventory"),
+        Some(&member),
+        Some(json!({
+            "name": "Seeds",
+            "quantity": 5,
+            "location": "Barn",
+            "cost": 10,
+            "selling_price": 15
+        }))
+    );
+    assert_eq!(s, 201);
+
+    // Downgrade to field_worker -> immediately forbidden from writing inventory.
+    let (s, _) = call!(
+        app,
+        post,
+        &format!("/api/v1/farms/{farm_a}/members"),
+        Some(&owner),
+        Some(json!({ "identifier": "member_r", "role": "field_worker" }))
+    );
+    assert_eq!(s, 200);
+    let (s, _) = call!(
+        app,
+        post,
+        &format!("/api/v1/farms/{farm_a}/inventory"),
+        Some(&member),
+        Some(json!({
+            "name": "Seeds2",
+            "quantity": 1,
+            "location": "Barn",
+            "cost": 10,
+            "selling_price": 15
+        }))
+    );
+    assert_eq!(s, 403);
+
+    // Remove from farm -> farm disappears completely (404).
+    let (s, _) = call!(
+        app,
+        delete,
+        &format!("/api/v1/farms/{farm_a}/members/{member_id}"),
+        Some(&owner),
+        None
+    );
+    assert_eq!(s, 204);
+    let (s, _) = call!(app, get, &format!("/api/v1/farms/{farm_a}"), Some(&member), None);
+    assert_eq!(s, 404);
+}
+
+#[actix_rt::test]
+async fn cross_tenant_isolation_for_schedules_soil_and_predictions() {
+    let Some(db) = TestDb::new() else { return };
+    let ai = FakeAi::new();
+    ai.respond(
+        "soil-fertility",
+        Ok(json!({ "fertility_class": "Fertile", "confidence": 0.9 })),
+    );
+    ai.respond(
+        "crop-yield",
+        Ok(json!({
+            "response": "1. Yield/ha: 4 t\n2. Total Yield: 8 t\n3. Profitability: Good\n4. Techniques: SRI"
+        })),
+    );
+    let app = test_app!(db, ai);
+
+    let (owner_a, _, farm_a) = register!(app, "tenant_a");
+    let (owner_b, _, _) = register!(app, "tenant_b");
+
+    let (s, sched) = call!(
+        app,
+        post,
+        &format!("/api/v1/farms/{farm_a}/schedules"),
+        Some(&owner_a),
+        Some(json!({
+            "name": "Water",
+            "job_type": "reminder",
+            "cron_expression": "0 6 * * *",
+            "input": { "title": "Water" }
+        }))
+    );
+    assert_eq!(s, 201);
+    let sched_id = sched["id"].as_str().unwrap();
+
+    let (s, soil_job) = call!(
+        app,
+        post,
+        "/api/v1/jobs?wait=true",
+        Some(&owner_a),
+        Some(json!({ "job_type": "soil_fertility", "farm_id": farm_a, "input": soil_input() }))
+    );
+    assert_eq!(s, 200);
+    let soil_id = soil_job["result"]["soil_test_id"].as_i64().unwrap();
+
+    // Tenant B gets 404 across every tenant A endpoint (no existence leak).
+    for path in [
+        format!("/api/v1/farms/{farm_a}/dashboard"),
+        format!("/api/v1/farms/{farm_a}/members"),
+        format!("/api/v1/farms/{farm_a}/schedules"),
+        format!("/api/v1/farms/{farm_a}/soil-tests"),
+        format!("/api/v1/farms/{farm_a}/soil-tests/{soil_id}"),
+        format!("/api/v1/farms/{farm_a}/crop-predictions"),
+    ] {
+        let (status, _) = call!(app, get, &path, Some(&owner_b), None);
+        assert_eq!(status, 404, "expected 404 for GET {path}");
+    }
+    let (s, _) = call!(
+        app,
+        patch,
+        &format!("/api/v1/farms/{farm_a}/schedules/{sched_id}"),
+        Some(&owner_b),
+        Some(json!({ "enabled": false }))
+    );
+    assert_eq!(s, 404);
+    let (s, _) = call!(
+        app,
+        delete,
+        &format!("/api/v1/farms/{farm_a}/schedules/{sched_id}"),
+        Some(&owner_b),
+        None
+    );
+    assert_eq!(s, 404);
+}
+
+#[actix_rt::test]
+async fn login_rate_limit_and_metrics_token_enforced() {
+    let Some(db) = TestDb::new() else { return };
+    let ai = FakeAi::new();
+    let cfg = db.config_with(&[
+        ("LOGIN_RATE_PER_MINUTE", "2"),
+        ("METRICS_TOKEN", "scrape-secret"),
+    ]);
+    let app = test_app_with_cfg!(db, ai, cfg);
+    register!(app, "ratelimit_u");
+
+    // Note: register consumed 1 token on ip:unknown, leaving 1 token before 429.
+    let (s1, _) = call!(
+        app,
+        post,
+        "/api/v1/auth/login",
+        None,
+        Some(json!({ "identifier": "ratelimit_u", "password": "wrong-password" }))
+    );
+    assert_eq!(s1, 401);
+
+    let (s2, body2) = call!(
+        app,
+        post,
+        "/api/v1/auth/login",
+        None,
+        Some(json!({ "identifier": "ratelimit_u", "password": "wrong-password" }))
+    );
+    assert_eq!(s2, 429, "{body2}");
+    assert!(body2["type"].as_str().unwrap().ends_with("too-many-requests"));
+
+    // Metrics protected by METRICS_TOKEN.
+    let (m_unauth, _) = call!(app, get, "/metrics", None, None);
+    assert_eq!(m_unauth, 401);
+    let (m_wrong, _) = call!(app, get, "/metrics", Some("wrong"), None);
+    assert_eq!(m_wrong, 401);
+    let resp = actix_web::test::call_service(
+        &app,
+        actix_web::test::TestRequest::get()
+            .uri("/metrics")
+            .insert_header(("Authorization", "Bearer scrape-secret"))
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status().as_u16(), 200);
+    let text = String::from_utf8(actix_web::test::read_body(resp).await.to_vec()).unwrap();
+    let rate_limited_count = text
+        .lines()
+        .find_map(|l| l.strip_prefix("agri_login_rate_limited_total "))
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .unwrap_or(0);
+    assert!(rate_limited_count >= 1, "{text}");
+}

@@ -1,9 +1,8 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
-use actix_cors::Cors;
-use actix_web::middleware::{from_fn, DefaultHeaders, NormalizePath};
-use actix_web::{http, web, App, HttpServer};
+use actix_web::middleware::{from_fn, NormalizePath};
+use actix_web::{web, App, HttpServer};
 use tracing::{error, info};
 use tracing_actix_web::TracingLogger;
 
@@ -19,7 +18,8 @@ use agriculture_api::services::{
     AdminService, AuditService, AuthService, FarmService, HealthService, InsightService,
     InventoryService, JobService, NotificationService, ReferenceService, ScheduleService,
 };
-use agriculture_api::utils::telemetry::{init_tracing, request_id_header, REQUEST_ID_HEADER};
+use agriculture_api::utils::security::{build_cors, security_headers};
+use agriculture_api::utils::telemetry::{init_tracing, request_id_header};
 
 #[actix_web::main]
 async fn main() -> ExitCode {
@@ -81,22 +81,7 @@ async fn main() -> ExitCode {
 
     // 3. HTTP server
     let server = HttpServer::new(move || {
-        let cors = origins
-            .iter()
-            .fold(Cors::default(), |cors, origin| cors.allowed_origin(origin))
-            .allowed_methods(vec!["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
-            .allowed_headers(vec![
-                http::header::AUTHORIZATION,
-                http::header::ACCEPT,
-                http::header::CONTENT_TYPE,
-                http::header::HeaderName::from_static("idempotency-key"),
-                http::header::HeaderName::from_static("x-farm-id"),
-            ])
-            .expose_headers(vec![http::header::HeaderName::from_static(
-                REQUEST_ID_HEADER,
-            )])
-            .supports_credentials()
-            .max_age(3600);
+        let cors = build_cors(&origins);
 
         // Last `.wrap()` is outermost: TracingLogger runs first and creates the request id,
         // which request_id_header then copies into the response.
@@ -145,11 +130,4 @@ async fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-fn security_headers() -> DefaultHeaders {
-    DefaultHeaders::new()
-        .add(("X-Content-Type-Options", "nosniff"))
-        .add(("X-Frame-Options", "DENY"))
-        .add(("Referrer-Policy", "no-referrer"))
 }

@@ -82,7 +82,8 @@ impl ResponseError for AppError {
 
     fn error_response(&self) -> HttpResponse {
         if let AppError::Internal(detail) = self {
-            tracing::error!(detail = %detail, "internal error");
+            let safe_detail = crate::utils::telemetry::redact_sensitive(detail);
+            tracing::error!(detail = %safe_detail, "internal error");
         }
         HttpResponse::build(self.status_code())
             .insert_header(ContentType(mime_problem_json()))

@@ -5,6 +5,7 @@ use actix_web::{test, web, App};
 use agriculture_api::controllers::{configure_app, AppStartTime};
 use agriculture_api::db::create_pool;
 use agriculture_api::services::{HealthService, ReferenceService};
+use agriculture_api::utils::security::{build_cors, security_headers};
 
 /// Pool pointing at a port where nothing listens, so readiness must report 503
 /// without the test needing a real PostgreSQL.
@@ -19,6 +20,8 @@ macro_rules! app {
                 .app_data(web::Data::new(HealthService::new(unreachable_pool())))
                 .app_data(web::Data::new(ReferenceService::new()))
                 .app_data(web::Data::new(AppStartTime(Instant::now())))
+                .wrap(security_headers())
+                .wrap(build_cors(&["http://localhost:3000".to_string()]))
                 .configure(configure_app),
         )
         .await
@@ -93,4 +96,58 @@ async fn unknown_route_is_problem_json_404() {
     assert_eq!(status, 404);
     assert_eq!(content_type, "application/problem+json");
     assert_eq!(body["status"], 404);
+}
+
+#[actix_rt::test]
+async fn cors_and_security_headers_are_enforced() {
+    let app = app!();
+
+    let allowed = test::call_service(
+        &app,
+        test::TestRequest::get()
+            .uri("/health/live")
+            .insert_header(("Origin", "http://localhost:3000"))
+            .to_request(),
+    )
+    .await;
+    assert_eq!(allowed.status().as_u16(), 200);
+    assert_eq!(
+        allowed
+            .headers()
+            .get("access-control-allow-origin")
+            .and_then(|v| v.to_str().ok()),
+        Some("http://localhost:3000")
+    );
+    assert_eq!(
+        allowed
+            .headers()
+            .get("x-content-type-options")
+            .and_then(|v| v.to_str().ok()),
+        Some("nosniff")
+    );
+    assert_eq!(
+        allowed
+            .headers()
+            .get("x-frame-options")
+            .and_then(|v| v.to_str().ok()),
+        Some("DENY")
+    );
+    assert_eq!(
+        allowed
+            .headers()
+            .get("referrer-policy")
+            .and_then(|v| v.to_str().ok()),
+        Some("no-referrer")
+    );
+    assert!(allowed.headers().contains_key("permissions-policy"));
+
+    let blocked = test::call_service(
+        &app,
+        test::TestRequest::get()
+            .uri("/health/live")
+            .insert_header(("Origin", "https://evil.example"))
+            .to_request(),
+    )
+    .await;
+    assert!(blocked.headers().get("access-control-allow-origin").is_none());
 }

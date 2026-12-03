@@ -1,5 +1,6 @@
 pub mod admin_dashboard_dto;
 pub mod admin_worker_dto;
+pub mod api_response;
 pub mod audit_log_dto;
 pub mod auth_outcome;
 pub mod auth_response;
@@ -24,6 +25,7 @@ pub mod user_summary_dto;
 
 pub use admin_dashboard_dto::*;
 pub use admin_worker_dto::*;
+pub use api_response::*;
 pub use audit_log_dto::*;
 pub use auth_outcome::*;
 pub use auth_response::*;

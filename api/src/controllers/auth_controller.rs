@@ -1,3 +1,4 @@
+use crate::models::{ApiErrorResponse, ApiResponse};
 use crate::services::{AuthServiceTrait, NotificationServiceTrait};
 use actix_web::cookie::{time::Duration as CookieDuration, Cookie, SameSite};
 use actix_web::http::header;
@@ -39,12 +40,12 @@ fn auth_response(
     HttpResponse::build(status)
         .insert_header((header::CACHE_CONTROL, "no-store"))
         .cookie(auth_cookie(&outcome.token, auth.cookie_secure, ttl))
-        .json(AuthResponse {
+        .json(ApiResponse::success_raw(AuthResponse {
             token: outcome.token,
             token_type: "Bearer",
             expires_in: ttl,
             user: outcome.user,
-        })
+        }))
 }
 
 fn rate_limit(
@@ -74,10 +75,10 @@ fn rate_limit(
     post, path = "/api/v1/auth/register", tag = "Auth",
     request_body = RegisterRequest,
     responses(
-        (status = 201, description = "Account and default farm created; sets the `token` cookie", body = AuthResponse),
-        (status = 400, description = "Validation error", body = crate::exceptions::ProblemDetails),
-        (status = 409, description = "Email or username taken", body = crate::exceptions::ProblemDetails),
-        (status = 429, description = "Too many attempts", body = crate::exceptions::ProblemDetails)
+        (status = 201, description = "Account and default farm created; sets the `token` cookie", body = ApiResponse<AuthResponse>),
+        (status = 400, description = "Validation error", body = ApiErrorResponse),
+        (status = 409, description = "Email or username taken", body = ApiErrorResponse),
+        (status = 429, description = "Too many attempts", body = ApiErrorResponse)
     )
 )]
 pub async fn register(
@@ -105,9 +106,9 @@ pub async fn register(
     post, path = "/api/v1/auth/login", tag = "Auth",
     request_body = LoginRequest,
     responses(
-        (status = 200, description = "Logged in; sets the `token` cookie", body = AuthResponse),
-        (status = 401, description = "Invalid credentials", body = crate::exceptions::ProblemDetails),
-        (status = 429, description = "Too many attempts", body = crate::exceptions::ProblemDetails)
+        (status = 200, description = "Logged in; sets the `token` cookie", body = ApiResponse<AuthResponse>),
+        (status = 401, description = "Invalid credentials", body = ApiErrorResponse),
+        (status = 429, description = "Too many attempts", body = ApiErrorResponse)
     )
 )]
 pub async fn login(
@@ -130,7 +131,7 @@ pub async fn login(
 
 #[utoipa::path(
     post, path = "/api/v1/auth/logout", tag = "Auth",
-    responses((status = 204, description = "All tokens of this user revoked; cookie cleared")),
+    responses((status = 200, description = "All tokens of this user revoked; cookie cleared", body = ApiResponse<serde_json::Value>)),
     security(("bearer" = []))
 )]
 pub async fn logout(
@@ -139,17 +140,21 @@ pub async fn logout(
     request_id: RequestId,
 ) -> Result<HttpResponse, AppException> {
     auth.logout(user.id, rid(&request_id)).await?;
-    Ok(HttpResponse::NoContent()
+    Ok(HttpResponse::Ok()
         .insert_header((header::CACHE_CONTROL, "no-store"))
         .cookie(auth_cookie("", auth.cookie_secure, 0))
-        .finish())
+        .json(ApiResponse::<()> {
+            status: 1,
+            data: None,
+            error: None,
+        }))
 }
 
 #[utoipa::path(
     get, path = "/api/v1/me", tag = "Me",
     responses(
-        (status = 200, description = "Current user with farm memberships", body = MeDto),
-        (status = 401, description = "Not authenticated", body = crate::exceptions::ProblemDetails)
+        (status = 200, description = "Current user with farm memberships", body = ApiResponse<MeDto>),
+        (status = 401, description = "Not authenticated", body = ApiErrorResponse)
     ),
     security(("bearer" = []))
 )]
@@ -157,13 +162,13 @@ pub async fn me(
     user: AuthUser,
     auth: web::Data<AuthServiceImpl>,
 ) -> Result<HttpResponse, AppException> {
-    Ok(HttpResponse::Ok().json(auth.me(user.id).await?))
+    Ok(ApiResponse::success(auth.me(user.id).await?))
 }
 
 #[utoipa::path(
     patch, path = "/api/v1/me", tag = "Me",
     request_body = UpdateProfileRequest,
-    responses((status = 200, description = "Updated profile", body = MeDto)),
+    responses((status = 200, description = "Updated profile", body = ApiResponse<MeDto>)),
     security(("bearer" = []))
 )]
 pub async fn update_me(
@@ -171,15 +176,17 @@ pub async fn update_me(
     auth: web::Data<AuthServiceImpl>,
     body: web::Json<UpdateProfileRequest>,
 ) -> Result<HttpResponse, AppException> {
-    Ok(HttpResponse::Ok().json(auth.update_profile(user.id, body.into_inner()).await?))
+    Ok(ApiResponse::success(
+        auth.update_profile(user.id, body.into_inner()).await?,
+    ))
 }
 
 #[utoipa::path(
     post, path = "/api/v1/me/password", tag = "Me",
     request_body = ChangePasswordRequest,
     responses(
-        (status = 200, description = "Password changed; other sessions are signed out", body = AuthResponse),
-        (status = 401, description = "Current password wrong", body = crate::exceptions::ProblemDetails)
+        (status = 200, description = "Password changed; other sessions are signed out", body = ApiResponse<AuthResponse>),
+        (status = 401, description = "Current password wrong", body = ApiErrorResponse)
     ),
     security(("bearer" = []))
 )]
@@ -204,7 +211,7 @@ pub async fn change_password(
 #[utoipa::path(
     get, path = "/api/v1/me/notifications", tag = "Me",
     params(PageQuery),
-    responses((status = 200, description = "Notifications, newest first", body = Page<NotificationDto>)),
+    responses((status = 200, description = "Notifications, newest first", body = ApiResponse<Page<NotificationDto>>)),
     security(("bearer" = []))
 )]
 pub async fn notifications(
@@ -213,15 +220,15 @@ pub async fn notifications(
     q: web::Query<PageQuery>,
 ) -> Result<HttpResponse, AppException> {
     let page = q.into_inner().validate()?;
-    Ok(HttpResponse::Ok().json(svc.list(user, page).await?))
+    Ok(ApiResponse::success(svc.list(user, page).await?))
 }
 
 #[utoipa::path(
     post, path = "/api/v1/me/notifications/{id}/read", tag = "Me",
     params(("id" = i64, Path, description = "Notification id")),
     responses(
-        (status = 200, description = "Marked read", body = NotificationDto),
-        (status = 404, description = "Not found", body = crate::exceptions::ProblemDetails)
+        (status = 200, description = "Marked read", body = ApiResponse<NotificationDto>),
+        (status = 404, description = "Not found", body = ApiErrorResponse)
     ),
     security(("bearer" = []))
 )]
@@ -230,7 +237,9 @@ pub async fn read_notification(
     svc: web::Data<NotificationServiceImpl>,
     path: web::Path<i64>,
 ) -> Result<HttpResponse, AppException> {
-    Ok(HttpResponse::Ok().json(svc.mark_read(user, path.into_inner()).await?))
+    Ok(ApiResponse::success(
+        svc.mark_read(user, path.into_inner()).await?,
+    ))
 }
 
 pub fn configure(cfg: &mut web::ServiceConfig) {

@@ -1,13 +1,17 @@
-use actix_web::http::{header::ContentType, StatusCode};
+use actix_web::http::StatusCode;
 use actix_web::{HttpResponse, ResponseError};
-use serde::Serialize;
+use serde_json::{json, Value};
 use thiserror::Error;
-use utoipa::ToSchema;
+
+use crate::constants::ErrorStatus;
+use crate::models::response::{ApiErrorDetail, ApiResponse};
 
 /// Error type returned by every handler and service.
 ///
-/// Rendered as RFC 9457 `application/problem+json` so web and Android clients get
-/// one consistent, machine-readable shape. Internal details are logged, never sent.
+/// Rendered as the failure envelope
+/// `{ "status": 0, "data": null, "error": { "errorCode", "errorMessage", "field" } }`:
+/// `errorCode` comes from [`ErrorStatus`], `errorMessage` is a fixed message for that code,
+/// and `field` carries the actual error. Internal details are logged, never sent.
 #[derive(Debug, Error)]
 pub enum AppException {
     #[error("{0}")]
@@ -30,38 +34,59 @@ pub enum AppException {
     Internal(String),
 }
 
-#[derive(Debug, Serialize, ToSchema)]
-pub struct ProblemDetails {
-    /// URI identifying the problem type.
-    #[serde(rename = "type")]
-    pub kind: String,
-    pub title: String,
-    pub status: u16,
-    pub detail: String,
-}
-
 impl AppException {
-    fn slug(&self) -> &'static str {
+    pub fn error_status(&self) -> ErrorStatus {
         match self {
-            AppException::BadRequest(_) => "bad-request",
-            AppException::Unauthorized => "unauthorized",
-            AppException::InvalidCredentials => "invalid-credentials",
-            AppException::Forbidden => "forbidden",
-            AppException::NotFound(_) => "not-found",
-            AppException::Conflict(_) => "conflict",
-            AppException::TooManyRequests => "too-many-requests",
-            AppException::Unavailable(_) => "unavailable",
-            AppException::Internal(_) => "internal",
+            AppException::BadRequest(_) => ErrorStatus::ValidationError,
+            AppException::Unauthorized => ErrorStatus::Unauthorized,
+            AppException::InvalidCredentials => ErrorStatus::InvalidCredentials,
+            AppException::Forbidden => ErrorStatus::Forbidden,
+            AppException::NotFound(_) => ErrorStatus::NotFound,
+            AppException::Conflict(_) => ErrorStatus::Conflict,
+            AppException::TooManyRequests => ErrorStatus::TooManyRequests,
+            AppException::Unavailable(_) => ErrorStatus::ServiceUnavailable,
+            AppException::Internal(_) => ErrorStatus::InternalError,
         }
     }
 
-    pub fn problem(&self) -> ProblemDetails {
-        let status = self.status_code();
-        ProblemDetails {
-            kind: format!("https://agriculture.dev/problems/{}", self.slug()),
-            title: status.canonical_reason().unwrap_or("Error").to_string(),
-            status: status.as_u16(),
-            detail: self.to_string(),
+    /// Fixed, user-facing message for each error code.
+    pub fn error_message(&self) -> &'static str {
+        match self.error_status() {
+            ErrorStatus::ValidationError => "The request is not valid",
+            ErrorStatus::Unauthorized => "Authentication is required",
+            ErrorStatus::InvalidCredentials => "Invalid username/email or password",
+            ErrorStatus::Forbidden => "You do not have permission to perform this action",
+            ErrorStatus::NotFound => "The requested resource was not found",
+            ErrorStatus::Conflict => "The request conflicts with existing data",
+            ErrorStatus::TooManyRequests => "Too many requests, try again later",
+            ErrorStatus::ServiceUnavailable => "The service is temporarily unavailable",
+            ErrorStatus::InternalError => "An internal server error occurred",
+        }
+    }
+
+    /// The actual error, safe to send to the client.
+    pub fn field(&self) -> Option<Value> {
+        match self {
+            AppException::BadRequest(detail) | AppException::Conflict(detail) => {
+                Some(json!({ "detail": detail }))
+            }
+            AppException::NotFound(resource) => Some(json!({ "resource": resource })),
+            AppException::Unavailable(detail) => Some(json!({
+                "detail": crate::utils::telemetry::redact_sensitive(detail)
+            })),
+            AppException::Unauthorized
+            | AppException::InvalidCredentials
+            | AppException::Forbidden
+            | AppException::TooManyRequests
+            | AppException::Internal(_) => None,
+        }
+    }
+
+    pub fn detail(&self) -> ApiErrorDetail {
+        ApiErrorDetail {
+            error_code: self.error_status().value().to_string(),
+            error_message: self.error_message().to_string(),
+            field: self.field(),
         }
     }
 }
@@ -87,14 +112,8 @@ impl ResponseError for AppException {
             let safe_detail = crate::utils::telemetry::redact_sensitive(detail);
             tracing::error!(detail = %safe_detail, "internal error");
         }
-        HttpResponse::build(self.status_code())
-            .insert_header(ContentType(mime_problem_json()))
-            .json(self.problem())
+        ApiResponse::failure(self.status_code(), self.detail())
     }
-}
-
-fn mime_problem_json() -> actix_web::mime::Mime {
-    "application/problem+json".parse().expect("valid mime")
 }
 
 #[cfg(test)]
@@ -103,16 +122,30 @@ mod tests {
 
     #[test]
     fn internal_errors_do_not_leak_details() {
-        let p = AppException::Internal("password=hunter2".into()).problem();
-        assert_eq!(p.status, 500);
-        assert!(!p.detail.contains("hunter2"));
+        let e = AppException::Internal("password=hunter2".into());
+        let d = e.detail();
+        assert_eq!(e.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(d.error_code, "INTERNAL_ERROR");
+        assert!(d.field.is_none());
+        assert!(!serde_json::to_string(&d).unwrap().contains("hunter2"));
     }
 
     #[test]
     fn not_found_maps_to_404() {
-        let p = AppException::NotFound("farm").problem();
-        assert_eq!(p.status, 404);
-        assert_eq!(p.detail, "farm not found");
-        assert!(p.kind.ends_with("/not-found"));
+        let e = AppException::NotFound("farm");
+        let d = e.detail();
+        assert_eq!(e.status_code(), StatusCode::NOT_FOUND);
+        assert_eq!(d.error_code, "NOT_FOUND");
+        assert_eq!(d.field, Some(json!({ "resource": "farm" })));
+    }
+
+    #[test]
+    fn validation_errors_carry_the_actual_message() {
+        let d = AppException::BadRequest("`name` is required".into()).detail();
+        assert_eq!(d.error_code, "VALIDATION_ERROR");
+        assert_eq!(d.error_message, "The request is not valid");
+        assert_eq!(d.field, Some(json!({ "detail": "`name` is required" })));
+        let body = serde_json::to_value(&d).unwrap();
+        assert!(body.get("errorCode").is_some() && body.get("errorMessage").is_some());
     }
 }

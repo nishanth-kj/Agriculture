@@ -89,8 +89,8 @@ public class OfflineQueue {
                 r.sent++;
             } catch (IOException offline) {
                 break;
-            } catch (ApiProblem p) {
-                if (p.isRetryable()) break;
+            } catch (ApiError e) {
+                if (e.isRetryable()) break;
                 failed.add(op);
                 r.failed++;
             }

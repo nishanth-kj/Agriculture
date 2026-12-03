@@ -43,7 +43,7 @@ pub fn configure_app(cfg: &mut web::ServiceConfig) {
         .default_service(web::to(not_found));
 }
 
-// Extractor failures are rendered as problem+json instead of Actix's plain-text default.
+// Extractor failures are rendered as the API error envelope instead of Actix's plain-text default.
 fn query_error(err: error::QueryPayloadError, _: &HttpRequest) -> error::Error {
     AppException::BadRequest(format!("invalid query string: {err}")).into()
 }

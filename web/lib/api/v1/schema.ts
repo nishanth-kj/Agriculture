@@ -313,12 +313,28 @@ export interface Page_SoilTestDto {
   total: number;
 }
 
-export interface ProblemDetails {
-  detail: string;
+/** Error part of every API response envelope. */
+export interface ApiErrorDetail {
+  /** Stable code from `ErrorStatus`, e.g. `VALIDATION_ERROR`, `NOT_FOUND`. */
+  errorCode: string;
+  /** Fixed, user-facing message for the code. */
+  errorMessage: string;
+  /** The actual error, e.g. `{ detail: "..." }`; `null` when there is nothing safe to show. */
+  field: Record<string, unknown> | null;
+}
+
+/** Failure envelope: `{ status: 0, data: null, error }`. */
+export interface ApiErrorResponse {
   status: number;
-  title: string;
-  /** URI identifying the problem type. */
-  type: string;
+  data: unknown;
+  error: ApiErrorDetail;
+}
+
+/** Envelope of every API response: success `{ status: 1, data, error: null }`. */
+export interface ApiResponse<T> {
+  status: number;
+  data: T | null;
+  error: ApiErrorDetail | null;
 }
 
 export interface ReadinessDto {

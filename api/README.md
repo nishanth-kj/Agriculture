@@ -60,7 +60,7 @@ Runtime behaviour:
 
 - Every response carries an `x-request-id` header.
 - Logs are plain text with one access line per request, `[GET] /path -> 200 (3ms) rid=<id>` (`LOG_FORMAT=json` for log collectors).
-- Errors are RFC 9457 `application/problem+json`.
+- Every response uses the `{ status, data, error }` JSON envelope (`status: 1` with `data` on success; `status: 0` with `error: { errorCode, errorMessage, field }` on failure).
 - On SIGINT/SIGTERM the API gives in-flight requests 30 s to finish. Workers stop
   claiming new jobs and drain the running ones; anything unfinished is recovered by lease
   expiry.

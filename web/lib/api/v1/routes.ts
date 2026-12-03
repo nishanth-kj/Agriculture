@@ -6,7 +6,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 
-import { ApiProblem, type ApiClient } from "./client";
+import { ApiError, type ApiClient } from "./client";
 import {
   primaryFarmId,
   toLegacyFarmerDashboard,
@@ -39,18 +39,13 @@ async function farmOf(client: ApiClient): Promise<number> {
   const me = await client.me.get();
   const farmId = primaryFarmId(me);
   if (farmId === null) {
-    throw new ApiProblem({ type: "about:blank", title: "Not Found", status: 404, detail: "you are not a member of any farm" });
+    throw ApiError.local(404, "NOT_FOUND", "you are not a member of any farm");
   }
   return farmId;
 }
 
-function pendingProblem(what: string): ApiProblem {
-  return new ApiProblem({
-    type: "about:blank",
-    title: "Accepted",
-    status: 503,
-    detail: `${what} is queued and will finish shortly; please try again in a moment`,
-  });
+function pendingProblem(what: string): ApiError {
+  return ApiError.local(503, "SERVICE_UNAVAILABLE", `${what} is queued and will finish shortly; please try again in a moment`);
 }
 
 // ---------- Auth ----------
@@ -147,12 +142,12 @@ export async function soilCreate(req: NextRequest): Promise<NextResponse> {
     const farmId = await farmOf(client);
     const input = toSoilInput(await readJson(req));
     if (!input) {
-      throw new ApiProblem({ type: "about:blank", title: "Bad Request", status: 400, detail: "all 12 soil parameters must be numbers" });
+      throw ApiError.local(400, "VALIDATION_ERROR", "all 12 soil parameters must be numbers");
     }
     const job = await client.jobs.create({ job_type: "soil_fertility", farm_id: farmId, input }, { wait: true });
     if (job.status !== "COMPLETED") {
       if (job.status === "FAILED" || job.status === "DEAD") {
-        throw new ApiProblem({ type: "about:blank", title: "Bad Gateway", status: 502, detail: job.error ?? "soil analysis failed" });
+        throw ApiError.local(502, "AI_ERROR", job.error ?? "soil analysis failed");
       }
       throw pendingProblem("Soil analysis");
     }
@@ -214,8 +209,8 @@ export async function pestPrediction(
     const output = ((job.result ?? {}) as { output?: Record<string, unknown> }).output ?? {};
     return NextResponse.json(toLegacyPest(output));
   } catch (err) {
-    const status = err instanceof ApiProblem ? err.status : 502;
-    const message = err instanceof ApiProblem ? err.detail : "Pest analysis is unavailable right now.";
+    const status = err instanceof ApiError ? err.status : 502;
+    const message = err instanceof ApiError ? err.detail : "Pest analysis is unavailable right now.";
     return NextResponse.json({ error: message }, { status });
   }
 }
@@ -235,9 +230,9 @@ export async function chat(req: NextRequest): Promise<NextResponse<{ response: s
     }
     return NextResponse.json({ response: reply });
   } catch (err) {
-    const status = err instanceof ApiProblem ? err.status : 502;
+    const status = err instanceof ApiError ? err.status : 502;
     return NextResponse.json(
-      { error: err instanceof ApiProblem ? err.detail : "Chat is unavailable right now." },
+      { error: err instanceof ApiError ? err.detail : "Chat is unavailable right now." },
       { status },
     );
   }

@@ -9,7 +9,6 @@ use crate::controllers::{
     admin_controller, auth_controller, farm_controller, health_controller, job_controller,
     reference_controller,
 };
-use crate::exceptions::ProblemDetails;
 use crate::models::*;
 
 struct BearerAuth;
@@ -36,7 +35,7 @@ impl Modify for BearerAuth {
 #[openapi(
     info(
         title = "Agriculture API",
-        description = "Public REST API for the Agriculture platform. Errors use RFC 9457 problem+json."
+        description = "Public REST API for the Agriculture platform. Every response uses the `{ status, data, error }` envelope."
     ),
     modifiers(&BearerAuth),
     paths(
@@ -83,7 +82,7 @@ impl Modify for BearerAuth {
         admin_controller::audit_logs
     ),
     components(schemas(
-        LivenessDto, ReadinessDto, ProblemDetails, CropDto, FarmRole,
+        LivenessDto, ReadinessDto, ApiErrorResponse, ApiErrorDetail, CropDto, FarmRole,
         RegisterRequest, LoginRequest, ChangePasswordRequest, UpdateProfileRequest, AuthResponse,
         MeDto, FarmMembershipSummary, FarmDto, CreateFarmRequest, UpdateFarmRequest, MemberDto,
         AddMemberRequest, FarmDashboardDto, InventoryItemDto, CreateInventoryRequest,

@@ -25,25 +25,46 @@ import type {
   Page_JobDto,
   Page_NotificationDto,
   Page_SoilTestDto,
-  ProblemDetails,
+  ApiErrorDetail,
+  ApiResponse,
   RegisterRequest,
   ScheduleDto,
   UpdateInventoryRequest,
   UpdateScheduleRequest,
 } from "./schema";
 
-/** RFC 9457 problem returned by the API, raised as an Error. */
-export class ApiProblem extends Error {
+/**
+ * Failure returned by the API (`{ status: 0, data: null, error }`), raised as an Error.
+ * `status` is the HTTP status; `errorCode`, `errorMessage` and `field` come from `error`.
+ */
+export class ApiError extends Error {
   readonly status: number;
-  readonly type: string;
-  readonly detail: string;
+  readonly errorCode: string;
+  readonly errorMessage: string;
+  readonly field: Record<string, unknown> | null;
 
-  constructor(problem: ProblemDetails) {
-    super(problem.detail || problem.title);
-    this.name = "ApiProblem";
-    this.status = problem.status;
-    this.type = problem.type;
-    this.detail = problem.detail;
+  constructor(status: number, error: ApiErrorDetail) {
+    super(ApiError.describe(error));
+    this.name = "ApiError";
+    this.status = status;
+    this.errorCode = error.errorCode;
+    this.errorMessage = error.errorMessage;
+    this.field = error.field;
+  }
+
+  /** The most specific message: `field.detail` when the API sent one, else `errorMessage`. */
+  get detail(): string {
+    return ApiError.describe(this);
+  }
+
+  /** Builds an error raised by this client itself (not by the API). */
+  static local(status: number, errorCode: string, detail: string): ApiError {
+    return new ApiError(status, { errorCode, errorMessage: detail, field: { detail } });
+  }
+
+  private static describe(e: Pick<ApiErrorDetail, "errorMessage" | "field">): string {
+    const detail = e.field?.["detail"];
+    return typeof detail === "string" && detail ? detail : e.errorMessage;
   }
 }
 
@@ -95,19 +116,26 @@ export function createApiClient(options: ApiClientOptions = {}) {
       credentials: options.token ? "omit" : "include",
       cache: "no-store",
     });
-    if (res.status === 204) return undefined as T;
+    // Every response is `{ status, data, error }`: status 1 = success (return `data`),
+    // status 0 = failure (throw `error`).
     const text = await res.text();
-    const data: unknown = text ? JSON.parse(text) : undefined;
-    if (!res.ok) {
-      const p = (data ?? {}) as Partial<ProblemDetails>;
-      throw new ApiProblem({
-        type: p.type ?? "about:blank",
-        title: p.title ?? res.statusText,
-        status: p.status ?? res.status,
-        detail: p.detail ?? res.statusText,
-      });
+    let envelope: Partial<ApiResponse<T>> | undefined;
+    try {
+      envelope = text ? (JSON.parse(text) as Partial<ApiResponse<T>>) : undefined;
+    } catch {
+      envelope = undefined;
     }
-    return data as T;
+    if (res.ok && envelope?.status === 1) {
+      return envelope.data as T;
+    }
+    throw new ApiError(
+      res.status,
+      envelope?.error ?? {
+        errorCode: `HTTP_${res.status}`,
+        errorMessage: res.statusText || "Unexpected response from the API",
+        field: null,
+      },
+    );
   }
 
   return {

@@ -53,7 +53,7 @@ async fn auth_lifecycle() {
     assert_eq!(me["farms"][0]["farm_id"], farm_id);
     assert_eq!(me["farms"][0]["role"], "farm_owner");
 
-    // Wrong password -> 401 problem+json; unknown user -> same response
+    // Wrong password -> 401 INVALID_CREDENTIALS; unknown user -> same response
     let (s, b) = call!(
         app,
         post,
@@ -62,7 +62,7 @@ async fn auth_lifecycle() {
         Some(json!({ "identifier": "asha", "password": "nope-nope-nope" }))
     );
     assert_eq!(s, 401);
-    assert!(b["type"].as_str().unwrap().ends_with("invalid-credentials"));
+    assert_eq!(b["errorCode"], "INVALID_CREDENTIALS");
     let (s2, b2) = call!(
         app,
         post,
@@ -70,7 +70,7 @@ async fn auth_lifecycle() {
         None,
         Some(json!({ "identifier": "ghost", "password": "nope-nope-nope" }))
     );
-    assert_eq!((s2, &b2["detail"]), (401, &b["detail"]));
+    assert_eq!((s2, &b2), (401, &b));
 
     // Legacy alias field `email` works for login
     let (s, login) = call!(
@@ -85,7 +85,7 @@ async fn auth_lifecycle() {
 
     // Logout revokes every token issued so far
     let (s, _) = call!(app, post, "/api/v1/auth/logout", Some(&token2), None);
-    assert_eq!(s, 204);
+    assert_eq!(s, 200);
     let (s, _) = call!(app, get, "/api/v1/me", Some(&token), None);
     assert_eq!(s, 401);
     let (s, _) = call!(app, get, "/api/v1/me", Some("garbage"), None);
@@ -305,7 +305,7 @@ async fn farm_isolation_and_role_matrix() {
     assert_eq!(dash["inventory_profit"], "40.00");
     assert_eq!(dash["members"], 2);
 
-    // Validation errors are problem+json 400s.
+    // Validation errors are 400 VALIDATION_ERROR with the actual message in `field`.
     let (s, b) = call!(
         app,
         post,
@@ -314,7 +314,8 @@ async fn farm_isolation_and_role_matrix() {
         Some(json!({ "name": "", "quantity": 1, "location": "y", "cost": 1, "selling_price": 1 }))
     );
     assert_eq!(s, 400);
-    assert_eq!(b["status"], 400);
+    assert_eq!(b["errorCode"], "VALIDATION_ERROR");
+    assert!(b["field"]["detail"].as_str().unwrap().contains("name"));
 
     // Delete
     let (s, _) = call!(
@@ -324,7 +325,7 @@ async fn farm_isolation_and_role_matrix() {
         Some(&owner),
         None
     );
-    assert_eq!(s, 204);
+    assert_eq!(s, 200);
 }
 
 #[actix_rt::test]
@@ -616,7 +617,7 @@ async fn schedules_and_admin() {
         Some(&token),
         None
     );
-    assert_eq!(s, 204);
+    assert_eq!(s, 200);
 
     // Admin endpoints: farmer is forbidden; promote to admin and retry.
     let (s, _) = call!(app, get, "/api/v1/admin/dashboard", Some(&token), None);
@@ -679,7 +680,7 @@ async fn schedules_and_admin() {
         Some(&token),
         None
     );
-    assert_eq!(s, 204);
+    assert_eq!(s, 200);
     let (s, _) = call!(
         app,
         post,
@@ -775,7 +776,8 @@ async fn change_password_revokes_prior_tokens_and_rotates_token() {
         Some("no-store")
     );
     let body: serde_json::Value = actix_web::test::read_body_json(resp).await;
-    let token2 = body["token"].as_str().unwrap().to_string();
+    assert_eq!(body["status"], 1);
+    let token2 = body["data"]["token"].as_str().unwrap().to_string();
 
     // Old token was revoked immediately via token_version bump.
     let (s, _) = call!(app, get, "/api/v1/me", Some(&token1), None);
@@ -868,7 +870,7 @@ async fn role_downgrade_and_removal_take_effect_immediately() {
         Some(&owner),
         None
     );
-    assert_eq!(s, 204);
+    assert_eq!(s, 200);
     let (s, _) = call!(
         app,
         get,
@@ -983,10 +985,7 @@ async fn login_rate_limit_and_metrics_token_enforced() {
         Some(json!({ "identifier": "ratelimit_u", "password": "wrong-password" }))
     );
     assert_eq!(s2, 429, "{body2}");
-    assert!(body2["type"]
-        .as_str()
-        .unwrap()
-        .ends_with("too-many-requests"));
+    assert_eq!(body2["errorCode"], "TOO_MANY_REQUESTS");
 
     // Metrics protected by METRICS_TOKEN.
     let (m_unauth, _) = call!(app, get, "/metrics", None, None);

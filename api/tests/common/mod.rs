@@ -235,6 +235,19 @@ macro_rules! call {
         let bytes = actix_web::test::read_body(resp).await;
         let json: serde_json::Value =
             serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+        // Every JSON response is `{ status, data, error }`: return `data` on success and
+        // `error` (`{ errorCode, errorMessage, field }`) on failure.
+        let json = match (json.get("status"), json.get("data"), json.get("error")) {
+            (Some(s), Some(d), Some(e)) if s == 1 => {
+                assert!(e.is_null(), "success envelope with an error: {json}");
+                d.clone()
+            }
+            (Some(s), Some(d), Some(e)) if s == 0 => {
+                assert!(d.is_null(), "failure envelope with data: {json}");
+                e.clone()
+            }
+            _ => json,
+        };
         (status, json)
     }};
 }

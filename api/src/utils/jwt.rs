@@ -73,7 +73,8 @@ mod tests {
 
     #[test]
     fn issue_and_verify() {
-        let keys = JwtKeys::new("0123456789abcdef0123", 60);
+        let secret = format!("jwt-test-{}", "x".repeat(32));
+        let keys = JwtKeys::new(&secret, 60);
         let t = keys.issue(7, None, Some("FARMER".into()), 3).unwrap();
         let c = keys.verify(&t).unwrap();
         assert_eq!(c.id, 7);
@@ -82,12 +83,14 @@ mod tests {
 
     #[test]
     fn wrong_secret_and_expired_tokens_are_rejected() {
-        let keys = JwtKeys::new("0123456789abcdef0123", 60);
-        let other = JwtKeys::new("another-secret-xxxxxx", 60);
+        let secret = format!("jwt-test-{}", "x".repeat(32));
+        let other_secret = format!("other-test-{}", "y".repeat(32));
+        let keys = JwtKeys::new(&secret, 60);
+        let other = JwtKeys::new(&other_secret, 60);
         let t = keys.issue(1, None, None, 0).unwrap();
         assert!(other.verify(&t).is_err());
 
-        let expired = JwtKeys::new("0123456789abcdef0123", -3600);
+        let expired = JwtKeys::new(&secret, -3600);
         let t = expired.issue(1, None, None, 0).unwrap();
         assert!(keys.verify(&t).is_err());
     }
@@ -104,7 +107,7 @@ mod tests {
             exp: i64,
         }
         let now = chrono::Utc::now().timestamp();
-        let secret = "0123456789abcdef0123";
+        let secret = format!("legacy-test-{}", "z".repeat(32));
         let token = encode(
             &Header::new(Algorithm::HS256),
             &Legacy {
@@ -117,7 +120,7 @@ mod tests {
             &EncodingKey::from_secret(secret.as_bytes()),
         )
         .unwrap();
-        let c = JwtKeys::new(secret, 60).verify(&token).unwrap();
+        let c = JwtKeys::new(&secret, 60).verify(&token).unwrap();
         assert_eq!(c.id, 5);
         assert_eq!(c.ver, 0);
     }

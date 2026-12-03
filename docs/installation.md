@@ -7,7 +7,7 @@ This guide covers the installation process for the AgriTech platform. You can ch
 - **Git**: For cloning the repository.
 - **Docker and Docker Compose** (for Docker setup).
 - **Python 3.12+** (for manual backend setup).
-- **Node.js 18+** and **npm** (for manual frontend setup).
+- **Node.js 22+** and **npm** (for manual frontend setup).
 
 ---
 
@@ -21,20 +21,26 @@ The easiest way to get AgriTech running is using Docker. This handles the backen
     cd agriculture
     ```
 
-2.  **Build and Start Services**
+2.  **Configure Environment & Start Services**
     ```bash
-    docker-compose up --build
+    cp .env.example .env
+    docker compose up --build
+    ```
+    If PostgreSQL is not installed on your host machine, include the optional database container profile:
+    ```bash
+    DB_HOST=postgres docker compose --profile db up --build
     ```
 
 3.  **Access the Application**
-    - Frontend Dashboard: http://localhost:3000
-    - Backend API: http://localhost:8000/api/
+    - Frontend Dashboard: http://localhost:3000 (readiness: `http://localhost:3000/api/health?ready=1`)
+    - Rust Public API: http://localhost:4000 (readiness: `http://localhost:4000/health/ready`)
+    - Django AI Service: http://localhost:8000/api/ (internal health: `http://localhost:8000/internal/v1/health/`)
     - API Documentation: http://localhost:8000/docs/
 
 4.  **Stop Services**
     Press `Ctrl+C` or run:
     ```bash
-    docker-compose down
+    docker compose down
     ```
 
 ---

@@ -13,12 +13,10 @@ yarn-error.log
 out
 build
 
-# Environment keys
+# Environment keys (never bake secrets into images)
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
 # IDE / Editor
 .idea

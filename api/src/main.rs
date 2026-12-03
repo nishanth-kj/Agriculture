@@ -38,7 +38,7 @@ use agriculture_api::services::{
 use agriculture_api::utils::db::{create_pool, DbPool};
 use agriculture_api::utils::run_migrations;
 use agriculture_api::utils::security::{build_cors, security_headers};
-use agriculture_api::utils::telemetry::{init_tracing, request_id_header};
+use agriculture_api::utils::telemetry::{init_tracing, log_requests};
 use agriculture_api::utils::EnvReader;
 
 fn main() -> ExitCode {
@@ -142,10 +142,10 @@ async fn serve(pool: DbPool, config: AppConfig) -> ExitCode {
         let cors = build_cors(&origins);
 
         // Last `.wrap()` is outermost: TracingLogger runs first and creates the request id,
-        // which request_id_header then copies into the response.
+        // which log_requests then logs and copies into the response.
         App::new()
             .wrap(from_fn(count_responses))
-            .wrap(from_fn(request_id_header))
+            .wrap(from_fn(log_requests))
             .wrap(security_headers())
             .wrap(cors)
             .wrap(NormalizePath::trim())

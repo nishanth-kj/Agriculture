@@ -178,7 +178,7 @@ macro_rules! test_app_with_cfg {
         use agriculture_api::services::JobExecutorServiceImpl;
         use agriculture_api::services::*;
         use agriculture_api::utils::security::{build_cors, security_headers};
-        use agriculture_api::utils::telemetry::request_id_header;
+        use agriculture_api::utils::telemetry::log_requests;
         let cfg = $cfg;
         let pool = $db.pool.clone();
         let executor = std::sync::Arc::new(JobExecutorServiceImpl::new($ai.clone()));
@@ -207,7 +207,7 @@ macro_rules! test_app_with_cfg {
                 .app_data(web::Data::new(pool.clone()))
                 .app_data(web::Data::new(AppStartTime(std::time::Instant::now())))
                 .wrap(from_fn(count_responses))
-                .wrap(from_fn(request_id_header))
+                .wrap(from_fn(log_requests))
                 .wrap(security_headers())
                 .wrap(build_cors(&origins))
                 .wrap(tracing_actix_web::TracingLogger::default())

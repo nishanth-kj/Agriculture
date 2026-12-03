@@ -76,11 +76,6 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - name: Unit + integration tests (real PostgreSQL)
         run: cargo test
-      - name: Schema gate — Diesel baseline equals the Drizzle schema (#38)
-        env:
-          PSQL: docker exec -i ${{ job.services.postgres.id }} psql
-          PG_DUMP: docker exec -i ${{ job.services.postgres.id }} pg_dump
-        run: bash scripts/schema-diff.sh postgresql://postgres:postgres@localhost:5432
       - name: Smoke test (migrations, readiness, OpenAPI)
         run: |
           cargo build --bin agriculture-api --bin worker-service

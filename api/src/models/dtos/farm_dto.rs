@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::guards::FarmRole;
+use crate::constants::FarmRole;
 use crate::models::entities::FarmRow;
 use crate::utils::{validate, AppError};
 

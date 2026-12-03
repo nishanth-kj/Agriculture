@@ -869,7 +869,13 @@ async fn role_downgrade_and_removal_take_effect_immediately() {
         None
     );
     assert_eq!(s, 204);
-    let (s, _) = call!(app, get, &format!("/api/v1/farms/{farm_a}"), Some(&member), None);
+    let (s, _) = call!(
+        app,
+        get,
+        &format!("/api/v1/farms/{farm_a}"),
+        Some(&member),
+        None
+    );
     assert_eq!(s, 404);
 }
 
@@ -977,7 +983,10 @@ async fn login_rate_limit_and_metrics_token_enforced() {
         Some(json!({ "identifier": "ratelimit_u", "password": "wrong-password" }))
     );
     assert_eq!(s2, 429, "{body2}");
-    assert!(body2["type"].as_str().unwrap().ends_with("too-many-requests"));
+    assert!(body2["type"]
+        .as_str()
+        .unwrap()
+        .ends_with("too-many-requests"));
 
     // Metrics protected by METRICS_TOKEN.
     let (m_unauth, _) = call!(app, get, "/metrics", None, None);

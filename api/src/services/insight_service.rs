@@ -3,14 +3,15 @@
 
 use diesel::prelude::*;
 
+use crate::constants::FarmAction;
 use crate::constants::STATUS_ACTIVE;
 use crate::db::{self, DbPool};
-use crate::guards::{AuthUser, FarmAction};
 use crate::models::dtos::{CropPredictionDto, Page, SoilTestDto, ValidPage};
 use crate::models::entities::{CropPredictionRow, SoilRow};
 use crate::schema::{crop_prediction, soil_data};
 use crate::services::farm_service::authorize;
 use crate::utils::AppError;
+use crate::utils::AuthUser;
 
 pub struct InsightService {
     pool: DbPool,

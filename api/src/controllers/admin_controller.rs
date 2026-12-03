@@ -2,12 +2,12 @@ use actix_web::{web, HttpResponse};
 use tracing_actix_web::RequestId;
 
 use crate::controllers::auth_controller::rid;
-use crate::guards::AuthUser;
 use crate::models::dtos::{
     AdminDashboardDto, AdminWorkerDto, AuditLogDto, AuditQuery, CreateWorkerRequest, Page,
     PageQuery,
 };
 use crate::services::{AdminService, AuditService};
+use crate::utils::AuthUser;
 use crate::utils::{AppError, ProblemDetails};
 
 #[utoipa::path(get, path = "/api/v1/admin/workers", tag = "Admin",

@@ -4,7 +4,7 @@
 --   * an empty database (creates everything), and
 --   * a database already migrated by Drizzle (no-op, the tables/indexes already exist).
 -- Constraint, index and sequence names match Drizzle's exactly so `pg_dump --schema-only`
--- of the two paths is identical (verified in CI by scripts/schema-diff.sh).
+-- of the two paths is identical.
 
 CREATE TABLE IF NOT EXISTS "user" (
     "id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),

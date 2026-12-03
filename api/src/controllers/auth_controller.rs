@@ -4,7 +4,6 @@ use actix_web::{web, HttpRequest, HttpResponse};
 use tracing_actix_web::RequestId;
 
 use crate::constants::AUTH_COOKIE_NAME;
-use crate::guards::AuthUser;
 use crate::models::dtos::{
     AuthResponse, ChangePasswordRequest, LoginRequest, MeDto, NotificationDto, Page, PageQuery,
     RegisterRequest, UpdateProfileRequest,
@@ -12,6 +11,7 @@ use crate::models::dtos::{
 use crate::services::auth_service::AuthOutcome;
 use crate::services::{metrics, AuthService, NotificationService};
 use crate::utils::AppError;
+use crate::utils::AuthUser;
 
 pub fn rid(id: &RequestId) -> Option<String> {
     Some(id.to_string())

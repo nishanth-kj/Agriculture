@@ -7,9 +7,9 @@ use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::config::AppConfig;
+use crate::constants::FarmAction;
 use crate::constants::STATUS_ACTIVE;
 use crate::db::{self, DbPool};
-use crate::guards::{AuthUser, FarmAction};
 use crate::models::dtos::{CreateJobRequest, JobDto, ListJobsQuery, Page};
 use crate::models::entities::{JobRow, NewAudit, NewJob, SoilRow};
 use crate::schema::{jobs, soil_data};
@@ -21,6 +21,7 @@ use crate::services::jobs::job_types::{self, spec, validate_input};
 use crate::services::jobs::queue;
 use crate::services::metrics;
 use crate::utils::AppError;
+use crate::utils::AuthUser;
 
 pub struct SubmitOutcome {
     pub job: JobDto,

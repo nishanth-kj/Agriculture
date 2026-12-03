@@ -24,7 +24,12 @@ pub async fn metrics_endpoint(
             .and_then(|v| v.strip_prefix("Bearer "))
             .unwrap_or_default();
         use subtle::ConstantTimeEq;
-        if given.as_bytes().ct_eq(expected.expose().as_bytes()).unwrap_u8() != 1 {
+        if given
+            .as_bytes()
+            .ct_eq(expected.expose().as_bytes())
+            .unwrap_u8()
+            != 1
+        {
             return Err(AppError::Unauthorized);
         }
     }

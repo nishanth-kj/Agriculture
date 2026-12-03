@@ -2,9 +2,9 @@ use diesel::prelude::*;
 use diesel::PgConnection;
 use serde_json::json;
 
+use crate::constants::{FarmAction, FarmRole};
 use crate::constants::{STATUS_ACTIVE, STATUS_INACTIVE};
 use crate::db::{self, DbPool};
-use crate::guards::{AuthUser, FarmAction, FarmRole};
 use crate::models::dtos::{
     AddMemberRequest, FarmDashboardDto, FarmDto, MemberDto, ValidFarm, ValidFarmUpdate,
 };
@@ -13,6 +13,7 @@ use crate::schema::{farm_memberships, farms, jobs, soil_data, user};
 use crate::services::audit_service;
 use crate::services::auth_service::find_by_identifier;
 use crate::utils::AppError;
+use crate::utils::AuthUser;
 
 /// Authorizes `actor` for `action` on `farm_id`.
 ///

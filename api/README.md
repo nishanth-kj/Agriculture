@@ -21,20 +21,18 @@ The public REST API and background worker for the Agriculture platform:
 ```text
 api/
 ├── Cargo.toml, build.rs        # build.rs links libpq on Windows (PostgreSQL 16–18)
-├── migrations/                 # Diesel migrations (baseline = Drizzle schema), embedded in both binaries
-├── scripts/schema-diff.sh      # CI gate: Diesel baseline == Drizzle schema
+├── migrations/                 # plain SQL migrations (up.sql / down.sql), embedded in both binaries
 ├── tests/                      # HTTP + PostgreSQL integration tests (one throwaway DB per test)
 └── src/
     ├── config.rs               # env config; fails fast on missing/invalid values
     ├── db.rs                   # r2d2 pool, embedded migrations, db::run (blocking pool)
-    ├── constants/              # app constants, crop catalog
+    ├── constants/              # app constants, crop catalog, role enums + farm role matrix
     ├── controllers/            # Actix routes + OpenAPI annotations (one module per resource)
     ├── services/               # business logic and repositories
     │   ├── jobs/               # queue SQL, job types/contracts, AI client, executor, job API
     │   └── workers/            # worker loop, lease sweeper, scheduler loop
     ├── models/{dtos,entities}/ # API DTOs (validation) and Diesel rows
-    ├── guards/                 # AuthUser extractor, farm role matrix, rate limiter
-    ├── utils/                  # AppError (RFC 9457), JWT, passwords, validators, telemetry
+    ├── utils/                  # AppError (RFC 9457), AuthUser extractor, rate limiter, JWT, passwords, validators, telemetry
     ├── schema.rs               # Diesel tables (kept in sync with migrations)
     ├── main.rs                 # agriculture-api
     └── worker_main.rs          # worker-service
@@ -61,6 +59,33 @@ Runtime behaviour:
   claiming new jobs and drain the running ones; anything unfinished is recovered by lease
   expiry.
 
+## Migrations
+
+Migrations are plain SQL files in [migrations/](migrations), one folder per change:
+
+```text
+migrations/<YYYY-MM-DD-HHMMSS>_<name>/up.sql     # apply
+migrations/<YYYY-MM-DD-HHMMSS>_<name>/down.sql   # revert
+```
+
+The files are compiled into both binaries and applied in folder order:
+
+- `cargo run` (the API) applies pending migrations on start when `RUN_MIGRATIONS=true`.
+- `worker-service migrate` applies them and exits. Use this for releases.
+
+To add a migration, create a folder with a later timestamp and write `up.sql` and
+`down.sql` by hand. Keep changes expand-only: add things, and never drop or rename in the
+same release. Update `src/schema.rs` to match.
+
+Because they are plain SQL, a file can also be run directly against a scratch database:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/<folder>/up.sql
+```
+
+Running a file directly does not record it in `__diesel_schema_migrations`, so use the
+binaries for any shared database.
+
 ## Endpoints
 
 | Area | Paths |
@@ -80,7 +105,6 @@ Runtime behaviour:
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 TEST_DATABASE_URL=postgresql://postgres:<pw>@localhost:5432/postgres cargo test
-bash scripts/schema-diff.sh postgresql://postgres:<pw>@localhost:5432
 ```
 
 `TEST_DATABASE_URL` may be any database on a server where the user can `CREATE DATABASE`.

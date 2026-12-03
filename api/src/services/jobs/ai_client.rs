@@ -177,7 +177,10 @@ mod tests {
             .infer("soil-fertility", &json!({"N": 1}), Duration::from_secs(2))
             .await
             .unwrap_err();
-        assert!(matches!(err, AiError::Permanent(ref m) if m.contains("403")), "{err:?}");
+        assert!(
+            matches!(err, AiError::Permanent(ref m) if m.contains("403")),
+            "{err:?}"
+        );
 
         let raw_req = server.await.unwrap();
         let expected_header = format!("x-service-token: {TEST_SERVICE_TOKEN}");

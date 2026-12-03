@@ -1,9 +1,9 @@
 use diesel::prelude::*;
 use serde_json::json;
 
+use crate::constants::FarmAction;
 use crate::constants::STATUS_ACTIVE;
 use crate::db::{self, DbPool};
-use crate::guards::{AuthUser, FarmAction};
 use crate::models::dtos::{
     InventoryItemDto, Page, ValidInventory, ValidInventoryUpdate, ValidPage,
 };
@@ -12,6 +12,7 @@ use crate::schema::stock;
 use crate::services::audit_service;
 use crate::services::farm_service::authorize;
 use crate::utils::AppError;
+use crate::utils::AuthUser;
 
 /// Farm inventory (`stock` table). Every query filters on `farm_id` after authorization,
 /// so an item id from another farm behaves exactly like a missing one.

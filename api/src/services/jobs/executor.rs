@@ -8,8 +8,8 @@ use diesel::prelude::*;
 use diesel::PgConnection;
 use serde_json::{json, Value};
 
+use crate::constants::FarmRole;
 use crate::constants::STATUS_ACTIVE;
-use crate::guards::FarmRole;
 use crate::models::dtos::SoilParameters;
 use crate::models::entities::{JobRow, NewCropPrediction, NewNotification, NewSoil};
 use crate::schema::{crop_prediction, farm_memberships, notifications, soil_data};

@@ -4,11 +4,11 @@ use utoipa::OpenApi;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::Modify;
 
+use crate::constants::FarmRole;
 use crate::controllers::{
     admin_controller, auth_controller, farm_controller, health_controller, job_controller,
     reference_controller,
 };
-use crate::guards::FarmRole;
 use crate::models::dtos::*;
 use crate::utils::ProblemDetails;
 

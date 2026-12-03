@@ -17,9 +17,9 @@ use diesel::PgConnection;
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::constants::FarmAction;
 use crate::constants::SCHEDULER_ADVISORY_LOCK_KEY;
 use crate::db::{self, DbPool};
-use crate::guards::{AuthUser, FarmAction};
 use crate::models::dtos::{CreateScheduleRequest, ScheduleDto, UpdateScheduleRequest};
 use crate::models::entities::{NewAudit, NewJob, NewSchedule, ScheduleRow};
 use crate::schema::{schedule_runs, schedules};
@@ -27,6 +27,7 @@ use crate::services::audit_service;
 use crate::services::farm_service::authorize;
 use crate::services::jobs::job_types::{spec, validate_input};
 use crate::services::jobs::queue;
+use crate::utils::AuthUser;
 use crate::utils::{validate, AppError};
 
 /// Parses a standard 5-field cron expression (minute hour day-of-month month day-of-week).

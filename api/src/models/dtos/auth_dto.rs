@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::constants::FarmRole;
 use crate::constants::{MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH};
-use crate::guards::FarmRole;
 use crate::utils::{validate, AppError};
 
 #[derive(Debug, Deserialize, ToSchema)]

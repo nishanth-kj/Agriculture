@@ -3,13 +3,13 @@ use tracing_actix_web::RequestId;
 use uuid::Uuid;
 
 use crate::controllers::auth_controller::rid;
-use crate::guards::AuthUser;
 use crate::models::dtos::{
     AddMemberRequest, CreateFarmRequest, CreateInventoryRequest, CreateScheduleRequest,
     CropPredictionDto, FarmDashboardDto, FarmDto, InventoryItemDto, MemberDto, Page, PageQuery,
     ScheduleDto, SoilTestDto, UpdateFarmRequest, UpdateInventoryRequest, UpdateScheduleRequest,
 };
 use crate::services::{FarmService, InsightService, InventoryService, ScheduleService};
+use crate::utils::AuthUser;
 use crate::utils::{AppError, ProblemDetails};
 
 // ---------- Farms ----------

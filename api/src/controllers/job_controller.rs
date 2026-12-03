@@ -3,10 +3,10 @@ use tracing_actix_web::RequestId;
 use uuid::Uuid;
 
 use crate::controllers::auth_controller::rid;
-use crate::guards::AuthUser;
 use crate::models::dtos::{CreateJobRequest, JobDto, JobTypeDto, ListJobsQuery, Page, WaitQuery};
 use crate::services::jobs::job_types::JOB_TYPES;
 use crate::services::JobService;
+use crate::utils::AuthUser;
 use crate::utils::{AppError, ProblemDetails};
 
 #[utoipa::path(post, path = "/api/v1/jobs", tag = "Jobs",

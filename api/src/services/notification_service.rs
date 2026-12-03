@@ -1,11 +1,11 @@
 use diesel::prelude::*;
 
 use crate::db::{self, DbPool};
-use crate::guards::AuthUser;
 use crate::models::dtos::{NotificationDto, Page, ValidPage};
 use crate::models::entities::NotificationRow;
 use crate::schema::notifications;
 use crate::utils::AppError;
+use crate::utils::AuthUser;
 
 pub struct NotificationService {
     pool: DbPool,

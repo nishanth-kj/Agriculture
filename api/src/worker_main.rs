@@ -19,11 +19,11 @@ use tokio::sync::watch;
 use tracing::{error, info};
 
 use agriculture_api::config::AppConfig;
+use agriculture_api::constants::GlobalRole;
 use agriculture_api::constants::{
     SHUTDOWN_TIMEOUT_SECONDS, STALE_LEASE_RECOVERY_INTERVAL_MS, STATUS_ACTIVE,
 };
 use agriculture_api::db::{self, create_pool, run_migrations, DbPool};
-use agriculture_api::guards::GlobalRole;
 use agriculture_api::models::dtos::validate_password;
 use agriculture_api::models::entities::{NewAudit, NewUser, NewUserRole};
 use agriculture_api::schema::{role, user, user_role};

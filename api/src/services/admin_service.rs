@@ -4,9 +4,9 @@ use diesel::prelude::*;
 use serde_json::json;
 
 use crate::config::PasswordAlgorithm;
+use crate::constants::{FarmRole, GlobalRole};
 use crate::constants::{STATUS_ACTIVE, STATUS_INACTIVE};
 use crate::db::{self, DbPool};
-use crate::guards::{AuthUser, FarmRole, GlobalRole};
 use crate::models::dtos::{
     AdminDashboardDto, AdminWorkerDto, CountByLabel, Page, UserSummaryDto, ValidPage, ValidWorker,
 };
@@ -16,6 +16,7 @@ use crate::services::audit_service;
 use crate::services::auth_service::{find_by_identifier, insert_user_with_role};
 use crate::utils::password::hash_password;
 use crate::utils::AppError;
+use crate::utils::AuthUser;
 
 pub struct AdminService {
     pool: DbPool,

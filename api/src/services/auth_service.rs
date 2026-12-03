@@ -4,8 +4,8 @@ use serde_json::json;
 
 use crate::config::{AppConfig, PasswordAlgorithm};
 use crate::constants::STATUS_ACTIVE;
+use crate::constants::{FarmRole, GlobalRole};
 use crate::db::{self, DbPool};
-use crate::guards::{AuthUser, FarmRole, GlobalRole, RateLimiter};
 use crate::models::dtos::{
     validate_password, ChangePasswordRequest, FarmMembershipSummary, MeDto, UpdateProfileRequest,
     ValidRegister,
@@ -16,6 +16,7 @@ use crate::services::audit_service;
 use crate::utils::jwt::JwtKeys;
 use crate::utils::password::{dummy_verify, hash_password, verify_password, Verified};
 use crate::utils::{validate, AppError};
+use crate::utils::{AuthUser, RateLimiter};
 
 pub struct AuthOutcome {
     pub token: String,

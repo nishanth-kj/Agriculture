@@ -149,5 +149,8 @@ async fn cors_and_security_headers_are_enforced() {
             .to_request(),
     )
     .await;
-    assert!(blocked.headers().get("access-control-allow-origin").is_none());
+    assert!(blocked
+        .headers()
+        .get("access-control-allow-origin")
+        .is_none());
 }

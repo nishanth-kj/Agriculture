@@ -3,8 +3,8 @@ use std::pin::Pin;
 
 use actix_web::{dev::Payload, http::header, web, FromRequest, HttpRequest};
 
+use crate::constants::GlobalRole;
 use crate::constants::AUTH_COOKIE_NAME;
-use crate::guards::GlobalRole;
 use crate::services::AuthService;
 use crate::utils::AppError;
 

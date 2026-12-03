@@ -28,6 +28,11 @@ staticfiles/
 *.swp
 *.swo
 
+# Environments (never bake secrets into images)
+.env
+.env.*
+!.env.example
+
 # Docker
 Dockerfile
 .dockerignore

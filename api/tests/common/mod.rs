@@ -85,7 +85,9 @@ impl TestDb {
         for (k, v) in overrides {
             vars.insert(*k, (*v).to_string());
         }
-        AppConfig::from_lookup(|k| vars.get(k).cloned()).expect("test config")
+        let vars: HashMap<String, String> =
+            vars.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        AppConfig::from_lookup(move |k| vars.get(k).cloned()).expect("test config")
     }
 }
 

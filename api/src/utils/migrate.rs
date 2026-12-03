@@ -1,4 +1,4 @@
-//! SQL migrations (same pattern as SKY).
+//! SQL migrations.
 //!
 //! One plain SQL file per version in `api/migrations/`, named `V0001_<name>.sql`.
 //! `build.rs` embeds every file at compile time; they run in file-name order, each in its

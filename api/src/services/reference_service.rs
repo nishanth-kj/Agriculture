@@ -1,4 +1,4 @@
-use crate::constants::SUPPORTED_CROPS;
+use crate::constants::Crop;
 use crate::models::dtos::{CropDto, Page, ValidListCropsQuery};
 
 /// Read-only reference data used by client forms (no database access).
@@ -13,17 +13,16 @@ impl ReferenceService {
     pub fn list_crops(&self, query: &ValidListCropsQuery) -> Page<CropDto> {
         let needle = query.search.as_deref().map(str::to_lowercase);
 
-        let matching: Vec<CropDto> = SUPPORTED_CROPS
+        let matching: Vec<CropDto> = Crop::ALL
             .iter()
-            .enumerate()
-            .filter(|(_, name)| {
+            .filter(|crop| {
                 needle
                     .as_deref()
-                    .is_none_or(|n| name.to_lowercase().contains(n))
+                    .is_none_or(|n| crop.value().to_lowercase().contains(n))
             })
-            .map(|(i, name)| CropDto {
-                model_label: i as i32 + 1,
-                name,
+            .map(|crop| CropDto {
+                model_label: crop.code(),
+                name: crop.value(),
             })
             .collect();
 

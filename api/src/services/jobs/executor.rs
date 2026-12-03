@@ -8,8 +8,8 @@ use diesel::prelude::*;
 use diesel::PgConnection;
 use serde_json::{json, Value};
 
-use crate::constants::FarmRole;
-use crate::constants::STATUS_ACTIVE;
+use crate::constants::Status;
+use crate::constants::{FarmRole, JobType};
 use crate::models::dtos::SoilParameters;
 use crate::models::entities::{JobRow, NewCropPrediction, NewNotification, NewSoil};
 use crate::schema::{crop_prediction, farm_memberships, notifications, soil_data};
@@ -81,8 +81,8 @@ fn apply_side_effects(
     output: Value,
 ) -> Result<Value, AppError> {
     let user_id = job.created_by;
-    match job.job_type.as_str() {
-        job_types::SOIL_FERTILITY => {
+    match JobType::from_value(&job.job_type) {
+        Some(JobType::SoilFertility) => {
             let params: SoilParameters = serde_json::from_value(job.input.clone())
                 .map_err(|e| AppError::Internal(format!("stored soil input: {e}")))?;
             let fertility_class = output["output"]["fertility_class"]
@@ -117,7 +117,7 @@ fn apply_side_effects(
                 .get_result(conn)?;
             Ok(with_field(output, "soil_test_id", json!(id)))
         }
-        job_types::CROP_YIELD => {
+        Some(JobType::CropYield) => {
             let input: CropYieldInput = serde_json::from_value(strip_soil(&job.input))
                 .map_err(|e| AppError::Internal(format!("stored crop_yield input: {e}")))?;
             let text = output["output"]["response"]
@@ -159,14 +159,14 @@ fn apply_side_effects(
                 }),
             ))
         }
-        job_types::REMINDER => {
+        Some(JobType::Reminder) => {
             let Some(farm_id) = job.farm_id else {
                 return Ok(json!({ "notified": 0 }));
             };
             let managers_only = job.input["audience"].as_str() == Some("managers");
             let mut q = farm_memberships::table
                 .filter(farm_memberships::farm_id.eq(farm_id))
-                .filter(farm_memberships::status.eq(STATUS_ACTIVE))
+                .filter(farm_memberships::status.eq(Status::Active.code()))
                 .into_boxed();
             if managers_only {
                 q = q.filter(

@@ -19,10 +19,8 @@ use tokio::sync::watch;
 use tracing::{error, info};
 
 use agriculture_api::config::AppConfig;
-use agriculture_api::constants::GlobalRole;
-use agriculture_api::constants::{
-    SHUTDOWN_TIMEOUT_SECONDS, STALE_LEASE_RECOVERY_INTERVAL_MS, STATUS_ACTIVE,
-};
+use agriculture_api::config::{SHUTDOWN_TIMEOUT_SECONDS, STALE_LEASE_RECOVERY_INTERVAL_MS};
+use agriculture_api::constants::{GlobalRole, Status};
 use agriculture_api::db::{self, create_pool, DbPool};
 use agriculture_api::models::dtos::validate_password;
 use agriculture_api::models::entities::{NewAudit, NewUser, NewUserRole};
@@ -34,7 +32,7 @@ use agriculture_api::services::workers::{
     run_job_workers, run_scheduler, run_sweeper, WorkerSettings,
 };
 use agriculture_api::utils::run_migrations;
-use agriculture_api::utils::{password::hash_password, validate, AppError};
+use agriculture_api::utils::{password::hash_password, validate, AppError, EnvReader};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -87,8 +85,9 @@ async fn create_admin(pool: DbPool, config: &AppConfig, args: &[String]) -> Exit
     let result: Result<i32, AppError> = async {
         let username = validate::username(args.first().map(String::as_str).unwrap_or_default())?;
         let email = args.get(1).map(|e| validate::email(e)).transpose()?;
-        let password = std::env::var("ADMIN_PASSWORD")
-            .map_err(|_| AppError::BadRequest("set ADMIN_PASSWORD in the environment".into()))?;
+        let password = EnvReader::process()
+            .optional("ADMIN_PASSWORD")
+            .ok_or_else(|| AppError::BadRequest("set ADMIN_PASSWORD in the environment".into()))?;
         validate_password(&password)?;
         let hash = hash_password(&password, config.password_algorithm)?;
         db::run(&pool, move |conn| {
@@ -96,7 +95,10 @@ async fn create_admin(pool: DbPool, config: &AppConfig, args: &[String]) -> Exit
                 let id = match find_by_identifier(conn, &username)? {
                     Some(existing) => {
                         diesel::update(user::table.find(existing.id))
-                            .set((user::password.eq(&hash), user::status.eq(STATUS_ACTIVE)))
+                            .set((
+                                user::password.eq(&hash),
+                                user::status.eq(Status::Active.code()),
+                            ))
                             .execute(conn)?;
                         existing.id
                     }
@@ -108,7 +110,7 @@ async fn create_admin(pool: DbPool, config: &AppConfig, args: &[String]) -> Exit
                             name: &username,
                             password: &hash,
                             parent_user_id: None,
-                            status: STATUS_ACTIVE,
+                            status: Status::Active.code(),
                             created_by: None,
                         },
                         GlobalRole::Admin,
@@ -123,7 +125,7 @@ async fn create_admin(pool: DbPool, config: &AppConfig, args: &[String]) -> Exit
                     .values(NewUserRole {
                         user_id: id,
                         role_id: admin_role,
-                        status: STATUS_ACTIVE,
+                        status: Status::Active.code(),
                         created_by: None,
                     })
                     .on_conflict_do_nothing()

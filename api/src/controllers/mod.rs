@@ -14,7 +14,7 @@ pub use health_controller::configure as configure_health;
 pub use health_controller::AppStartTime;
 pub use reference_controller::configure as configure_reference;
 
-use crate::constants::API_VERSION_PREFIX;
+use crate::config::API_VERSION_PREFIX;
 use crate::utils::AppError;
 
 /// Registers every route. Shared by `main` and integration tests so they cannot drift.

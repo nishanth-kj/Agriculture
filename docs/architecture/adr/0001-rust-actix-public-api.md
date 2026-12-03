@@ -15,7 +15,7 @@ whatever the web does. There is no single place to enforce authorization or API 
 - A new Rust service in `api/` (Actix Web 4, Tokio, Diesel 2 + r2d2 on PostgreSQL) is the **only** public
   API, versioned under `/api/v1` and documented with OpenAPI generated from code (`utoipa`). The Django
   service moves from `api/` to `ai/`.
-- The crate follows the layout of the in-house Post-Board project: `config.rs`, `db.rs`, `constants/`,
+- The crate follows the layout of the in-house Post-Board project: `config/`, `db.rs`, `constants/`,
   `controllers/` (one `configure` fn per resource), `services/`, `models/{dtos,entities}`, `utils/`,
   `schema.rs` (role enums in `constants/`, the `AuthUser` extractor in `utils/`), plus two binaries: `agriculture-api` (HTTP) and `worker-service`
   (queue workers and scheduler).

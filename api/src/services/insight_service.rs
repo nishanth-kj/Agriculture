@@ -4,7 +4,7 @@
 use diesel::prelude::*;
 
 use crate::constants::FarmAction;
-use crate::constants::STATUS_ACTIVE;
+use crate::constants::Status;
 use crate::db::{self, DbPool};
 use crate::models::dtos::{CropPredictionDto, Page, SoilTestDto, ValidPage};
 use crate::models::entities::{CropPredictionRow, SoilRow};
@@ -33,7 +33,7 @@ impl InsightService {
             let base = || {
                 soil_data::table
                     .filter(soil_data::farm_id.eq(farm_id))
-                    .filter(soil_data::status.eq(STATUS_ACTIVE))
+                    .filter(soil_data::status.eq(Status::Active.code()))
             };
             let total: i64 = base().count().get_result(conn)?;
             let items = base()

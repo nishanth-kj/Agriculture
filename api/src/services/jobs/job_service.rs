@@ -7,8 +7,8 @@ use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::config::AppConfig;
-use crate::constants::FarmAction;
-use crate::constants::STATUS_ACTIVE;
+use crate::constants::Status;
+use crate::constants::{FarmAction, JobStatus, JobType};
 use crate::db::{self, DbPool};
 use crate::models::dtos::{CreateJobRequest, JobDto, ListJobsQuery, Page};
 use crate::models::entities::{JobRow, NewAudit, NewJob, SoilRow};
@@ -17,7 +17,7 @@ use crate::services::audit_service;
 use crate::services::farm_service::authorize;
 use crate::services::jobs::ai_client::AiError;
 use crate::services::jobs::executor::{finalize_failure, finalize_success, JobExecutor};
-use crate::services::jobs::job_types::{self, spec, validate_input};
+use crate::services::jobs::job_types::{spec, validate_input};
 use crate::services::jobs::queue;
 use crate::services::metrics;
 use crate::utils::AppError;
@@ -73,7 +73,7 @@ impl JobService {
         let (job, created) = db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::RunAnalysis)?;
-                if spec.name == job_types::CROP_YIELD {
+                if spec.name == JobType::CropYield.value() {
                     attach_soil(conn, farm_id, &mut input)?;
                 }
                 let (job, created) = queue::enqueue(
@@ -166,7 +166,7 @@ impl JobService {
         let limit = q.limit.unwrap_or(20).clamp(1, 100);
         let offset = q.offset.unwrap_or(0).max(0);
         if let Some(s) = &q.status {
-            if !queue::STATUSES.contains(&s.as_str()) {
+            if !JobStatus::ALL.iter().any(|st| st.value() == s) {
                 return Err(AppError::BadRequest(format!("unknown status `{s}`")));
             }
         }
@@ -264,7 +264,7 @@ fn attach_soil(conn: &mut PgConnection, farm_id: i32, input: &mut Value) -> Resu
     let row: SoilRow = soil_data::table
         .filter(soil_data::id.eq(id))
         .filter(soil_data::farm_id.eq(farm_id))
-        .filter(soil_data::status.eq(STATUS_ACTIVE))
+        .filter(soil_data::status.eq(Status::Active.code()))
         .select(SoilRow::as_select())
         .first(conn)
         .optional()?

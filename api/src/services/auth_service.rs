@@ -2,8 +2,9 @@ use diesel::prelude::*;
 use diesel::PgConnection;
 use serde_json::json;
 
-use crate::config::{AppConfig, PasswordAlgorithm};
-use crate::constants::STATUS_ACTIVE;
+use crate::config::AppConfig;
+use crate::constants::PasswordAlgorithm;
+use crate::constants::Status;
 use crate::constants::{FarmRole, GlobalRole};
 use crate::db::{self, DbPool};
 use crate::models::dtos::{
@@ -85,7 +86,7 @@ impl AuthService {
                         name: &req.name,
                         password: &password_hash,
                         parent_user_id: None,
-                        status: STATUS_ACTIVE,
+                        status: Status::Active.code(),
                         created_by: None,
                     },
                     GlobalRole::Farmer,
@@ -147,7 +148,7 @@ impl AuthService {
                 return Err(AppError::InvalidCredentials);
             };
             let verified = verify_password(&password, &found.password, algorithm);
-            if verified == Verified::No || found.status != STATUS_ACTIVE {
+            if verified == Verified::No || found.status != Status::Active.code() {
                 audit_service::record(
                     conn,
                     NewAudit::new(Some(found.id), "auth.login_failed", "user")
@@ -255,7 +256,7 @@ impl AuthService {
                 .first(conn)
                 .optional()?;
             let found = found.ok_or(AppError::Unauthorized)?;
-            if found.status != STATUS_ACTIVE || found.token_version != claims.ver {
+            if found.status != Status::Active.code() || found.token_version != claims.ver {
                 return Err(AppError::Unauthorized);
             }
             Ok(AuthUser {
@@ -322,12 +323,12 @@ pub fn global_role(conn: &mut PgConnection, user_id: i32) -> Result<GlobalRole, 
     let names: Vec<String> = user_role::table
         .inner_join(role::table)
         .filter(user_role::user_id.eq(user_id))
-        .filter(user_role::status.eq(STATUS_ACTIVE))
+        .filter(user_role::status.eq(Status::Active.code()))
         .select(role::name)
         .load(conn)?;
     let roles: Vec<GlobalRole> = names
         .iter()
-        .map(|n| GlobalRole::from_name(Some(n)))
+        .map(|n| GlobalRole::from_value(n).unwrap_or(GlobalRole::Farmer))
         .collect();
     Ok(if roles.contains(&GlobalRole::Admin) {
         GlobalRole::Admin
@@ -358,7 +359,7 @@ pub fn insert_user_with_role(
             .values(NewUserRole {
                 user_id: id,
                 role_id,
-                status: STATUS_ACTIVE,
+                status: Status::Active.code(),
                 created_by,
             })
             .execute(conn)?;
@@ -381,8 +382,8 @@ pub fn load_me(conn: &mut PgConnection, user_id: i32) -> Result<MeDto, AppError>
     let farms: Vec<(i32, String, String)> = farm_memberships::table
         .inner_join(farms::table)
         .filter(farm_memberships::user_id.eq(user_id))
-        .filter(farm_memberships::status.eq(STATUS_ACTIVE))
-        .filter(farms::status.eq(STATUS_ACTIVE))
+        .filter(farm_memberships::status.eq(Status::Active.code()))
+        .filter(farms::status.eq(Status::Active.code()))
         .order(farms::id.asc())
         .select((farms::id, farms::name, farm_memberships::role))
         .load(conn)?;
@@ -396,7 +397,7 @@ pub fn load_me(conn: &mut PgConnection, user_id: i32) -> Result<MeDto, AppError>
         farms: farms
             .into_iter()
             .filter_map(|(farm_id, farm_name, r)| {
-                FarmRole::parse(&r).map(|role| FarmMembershipSummary {
+                FarmRole::from_value(&r).map(|role| FarmMembershipSummary {
                     farm_id,
                     farm_name,
                     role,

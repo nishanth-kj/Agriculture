@@ -15,9 +15,9 @@ pub const REQUEST_ID_HEADER: &str = "x-request-id";
 /// `LOG_FORMAT=pretty` is easier to read locally. `RUST_LOG` controls levels.
 pub fn init_tracing() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    let json = std::env::var("LOG_FORMAT")
-        .map(|v| !v.eq_ignore_ascii_case("pretty"))
-        .unwrap_or(true);
+    let json = !crate::utils::EnvReader::process()
+        .string_or("LOG_FORMAT", "json")
+        .eq_ignore_ascii_case("pretty");
 
     // Span close events give one access-log line per request (TracingLogger root span:
     // request_id, method, route, status code, latency) and one per job attempt.

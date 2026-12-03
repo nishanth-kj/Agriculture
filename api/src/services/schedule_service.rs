@@ -17,8 +17,8 @@ use diesel::PgConnection;
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::config::SCHEDULER_ADVISORY_LOCK_KEY;
 use crate::constants::FarmAction;
-use crate::constants::SCHEDULER_ADVISORY_LOCK_KEY;
 use crate::db::{self, DbPool};
 use crate::models::dtos::{CreateScheduleRequest, ScheduleDto, UpdateScheduleRequest};
 use crate::models::entities::{NewAudit, NewJob, NewSchedule, ScheduleRow};

@@ -59,7 +59,7 @@ How Redis-specific acceptance criteria are interpreted:
 | Criterion | Status | Evidence |
 | --- | --- | --- |
 | Clean clone builds with documented steps | ✅ | [api/README.md](../../api/README.md); `cargo build` from scratch after `cargo clean` |
-| Environment-driven config validates required values | ✅ | [api/src/config.rs](../../api/src/config.rs); missing `DATABASE_URL` or `JWT_SECRET` exits (tested) |
+| Environment-driven config validates required values | ✅ | [api/src/config/](../../api/src/config/mod.rs); missing `DATABASE_URL` or `JWT_SECRET` exits (tested) |
 | Health and readiness endpoints work | ✅ | `/health/live`, `/health/ready` → 503 when PostgreSQL is down (tested, and verified on local PG 18) |
 | Versioned routing and standard error responses | ✅ | `/api/v1/*`; RFC 9457 problem+json for handler, extractor and 404 errors (tested) |
 | Example route with validation and tests | ✅ | `GET /api/v1/reference/crops` and every domain route (unit and HTTP tests) |

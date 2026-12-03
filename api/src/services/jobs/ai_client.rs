@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::constants::SERVICE_TOKEN_HEADER;
+use crate::config::SERVICE_TOKEN_HEADER;
 use crate::utils::SecretString;
 
 #[derive(Debug, Clone, PartialEq)]

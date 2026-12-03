@@ -3,8 +3,8 @@ use std::pin::Pin;
 
 use actix_web::{dev::Payload, http::header, web, FromRequest, HttpRequest};
 
-use crate::constants::GlobalRole;
-use crate::constants::AUTH_COOKIE_NAME;
+use crate::config::AUTH_COOKIE_NAME;
+use crate::constants::{FarmAction, FarmRole, GlobalRole};
 use crate::services::AuthService;
 use crate::utils::AppError;
 
@@ -31,6 +31,21 @@ impl AuthUser {
         } else {
             Err(AppError::Forbidden)
         }
+    }
+}
+
+/// Farm permission matrix (ADR-0002): whether `role` may perform `action` on a farm.
+/// Every farm-data query is filtered by `farm_id` after this passes.
+pub fn farm_action_allowed(role: FarmRole, action: FarmAction) -> bool {
+    use FarmAction::*;
+    use FarmRole::*;
+    match action {
+        View => true,
+        ManageInventory => matches!(role, FarmOwner | FarmManager),
+        RunAnalysis => matches!(role, FarmOwner | FarmManager | Agronomist),
+        ManageSchedules => matches!(role, FarmOwner | FarmManager),
+        EditFarm => matches!(role, FarmOwner | FarmManager),
+        ManageMembers => matches!(role, FarmOwner),
     }
 }
 
@@ -66,5 +81,44 @@ impl FromRequest for AuthUser {
             let token = token.ok_or(AppError::Unauthorized)?;
             auth.authenticate(&token).await
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn farm_permission_matrix() {
+        use FarmRole::*;
+        let cases = [
+            (FarmOwner, [true, true, true, true, true, true]),
+            (FarmManager, [true, true, true, true, true, false]),
+            (Agronomist, [true, false, true, false, false, false]),
+            (FieldWorker, [true, false, false, false, false, false]),
+        ];
+        for (role, expected) in cases {
+            for (action, want) in FarmAction::ALL.iter().zip(expected) {
+                assert_eq!(
+                    farm_action_allowed(role, *action),
+                    want,
+                    "{role:?} {action:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn enum_values_round_trip() {
+        for r in FarmRole::ALL {
+            assert_eq!(FarmRole::from_value(r.as_str()), Some(*r));
+        }
+        assert_eq!(FarmRole::from_value("owner"), None);
+        assert_eq!(GlobalRole::from_value("admin"), Some(GlobalRole::Admin));
+        assert_eq!(GlobalRole::from_code(3), Some(GlobalRole::Worker));
+        assert_eq!(
+            serde_json::to_string(&FarmRole::FarmOwner).unwrap(),
+            "\"farm_owner\""
+        );
     }
 }

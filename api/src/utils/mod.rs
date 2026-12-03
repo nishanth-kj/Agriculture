@@ -1,5 +1,7 @@
 pub mod app_error;
 pub mod auth_user;
+pub mod enum_base;
+pub mod env_util;
 pub mod jwt;
 pub mod migrate;
 pub mod password;
@@ -11,6 +13,8 @@ pub mod validate;
 
 pub use app_error::{AppError, ProblemDetails};
 pub use auth_user::AuthUser;
+pub use enum_base::BaseEnum;
+pub use env_util::EnvReader;
 pub use migrate::run_migrations;
 pub use rate_limit::RateLimiter;
 pub use secret::SecretString;

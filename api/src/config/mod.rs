@@ -1,15 +1,30 @@
-use std::env;
+//! Process configuration.
+//!
+//! Each file holds the default values for one area and the `resolve_*` functions that
+//! read its environment variables through [`EnvReader`]:
+//! `app_config`, `database_config`, `jwt_config`, `ai_config`, `worker_config`.
+//!
+//! There are no default secrets: a missing `DATABASE_URL` or `JWT_SECRET` stops the
+//! process instead of running with an insecure fallback.
+
+pub mod ai_config;
+pub mod app_config;
+pub mod database_config;
+pub mod jwt_config;
+pub mod worker_config;
+
 use std::fmt;
 
 use thiserror::Error;
 
-use crate::constants::{
-    DEFAULT_AI_REQUEST_TIMEOUT_MS, DEFAULT_AI_SERVICE_URL, DEFAULT_AI_SYNC_MAX_CONCURRENCY,
-    DEFAULT_AI_SYNC_TIMEOUT_MS, DEFAULT_DB_POOL_SIZE, DEFAULT_JWT_TTL_SECONDS,
-    DEFAULT_LOGIN_RATE_PER_MINUTE, DEFAULT_PORT, MIN_JWT_SECRET_LENGTH,
-    QUEUE_DEFAULT_LEASE_SECONDS, QUEUE_POLL_INTERVAL_MS, SCHEDULER_TICK_MS,
-};
-use crate::utils::SecretString;
+use crate::constants::PasswordAlgorithm;
+use crate::utils::{EnvReader, SecretString};
+
+pub use ai_config::*;
+pub use app_config::*;
+pub use database_config::*;
+pub use jwt_config::*;
+pub use worker_config::*;
 
 #[derive(Debug, Error)]
 pub enum ConfigError {
@@ -21,32 +36,7 @@ pub enum ConfigError {
     TooShort(&'static str, usize),
 }
 
-/// Password hashing algorithm for new hashes (ADR-0002).
-///
-/// `bcrypt` keeps hashes readable by the legacy Next.js login while it is still serving
-/// traffic; switch to `argon2id` once auth is fully on Rust. With `argon2id`, legacy bcrypt
-/// hashes are upgraded transparently on the next successful login.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PasswordAlgorithm {
-    Argon2id,
-    Bcrypt,
-}
-
-impl std::str::FromStr for PasswordAlgorithm {
-    type Err = ();
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.to_ascii_lowercase().as_str() {
-            "argon2id" | "argon2" => Ok(Self::Argon2id),
-            "bcrypt" => Ok(Self::Bcrypt),
-            _ => Err(()),
-        }
-    }
-}
-
 /// Process configuration, read once from the environment at startup.
-///
-/// Unlike Post-Board, there are no hard-coded fallback secrets: a missing required
-/// value stops the process instead of silently running with an insecure default.
 #[derive(Clone)]
 pub struct AppConfig {
     pub port: u16,
@@ -115,110 +105,46 @@ impl AppConfig {
     /// Loads `.env` (if present) and then reads the process environment.
     pub fn from_env() -> Result<Self, ConfigError> {
         dotenvy::dotenv().ok();
-        Self::from_lookup(|key| env::var(key).ok())
+        Self::from_reader(&EnvReader::process())
     }
 
     /// Builds the config from any key lookup; used directly by tests.
     pub fn from_lookup<F>(get: F) -> Result<Self, ConfigError>
     where
-        F: Fn(&str) -> Option<String>,
+        F: Fn(&str) -> Option<String> + 'static,
     {
-        let non_empty = |key: &str| get(key).filter(|v| !v.trim().is_empty());
-
-        let database_url = non_empty("DATABASE_URL").ok_or(ConfigError::Missing("DATABASE_URL"))?;
-
-        let raw_jwt_secret = non_empty("JWT_SECRET").ok_or(ConfigError::Missing("JWT_SECRET"))?;
-        let jwt_secret = SecretString::new(raw_jwt_secret);
-        if jwt_secret.len() < MIN_JWT_SECRET_LENGTH {
-            return Err(ConfigError::TooShort("JWT_SECRET", MIN_JWT_SECRET_LENGTH));
-        }
-
-        let cors_allowed_origins: Vec<String> = get("CORS_ALLOWED_ORIGINS")
-            .unwrap_or_else(|| "http://localhost:3000".to_string())
-            .split(',')
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect();
-        if cors_allowed_origins.iter().any(|o| o == "*") {
-            return Err(ConfigError::Invalid {
-                name: "CORS_ALLOWED_ORIGINS",
-                value: "*".to_string(),
-            });
-        }
-
-        let worker_id = non_empty("WORKER_ID").unwrap_or_else(|| {
-            format!(
-                "agri-worker-{}",
-                &uuid::Uuid::new_v4().simple().to_string()[..8]
-            )
-        });
-
-        let password_algorithm = match non_empty("PASSWORD_HASH_ALGORITHM") {
-            None => PasswordAlgorithm::Argon2id,
-            Some(v) => v.parse().map_err(|_| ConfigError::Invalid {
-                name: "PASSWORD_HASH_ALGORITHM",
-                value: v,
-            })?,
-        };
-
-        Ok(Self {
-            port: parse(&get, "PORT", DEFAULT_PORT)?,
-            database_url,
-            db_pool_size: parse(&get, "DB_POOL_SIZE", DEFAULT_DB_POOL_SIZE)?,
-            run_migrations: parse(&get, "RUN_MIGRATIONS", true)?,
-            cors_allowed_origins,
-            jwt_secret,
-            jwt_ttl_seconds: parse(&get, "JWT_TTL_SECONDS", DEFAULT_JWT_TTL_SECONDS)?,
-            cookie_secure: parse(&get, "COOKIE_SECURE", true)?,
-            password_algorithm,
-            login_rate_per_minute: parse(
-                &get,
-                "LOGIN_RATE_PER_MINUTE",
-                DEFAULT_LOGIN_RATE_PER_MINUTE,
-            )?,
-            metrics_token: non_empty("METRICS_TOKEN").map(SecretString::new),
-            ai_service_url: non_empty("AI_SERVICE_URL")
-                .unwrap_or_else(|| DEFAULT_AI_SERVICE_URL.to_string())
-                .trim_end_matches('/')
-                .to_string(),
-            ai_service_token: non_empty("AI_SERVICE_TOKEN").map(SecretString::new),
-            ai_sync_max_concurrency: parse(
-                &get,
-                "AI_SYNC_MAX_CONCURRENCY",
-                DEFAULT_AI_SYNC_MAX_CONCURRENCY,
-            )?,
-            ai_sync_timeout_ms: parse(&get, "AI_SYNC_TIMEOUT_MS", DEFAULT_AI_SYNC_TIMEOUT_MS)?,
-            ai_request_timeout_ms: parse(
-                &get,
-                "AI_REQUEST_TIMEOUT_MS",
-                DEFAULT_AI_REQUEST_TIMEOUT_MS,
-            )?,
-            worker_id,
-            worker_concurrency: parse(&get, "WORKER_CONCURRENCY", 4)?,
-            poll_interval_ms: parse(&get, "POLL_INTERVAL_MS", QUEUE_POLL_INTERVAL_MS)?,
-            heartbeat_interval_ms: parse(&get, "HEARTBEAT_INTERVAL_MS", 10_000)?,
-            lease_duration_seconds: parse(
-                &get,
-                "LEASE_DURATION_SECONDS",
-                QUEUE_DEFAULT_LEASE_SECONDS,
-            )?,
-            scheduler_enabled: parse(&get, "SCHEDULER_ENABLED", true)?,
-            scheduler_tick_ms: parse(&get, "SCHEDULER_TICK_MS", SCHEDULER_TICK_MS)?,
-        })
+        Self::from_reader(&EnvReader::from_lookup(get))
     }
-}
 
-fn parse<F, T>(get: &F, name: &'static str, default: T) -> Result<T, ConfigError>
-where
-    F: Fn(&str) -> Option<String>,
-    T: std::str::FromStr,
-{
-    match get(name).filter(|v| !v.trim().is_empty()) {
-        None => Ok(default),
-        Some(value) => value
-            .trim()
-            .parse()
-            .map_err(|_| ConfigError::Invalid { name, value }),
+    fn from_reader(env: &EnvReader) -> Result<Self, ConfigError> {
+        Ok(Self {
+            port: app_config::resolve_port(env)?,
+            database_url: database_config::resolve_database_url(env)?,
+            db_pool_size: database_config::resolve_db_pool_size(env)?,
+            run_migrations: app_config::resolve_run_migrations(env)?,
+            cors_allowed_origins: app_config::resolve_cors_allowed_origins(env)?,
+
+            jwt_secret: jwt_config::resolve_jwt_secret(env)?,
+            jwt_ttl_seconds: jwt_config::resolve_jwt_ttl_seconds(env)?,
+            cookie_secure: jwt_config::resolve_cookie_secure(env)?,
+            password_algorithm: jwt_config::resolve_password_algorithm(env)?,
+            login_rate_per_minute: jwt_config::resolve_login_rate_per_minute(env)?,
+            metrics_token: app_config::resolve_metrics_token(env),
+
+            ai_service_url: ai_config::resolve_ai_service_url(env),
+            ai_service_token: ai_config::resolve_ai_service_token(env),
+            ai_sync_max_concurrency: ai_config::resolve_ai_sync_max_concurrency(env)?,
+            ai_sync_timeout_ms: ai_config::resolve_ai_sync_timeout_ms(env)?,
+            ai_request_timeout_ms: ai_config::resolve_ai_request_timeout_ms(env)?,
+
+            worker_id: worker_config::resolve_worker_id(env),
+            worker_concurrency: worker_config::resolve_worker_concurrency(env)?,
+            poll_interval_ms: worker_config::resolve_poll_interval_ms(env)?,
+            heartbeat_interval_ms: worker_config::resolve_heartbeat_interval_ms(env)?,
+            lease_duration_seconds: worker_config::resolve_lease_duration_seconds(env)?,
+            scheduler_enabled: worker_config::resolve_scheduler_enabled(env)?,
+            scheduler_tick_ms: worker_config::resolve_scheduler_tick_ms(env)?,
+        })
     }
 }
 
@@ -265,7 +191,7 @@ mod tests {
             ("JWT_SECRET", TEST_JWT_SECRET),
         ]))
         .unwrap();
-        assert_eq!(cfg.port, DEFAULT_PORT);
+        assert_eq!(cfg.port, app_config::PORT);
         assert!(cfg.run_migrations);
         assert!(cfg.cookie_secure);
         assert_eq!(cfg.password_algorithm, PasswordAlgorithm::Argon2id);

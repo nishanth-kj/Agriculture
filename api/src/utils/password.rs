@@ -5,7 +5,7 @@ use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
 
-use crate::config::PasswordAlgorithm;
+use crate::constants::PasswordAlgorithm;
 use crate::utils::AppError;
 
 /// Matches the cost the legacy code used (`bcrypt.hash(password, 10)`).

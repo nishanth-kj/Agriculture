@@ -43,7 +43,7 @@ flowchart LR
     DJ --> LLM
 ```
 
-The crate layout mirrors the in-house Post-Board project: `config.rs`, `db.rs`, `constants/`,
+The crate layout mirrors the in-house Post-Board project: `config/`, `db.rs`, `constants/`,
 `controllers/`, `services/`, `models/{dtos,entities}`, `utils/`, `schema.rs`. Role enums live in `constants/`; the `AuthUser`
 extractor and rate limiter live in `utils/` (no separate `guards/` or `decorators/`).
 

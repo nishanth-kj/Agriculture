@@ -2,7 +2,7 @@ use diesel::prelude::*;
 use serde_json::json;
 
 use crate::constants::FarmAction;
-use crate::constants::STATUS_ACTIVE;
+use crate::constants::Status;
 use crate::db::{self, DbPool};
 use crate::models::dtos::{
     InventoryItemDto, Page, ValidInventory, ValidInventoryUpdate, ValidPage,
@@ -36,7 +36,7 @@ impl InventoryService {
             let base = || {
                 let mut q = stock::table
                     .filter(stock::farm_id.eq(farm_id))
-                    .filter(stock::status.eq(STATUS_ACTIVE))
+                    .filter(stock::status.eq(Status::Active.code()))
                     .into_boxed();
                 if let Some(s) = &page.search {
                     q = q.filter(stock::name.ilike(format!("%{}%", escape_like(s))));
@@ -124,7 +124,7 @@ impl InventoryService {
                     stock::table
                         .filter(stock::id.eq(item_id))
                         .filter(stock::farm_id.eq(farm_id))
-                        .filter(stock::status.eq(STATUS_ACTIVE)),
+                        .filter(stock::status.eq(Status::Active.code())),
                 )
                 .set(&changes)
                 .returning(StockRow::as_returning())

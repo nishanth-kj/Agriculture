@@ -37,7 +37,7 @@ Internet ──► [web] ──► [Rust API] ──► PostgreSQL
 | Token theft (XSS) | web | HttpOnly, SameSite=Strict, Secure cookie; `Cache-Control: no-store` on auth responses; `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` | 7-day tokens; see deviations below |
 | **D**enial of service through expensive AI calls | jobs | Jobs are queued (workers bound the concurrency); inline path behind a semaphore + deadline; JSON body limit 256 KB; input size limits | No per-user job quota yet: add before opening registration widely |
 | DoS on login | auth | Token bucket per IP and per identifier (`register`, `login`, `change_password`); `/metrics` protected by `METRICS_TOKEN` when configured | — |
-| **E**levation of privilege | roles | Single permission matrix (`FarmAction::allowed`) with unit tests; admin-only routes call `require_admin`; worker accounts cannot add members | — |
+| **E**levation of privilege | roles | Single permission matrix (`farm_action_allowed`) with unit tests; admin-only routes call `require_admin`; worker accounts cannot add members | — |
 | Prompt injection | LLM tasks | User text is delimited and labelled as data; outputs are validated and normalized (pest JSON) | LLM output is advice, never executed |
 | CSRF | cookie-authenticated writes | `SameSite=Strict` cookie; JSON-only bodies; restrictive CORS (`*` rejected at startup) | Add a CSRF token if `SameSite` must ever be relaxed |
 

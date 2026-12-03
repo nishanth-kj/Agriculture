@@ -49,7 +49,7 @@ decision above. The deviations are tracked in [06-threat-model.md](../06-threat-
 | Cookie `SameSite=Lax` + CSRF token | Cookie `SameSite=Strict`, HttpOnly, Secure (`Cache-Control: no-store` on auth responses); JSON-only bodies | Strict needs no CSRF token. Revisit only if cross-site navigation must stay logged in |
 | Argon2id, bcrypt upgraded on login | As decided, behind `PASSWORD_HASH_ALGORITHM` (`bcrypt` while legacy login is live) | — |
 | organization → farm → plot scopes | farm scope only (`farms`, `farm_memberships`); global `ADMIN` = platform admin | Organizations and plots wait for real multi-farm customers ([roadmap](../../roadmap.md)) |
-| Roles `farm_owner`, `farm_manager`, `field_worker`, `agronomist` | As decided; matrix in `api/src/constants/role_enum.rs` (`FarmAction::allowed`) with unit tests | — |
+| Roles `farm_owner`, `farm_manager`, `field_worker`, `agronomist` | As decided; matrix in `api/src/utils/auth_user.rs` (`farm_action_allowed`) with unit tests | — |
 | Default deny, repositories filter by scope | `authorize()` then `farm_id` filter in every query; non-members get 404 | — |
 | Audit log | `audit_logs` written in the same transaction as the change | — |
 | Existing sessions invalidated at cutover | Not needed: legacy tokens verify (missing `ver` counts as 0) | — |

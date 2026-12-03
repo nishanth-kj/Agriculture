@@ -16,21 +16,17 @@ use diesel::PgConnection;
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::constants::{QUEUE_DEFAULT_BACKOFF_SECONDS, QUEUE_MAX_BACKOFF_SECONDS};
+use crate::config::{QUEUE_DEFAULT_BACKOFF_SECONDS, QUEUE_MAX_BACKOFF_SECONDS};
+use crate::constants::JobStatus;
 use crate::models::entities::{JobRow, NewJob};
 use crate::schema::jobs;
 use crate::utils::AppError;
 
-pub const PENDING: &str = "PENDING";
-pub const RUNNING: &str = "RUNNING";
-pub const COMPLETED: &str = "COMPLETED";
-pub const FAILED: &str = "FAILED";
-pub const DEAD: &str = "DEAD";
-pub const CANCELLED: &str = "CANCELLED";
-pub const STATUSES: [&str; 6] = [PENDING, RUNNING, COMPLETED, FAILED, DEAD, CANCELLED];
-
 pub fn is_terminal(status: &str) -> bool {
-    matches!(status, COMPLETED | FAILED | DEAD | CANCELLED)
+    matches!(
+        JobStatus::from_value(status),
+        Some(JobStatus::Completed | JobStatus::Failed | JobStatus::Dead | JobStatus::Cancelled)
+    )
 }
 
 /// Inserts a job. With an idempotency key, a repeat call returns the existing job
@@ -164,7 +160,7 @@ pub fn lock_owned(
     Ok(jobs::table
         .filter(jobs::id.eq(id))
         .filter(jobs::locked_by.eq(worker_id))
-        .filter(jobs::status.eq(RUNNING))
+        .filter(jobs::status.eq(JobStatus::Running.value()))
         .select(JobRow::as_select())
         .for_update()
         .first(conn)
@@ -182,10 +178,10 @@ pub fn mark_completed(
         jobs::table
             .filter(jobs::id.eq(id))
             .filter(jobs::locked_by.eq(worker_id))
-            .filter(jobs::status.eq(RUNNING)),
+            .filter(jobs::status.eq(JobStatus::Running.value())),
     )
     .set((
-        jobs::status.eq(COMPLETED),
+        jobs::status.eq(JobStatus::Completed.value()),
         jobs::result.eq(Some(result)),
         jobs::error.eq(None::<String>),
         jobs::locked_by.eq(None::<String>),
@@ -205,13 +201,13 @@ pub fn backoff_seconds(attempts: i32) -> i64 {
 }
 
 /// Status a failed attempt moves to.
-pub fn status_after_failure(attempts: i32, max_attempts: i32, retryable: bool) -> &'static str {
+pub fn status_after_failure(attempts: i32, max_attempts: i32, retryable: bool) -> JobStatus {
     if !retryable {
-        FAILED
+        JobStatus::Failed
     } else if attempts < max_attempts {
-        PENDING
+        JobStatus::Pending
     } else {
-        DEAD
+        JobStatus::Dead
     }
 }
 
@@ -226,21 +222,25 @@ pub fn mark_failed(
 ) -> Result<Option<JobRow>, AppError> {
     let now = chrono::Utc::now();
     let status = status_after_failure(job.attempts, job.max_attempts, retryable);
-    let run_at = if status == PENDING {
+    let run_at = if status == JobStatus::Pending {
         now + chrono::Duration::seconds(backoff_seconds(job.attempts))
     } else {
         job.run_at
     };
-    let finished = if status == PENDING { None } else { Some(now) };
+    let finished = if status == JobStatus::Pending {
+        None
+    } else {
+        Some(now)
+    };
     let error: String = error.chars().take(2000).collect();
     Ok(diesel::update(
         jobs::table
             .filter(jobs::id.eq(job.id))
             .filter(jobs::locked_by.eq(worker_id))
-            .filter(jobs::status.eq(RUNNING)),
+            .filter(jobs::status.eq(JobStatus::Running.value())),
     )
     .set((
-        jobs::status.eq(status),
+        jobs::status.eq(status.value()),
         jobs::error.eq(Some(error)),
         jobs::run_at.eq(run_at),
         jobs::locked_by.eq(None::<String>),
@@ -264,10 +264,10 @@ pub fn release(
         jobs::table
             .filter(jobs::id.eq(id))
             .filter(jobs::locked_by.eq(worker_id))
-            .filter(jobs::status.eq(RUNNING)),
+            .filter(jobs::status.eq(JobStatus::Running.value())),
     )
     .set((
-        jobs::status.eq(PENDING),
+        jobs::status.eq(JobStatus::Pending.value()),
         jobs::run_at.eq(now),
         jobs::locked_by.eq(None::<String>),
         jobs::lease_expires_at.eq(None::<chrono::DateTime<chrono::Utc>>),
@@ -300,10 +300,10 @@ pub fn cancel(conn: &mut PgConnection, id: Uuid) -> Result<Option<JobRow>, AppEr
     Ok(diesel::update(
         jobs::table
             .filter(jobs::id.eq(id))
-            .filter(jobs::status.eq(PENDING)),
+            .filter(jobs::status.eq(JobStatus::Pending.value())),
     )
     .set((
-        jobs::status.eq(CANCELLED),
+        jobs::status.eq(JobStatus::Cancelled.value()),
         jobs::finished_at.eq(Some(now)),
         jobs::updated_at.eq(now),
     ))
@@ -334,8 +334,8 @@ mod tests {
 
     #[test]
     fn failure_transitions() {
-        assert_eq!(status_after_failure(1, 3, true), PENDING);
-        assert_eq!(status_after_failure(3, 3, true), DEAD);
-        assert_eq!(status_after_failure(1, 3, false), FAILED);
+        assert_eq!(status_after_failure(1, 3, true), JobStatus::Pending);
+        assert_eq!(status_after_failure(3, 3, true), JobStatus::Dead);
+        assert_eq!(status_after_failure(1, 3, false), JobStatus::Failed);
     }
 }

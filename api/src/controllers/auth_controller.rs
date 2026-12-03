@@ -3,7 +3,7 @@ use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse};
 use tracing_actix_web::RequestId;
 
-use crate::constants::AUTH_COOKIE_NAME;
+use crate::config::AUTH_COOKIE_NAME;
 use crate::models::dtos::{
     AuthResponse, ChangePasswordRequest, LoginRequest, MeDto, NotificationDto, Page, PageQuery,
     RegisterRequest, UpdateProfileRequest,

@@ -24,15 +24,15 @@ api/
 ├── migrations/                 # V0001_<name>.sql files, embedded in both binaries by build.rs
 ├── tests/                      # HTTP + PostgreSQL integration tests (one throwaway DB per test)
 └── src/
-    ├── config.rs               # env config; fails fast on missing/invalid values
+    ├── config/                 # all settings: defaults + resolve_* per area (app, database, jwt, ai, worker); fails fast on missing/invalid values
     ├── db.rs                   # r2d2 pool, db::run (blocking pool)
-    ├── constants/              # app constants, crop catalog, role enums + farm role matrix
+    ├── constants/              # domain enums (one file each, define_code_value_enum!) + crop catalog
     ├── controllers/            # Actix routes + OpenAPI annotations (one module per resource)
     ├── services/               # business logic and repositories
     │   ├── jobs/               # queue SQL, job types/contracts, AI client, executor, job API
     │   └── workers/            # worker loop, lease sweeper, scheduler loop
     ├── models/{dtos,entities}/ # API DTOs (validation) and Diesel rows
-    ├── utils/                  # AppError (RFC 9457), AuthUser extractor, rate limiter, migration runner, JWT, passwords, validators, telemetry
+    ├── utils/                  # AppError (RFC 9457), EnvReader, BaseEnum + enum macro, AuthUser extractor, rate limiter, migration runner, JWT, passwords, validators, telemetry
     ├── schema.rs               # Diesel tables (kept in sync with migrations)
     ├── main.rs                 # agriculture-api
     └── worker_main.rs          # worker-service
@@ -61,8 +61,7 @@ Runtime behaviour:
 
 ## Migrations
 
-Migrations are plain SQL files in [migrations/](migrations), one file per version (same
-layout as SKY):
+Migrations are plain SQL files in [migrations/](migrations), one file per version:
 
 ```text
 migrations/V0001_legacy_baseline.sql

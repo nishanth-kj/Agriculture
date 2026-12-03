@@ -43,7 +43,7 @@ fn main() {
     }
 }
 
-/// Embeds every `migrations/V*.sql` file into the binaries (same as SKY). Writes
+/// Embeds every `migrations/V*.sql` file into the binaries. Writes
 /// `$OUT_DIR/migrations.rs` with `MIGRATIONS: &[(version, sql)]` sorted by file name,
 /// which `utils::migrate` includes.
 fn embed_migrations() {

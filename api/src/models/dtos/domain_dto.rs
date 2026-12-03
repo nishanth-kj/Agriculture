@@ -4,7 +4,7 @@ use bigdecimal::BigDecimal;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
-use crate::constants::{DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT};
+use crate::config::{DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT};
 use crate::models::entities::{CropPredictionRow, SoilRow, StockRow};
 use crate::utils::{validate, AppError};
 

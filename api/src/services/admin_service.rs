@@ -3,9 +3,9 @@
 use diesel::prelude::*;
 use serde_json::json;
 
-use crate::config::PasswordAlgorithm;
+use crate::constants::PasswordAlgorithm;
+use crate::constants::Status;
 use crate::constants::{FarmRole, GlobalRole};
-use crate::constants::{STATUS_ACTIVE, STATUS_INACTIVE};
 use crate::db::{self, DbPool};
 use crate::models::dtos::{
     AdminDashboardDto, AdminWorkerDto, CountByLabel, Page, UserSummaryDto, ValidPage, ValidWorker,
@@ -57,7 +57,7 @@ impl AdminService {
             let base = || {
                 let mut q = worker::table
                     .inner_join(user::table)
-                    .filter(worker::status.eq(STATUS_ACTIVE))
+                    .filter(worker::status.eq(Status::Active.code()))
                     .into_boxed();
                 if let Some(s) = &page.search {
                     let pattern =
@@ -117,7 +117,7 @@ impl AdminService {
                 if let Some(farm_id) = req.farm_id {
                     let exists: i64 = farms::table
                         .filter(farms::id.eq(farm_id))
-                        .filter(farms::status.eq(STATUS_ACTIVE))
+                        .filter(farms::status.eq(Status::Active.code()))
                         .count()
                         .get_result(conn)?;
                     if exists == 0 {
@@ -132,7 +132,7 @@ impl AdminService {
                         name: &req.name,
                         password: &hash,
                         parent_user_id: Some(actor.id),
-                        status: STATUS_ACTIVE,
+                        status: Status::Active.code(),
                         created_by: Some(actor.id),
                     },
                     GlobalRole::Worker,
@@ -195,10 +195,10 @@ impl AdminService {
                 let user_id: i32 = diesel::update(
                     worker::table
                         .filter(worker::id.eq(worker_id))
-                        .filter(worker::status.eq(STATUS_ACTIVE)),
+                        .filter(worker::status.eq(Status::Active.code())),
                 )
                 .set((
-                    worker::status.eq(STATUS_INACTIVE),
+                    worker::status.eq(Status::Inactive.code()),
                     worker::updated_by.eq(actor.id),
                     worker::updated_at.eq(chrono::Utc::now().timestamp()),
                 ))
@@ -208,7 +208,7 @@ impl AdminService {
                 .ok_or(AppError::NotFound("worker"))?;
                 diesel::update(user::table.find(user_id))
                     .set((
-                        user::status.eq(STATUS_INACTIVE),
+                        user::status.eq(Status::Inactive.code()),
                         user::token_version.eq(user::token_version + 1),
                     ))
                     .execute(conn)?;
@@ -238,7 +238,7 @@ impl AdminService {
             }
             let total_users: i64 = user::table.count().get_result(conn)?;
             let total_farms: i64 = farms::table
-                .filter(farms::status.eq(STATUS_ACTIVE))
+                .filter(farms::status.eq(Status::Active.code()))
                 .count()
                 .get_result(conn)?;
             let value: Value = diesel::sql_query(

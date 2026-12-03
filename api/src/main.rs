@@ -7,7 +7,7 @@ use tracing::{error, info};
 use tracing_actix_web::TracingLogger;
 
 use agriculture_api::config::AppConfig;
-use agriculture_api::constants::{APP_NAME, SHUTDOWN_TIMEOUT_SECONDS};
+use agriculture_api::config::{APP_NAME, SHUTDOWN_TIMEOUT_SECONDS};
 use agriculture_api::controllers::metrics_controller::count_responses;
 use agriculture_api::controllers::{configure_app, AppStartTime};
 use agriculture_api::db::create_pool;

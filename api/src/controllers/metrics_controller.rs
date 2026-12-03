@@ -16,7 +16,7 @@ pub async fn metrics_endpoint(
     pool: Option<web::Data<DbPool>>,
     config: Option<web::Data<AppConfig>>,
 ) -> Result<HttpResponse, AppError> {
-    if let Some(expected) = config.as_ref().and_then(|c| c.metrics_token.clone()) {
+    if let Some(expected) = config.as_ref().and_then(|c| c.metrics_token.as_ref()) {
         let given = req
             .headers()
             .get(header::AUTHORIZATION)
@@ -24,7 +24,7 @@ pub async fn metrics_endpoint(
             .and_then(|v| v.strip_prefix("Bearer "))
             .unwrap_or_default();
         use subtle::ConstantTimeEq;
-        if given.as_bytes().ct_eq(expected.as_bytes()).unwrap_u8() != 1 {
+        if given.as_bytes().ct_eq(expected.expose().as_bytes()).unwrap_u8() != 1 {
             return Err(AppError::Unauthorized);
         }
     }

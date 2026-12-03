@@ -2,6 +2,8 @@
 //! (`{ id, email, role }`), so tokens issued by either side verify on both while the
 //! migration runs, as long as they share `JWT_SECRET`.
 
+use std::fmt;
+
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +29,14 @@ pub struct JwtKeys {
     encoding: EncodingKey,
     decoding: DecodingKey,
     pub ttl_seconds: i64,
+}
+
+impl fmt::Debug for JwtKeys {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("JwtKeys")
+            .field("ttl_seconds", &self.ttl_seconds)
+            .finish_non_exhaustive()
+    }
 }
 
 impl JwtKeys {

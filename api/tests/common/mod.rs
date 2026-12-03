@@ -68,17 +68,22 @@ impl TestDb {
     }
 
     pub fn config(&self) -> AppConfig {
-        let vars: HashMap<&str, String> = HashMap::from([
+        self.config_with(&[])
+    }
+
+    pub fn config_with(&self, overrides: &[(&str, &str)]) -> AppConfig {
+        const TEST_JWT_SECRET: &str = "test-only-integration-jwt-secret-with-length";
+        let mut vars: HashMap<&str, String> = HashMap::from([
             ("DATABASE_URL", self.url.clone()),
-            (
-                "JWT_SECRET",
-                "integration-test-secret-0123456789".to_string(),
-            ),
+            ("JWT_SECRET", TEST_JWT_SECRET.to_string()),
             ("COOKIE_SECURE", "false".to_string()),
             ("LOGIN_RATE_PER_MINUTE", "1000".to_string()),
             ("AI_SYNC_TIMEOUT_MS", "2000".to_string()),
             ("LEASE_DURATION_SECONDS", "30".to_string()),
         ]);
+        for (k, v) in overrides {
+            vars.insert(*k, (*v).to_string());
+        }
         AppConfig::from_lookup(|k| vars.get(k).cloned()).expect("test config")
     }
 }
@@ -154,13 +159,26 @@ pub fn soil_input() -> Value {
 #[macro_export]
 macro_rules! test_app {
     ($db:expr, $ai:expr) => {{
+        $crate::test_app_with_cfg!($db, $ai, $db.config())
+    }};
+}
+
+/// Builds the full Actix app using an explicit `AppConfig` (for rate-limit / metrics-token tests).
+#[macro_export]
+macro_rules! test_app_with_cfg {
+    ($db:expr, $ai:expr, $cfg:expr) => {{
+        use actix_web::middleware::from_fn;
         use actix_web::{web, App};
+        use agriculture_api::controllers::metrics_controller::count_responses;
         use agriculture_api::controllers::{configure_app, AppStartTime};
         use agriculture_api::services::jobs::JobExecutor;
         use agriculture_api::services::*;
-        let cfg = $db.config();
+        use agriculture_api::utils::security::{build_cors, security_headers};
+        use agriculture_api::utils::telemetry::request_id_header;
+        let cfg = $cfg;
         let pool = $db.pool.clone();
         let executor = std::sync::Arc::new(JobExecutor::new($ai.clone()));
+        let origins = cfg.cors_allowed_origins.clone();
         actix_web::test::init_service(
             App::new()
                 .app_data(web::Data::new(cfg.clone()))
@@ -184,6 +202,10 @@ macro_rules! test_app {
                 .app_data(web::Data::new(AuditService::new(pool.clone())))
                 .app_data(web::Data::new(pool.clone()))
                 .app_data(web::Data::new(AppStartTime(std::time::Instant::now())))
+                .wrap(from_fn(count_responses))
+                .wrap(from_fn(request_id_header))
+                .wrap(security_headers())
+                .wrap(build_cors(&origins))
                 .wrap(tracing_actix_web::TracingLogger::default())
                 .configure(configure_app),
         )

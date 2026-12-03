@@ -59,7 +59,7 @@ Containers connect to the PostgreSQL installed on the host through
 Runtime behaviour:
 
 - Every response carries an `x-request-id` header.
-- Logs are JSON with one access line per request (`LOG_FORMAT=pretty` for local reading).
+- Logs are plain text with one access line per request, `[GET] /path -> 200 (3ms) rid=<id>` (`LOG_FORMAT=json` for log collectors).
 - Errors are RFC 9457 `application/problem+json`.
 - On SIGINT/SIGTERM the API gives in-flight requests 30 s to finish. Workers stop
   claiming new jobs and drain the running ones; anything unfinished is recovered by lease

@@ -124,7 +124,8 @@ mod tests {
 
     #[test]
     fn redacts_urls_and_bearer_tokens_in_error_messages() {
-        let raw = "connect failed on postgresql://agri:hunter2@db:5432/agri with Bearer abc.def.ghi";
+        let raw =
+            "connect failed on postgresql://agri:hunter2@db:5432/agri with Bearer abc.def.ghi";
         let redacted = redact_sensitive(raw);
         assert!(!redacted.contains("hunter2"), "{redacted}");
         assert!(!redacted.contains("abc.def.ghi"), "{redacted}");

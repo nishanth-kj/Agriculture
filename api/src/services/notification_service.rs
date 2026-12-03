@@ -1,9 +1,9 @@
 use diesel::prelude::*;
 
-use crate::db::{self, DbPool};
 use crate::models::dtos::{NotificationDto, Page, ValidPage};
+use crate::models::entities::notifications;
 use crate::models::entities::NotificationRow;
-use crate::schema::notifications;
+use crate::utils::db::{self, DbPool};
 use crate::utils::AppError;
 use crate::utils::AuthUser;
 

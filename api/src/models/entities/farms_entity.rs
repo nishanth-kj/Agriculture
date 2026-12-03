@@ -1,7 +1,18 @@
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 
-use crate::schema::{farm_memberships, farms};
+diesel::table! {
+    farms (id) {
+        id -> Int4,
+        name -> Text,
+        location -> Nullable<Text>,
+        area_hectares -> Nullable<Float8>,
+        owner_user_id -> Int4,
+        status -> Int4,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
+    }
+}
 
 #[derive(Debug, Clone, Queryable, Selectable)]
 #[diesel(table_name = farms, check_for_backend(diesel::pg::Pg))]
@@ -23,24 +34,4 @@ pub struct NewFarm<'a> {
     pub location: Option<&'a str>,
     pub area_hectares: Option<f64>,
     pub owner_user_id: i32,
-}
-
-#[derive(Debug, Clone, Queryable, Selectable)]
-#[diesel(table_name = farm_memberships, check_for_backend(diesel::pg::Pg))]
-pub struct MembershipRow {
-    pub farm_id: i32,
-    pub user_id: i32,
-    pub role: String,
-    pub status: i32,
-    pub created_by: Option<i32>,
-    pub created_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Insertable)]
-#[diesel(table_name = farm_memberships)]
-pub struct NewMembership<'a> {
-    pub farm_id: i32,
-    pub user_id: i32,
-    pub role: &'a str,
-    pub created_by: Option<i32>,
 }

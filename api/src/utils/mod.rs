@@ -1,5 +1,6 @@
 pub mod app_error;
 pub mod auth_user;
+pub mod db;
 pub mod enum_base;
 pub mod env_util;
 pub mod jwt;
@@ -13,6 +14,7 @@ pub mod validate;
 
 pub use app_error::{AppError, ProblemDetails};
 pub use auth_user::AuthUser;
+pub use db::{create_pool, DbConn, DbPool};
 pub use enum_base::BaseEnum;
 pub use env_util::EnvReader;
 pub use migrate::run_migrations;

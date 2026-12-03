@@ -6,14 +6,14 @@ use crate::config::AppConfig;
 use crate::constants::PasswordAlgorithm;
 use crate::constants::Status;
 use crate::constants::{FarmRole, GlobalRole};
-use crate::db::{self, DbPool};
 use crate::models::dtos::{
     validate_password, ChangePasswordRequest, FarmMembershipSummary, MeDto, UpdateProfileRequest,
     ValidRegister,
 };
+use crate::models::entities::{farm_memberships, farms, role, user, user_role};
 use crate::models::entities::{NewAudit, NewFarm, NewMembership, NewUser, NewUserRole, UserRow};
-use crate::schema::{farm_memberships, farms, role, user, user_role};
 use crate::services::audit_service;
+use crate::utils::db::{self, DbPool};
 use crate::utils::jwt::JwtKeys;
 use crate::utils::password::{dummy_verify, hash_password, verify_password, Verified};
 use crate::utils::{validate, AppError};

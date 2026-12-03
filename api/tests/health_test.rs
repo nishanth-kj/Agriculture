@@ -3,13 +3,13 @@ use std::time::Instant;
 use actix_web::{test, web, App};
 
 use agriculture_api::controllers::{configure_app, AppStartTime};
-use agriculture_api::db::create_pool;
 use agriculture_api::services::{HealthService, ReferenceService};
+use agriculture_api::utils::db::create_pool;
 use agriculture_api::utils::security::{build_cors, security_headers};
 
 /// Pool pointing at a port where nothing listens, so readiness must report 503
 /// without the test needing a real PostgreSQL.
-fn unreachable_pool() -> agriculture_api::db::DbPool {
+fn unreachable_pool() -> agriculture_api::utils::db::DbPool {
     create_pool("postgres://nobody:nothing@127.0.0.1:1/none", 1)
 }
 

@@ -17,7 +17,7 @@ path = "src/main.rs"
 
 [[bin]]
 name = "worker-service"
-path = "src/worker_main.rs"
+path = "src/bin/worker_service.rs"
 
 [dependencies]
 actix-web = { version = "4.9", features = ["cookies"] }

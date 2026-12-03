@@ -3,14 +3,14 @@ use serde_json::json;
 
 use crate::constants::FarmAction;
 use crate::constants::Status;
-use crate::db::{self, DbPool};
 use crate::models::dtos::{
     InventoryItemDto, Page, ValidInventory, ValidInventoryUpdate, ValidPage,
 };
+use crate::models::entities::stock;
 use crate::models::entities::{NewAudit, NewStock, StockChanges, StockRow};
-use crate::schema::stock;
 use crate::services::audit_service;
 use crate::services::farm_service::authorize;
+use crate::utils::db::{self, DbPool};
 use crate::utils::AppError;
 use crate::utils::AuthUser;
 

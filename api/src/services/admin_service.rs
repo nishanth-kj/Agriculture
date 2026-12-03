@@ -6,14 +6,14 @@ use serde_json::json;
 use crate::constants::PasswordAlgorithm;
 use crate::constants::Status;
 use crate::constants::{FarmRole, GlobalRole};
-use crate::db::{self, DbPool};
 use crate::models::dtos::{
     AdminDashboardDto, AdminWorkerDto, CountByLabel, Page, UserSummaryDto, ValidPage, ValidWorker,
 };
+use crate::models::entities::{farm_memberships, farms, jobs, role, user, user_role, worker};
 use crate::models::entities::{NewAudit, NewMembership, NewUser, NewWorker, WorkerRow};
-use crate::schema::{farm_memberships, farms, jobs, role, user, user_role, worker};
 use crate::services::audit_service;
 use crate::services::auth_service::{find_by_identifier, insert_user_with_role};
+use crate::utils::db::{self, DbPool};
 use crate::utils::password::hash_password;
 use crate::utils::AppError;
 use crate::utils::AuthUser;

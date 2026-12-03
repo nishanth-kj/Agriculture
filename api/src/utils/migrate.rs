@@ -11,7 +11,7 @@ use diesel::pg::PgConnection;
 use diesel::prelude::*;
 use diesel::sql_types::{Nullable, Text};
 
-use crate::db::DbPool;
+use crate::utils::db::DbPool;
 
 include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
 

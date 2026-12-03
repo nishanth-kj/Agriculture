@@ -5,10 +5,10 @@ use diesel::prelude::*;
 use diesel::PgConnection;
 use serde_json::{json, Value};
 
-use crate::db::{self, DbPool};
 use crate::models::dtos::{AuditLogDto, AuditQuery, Page};
+use crate::models::entities::audit_logs;
 use crate::models::entities::{AuditRow, NewAudit};
-use crate::schema::audit_logs;
+use crate::utils::db::{self, DbPool};
 use crate::utils::AppError;
 
 impl NewAudit {

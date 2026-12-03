@@ -1,7 +1,7 @@
 use diesel::sql_query;
 use diesel::RunQueryDsl;
 
-use crate::db::DbPool;
+use crate::utils::db::DbPool;
 use crate::utils::AppError;
 
 #[derive(Clone)]

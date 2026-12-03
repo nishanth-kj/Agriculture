@@ -2,7 +2,19 @@ use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use serde_json::Value;
 
-use crate::schema::{audit_logs, notifications};
+diesel::table! {
+    audit_logs (id) {
+        id -> Int8,
+        actor_user_id -> Nullable<Int4>,
+        action -> Text,
+        entity_type -> Text,
+        entity_id -> Nullable<Text>,
+        farm_id -> Nullable<Int4>,
+        detail -> Jsonb,
+        request_id -> Nullable<Text>,
+        created_at -> Timestamptz,
+    }
+}
 
 #[derive(Debug, Clone, Queryable, Selectable)]
 #[diesel(table_name = audit_logs, check_for_backend(diesel::pg::Pg))]
@@ -28,27 +40,4 @@ pub struct NewAudit {
     pub farm_id: Option<i32>,
     pub detail: Value,
     pub request_id: Option<String>,
-}
-
-#[derive(Debug, Clone, Queryable, Selectable)]
-#[diesel(table_name = notifications, check_for_backend(diesel::pg::Pg))]
-pub struct NotificationRow {
-    pub id: i64,
-    pub user_id: i32,
-    pub farm_id: Option<i32>,
-    pub title: String,
-    pub body: String,
-    pub job_id: Option<uuid::Uuid>,
-    pub read_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Insertable)]
-#[diesel(table_name = notifications)]
-pub struct NewNotification {
-    pub user_id: i32,
-    pub farm_id: Option<i32>,
-    pub title: String,
-    pub body: String,
-    pub job_id: Option<uuid::Uuid>,
 }

@@ -3,7 +3,23 @@ use diesel::prelude::*;
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::schema::schedules;
+diesel::table! {
+    schedules (id) {
+        id -> Uuid,
+        name -> Text,
+        farm_id -> Nullable<Int4>,
+        job_type -> Text,
+        input -> Jsonb,
+        cron_expression -> Text,
+        timezone -> Text,
+        enabled -> Bool,
+        next_run_at -> Timestamptz,
+        last_run_at -> Nullable<Timestamptz>,
+        created_by -> Nullable<Int4>,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
+    }
+}
 
 #[derive(Debug, Clone, Queryable, QueryableByName, Selectable)]
 #[diesel(table_name = schedules, check_for_backend(diesel::pg::Pg))]

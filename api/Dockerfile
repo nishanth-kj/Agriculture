@@ -19,7 +19,7 @@ COPY Cargo.toml Cargo.lock build.rs ./
 RUN mkdir -p src && \
     echo "pub fn dummy() {}" > src/lib.rs && \
     echo "fn main() {}" > src/main.rs && \
-    echo "fn main() {}" > src/worker_main.rs
+    mkdir -p src/bin && echo "fn main() {}" > src/bin/worker_service.rs
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \

@@ -9,10 +9,9 @@ use uuid::Uuid;
 use crate::config::AppConfig;
 use crate::constants::Status;
 use crate::constants::{FarmAction, JobStatus, JobType};
-use crate::db::{self, DbPool};
 use crate::models::dtos::{CreateJobRequest, JobDto, ListJobsQuery, Page};
+use crate::models::entities::{jobs, soil_data};
 use crate::models::entities::{JobRow, NewAudit, NewJob, SoilRow};
-use crate::schema::{jobs, soil_data};
 use crate::services::audit_service;
 use crate::services::farm_service::authorize;
 use crate::services::jobs::ai_client::AiError;
@@ -20,6 +19,7 @@ use crate::services::jobs::executor::{finalize_failure, finalize_success, JobExe
 use crate::services::jobs::job_types::{spec, validate_input};
 use crate::services::jobs::queue;
 use crate::services::metrics;
+use crate::utils::db::{self, DbPool};
 use crate::utils::AppError;
 use crate::utils::AuthUser;
 

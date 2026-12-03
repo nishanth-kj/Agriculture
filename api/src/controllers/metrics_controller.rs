@@ -5,8 +5,8 @@ use actix_web::middleware::Next;
 use actix_web::{web, HttpRequest, HttpResponse};
 
 use crate::config::AppConfig;
-use crate::db::{self, DbPool};
 use crate::services::metrics;
+use crate::utils::db::{self, DbPool};
 use crate::utils::AppError;
 
 /// Prometheus scrape endpoint. When `METRICS_TOKEN` is set, requires

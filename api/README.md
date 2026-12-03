@@ -25,17 +25,18 @@ api/
 ├── tests/                      # HTTP + PostgreSQL integration tests (one throwaway DB per test)
 └── src/
     ├── config/                 # all settings: defaults + resolve_* per area (app, database, jwt, ai, worker); fails fast on missing/invalid values
-    ├── db.rs                   # r2d2 pool, db::run (blocking pool)
-    ├── constants/              # domain enums (one file each, define_code_value_enum!) + crop catalog
+    ├── constants/              # domain enums, one file each (define_code_value_enum!)
     ├── controllers/            # Actix routes + OpenAPI annotations (one module per resource)
     ├── services/               # business logic and repositories
     │   ├── jobs/               # queue SQL, job types/contracts, AI client, executor, job API
     │   └── workers/            # worker loop, lease sweeper, scheduler loop
-    ├── models/{dtos,entities}/ # API DTOs (validation) and Diesel rows
-    ├── utils/                  # AppError (RFC 9457), EnvReader, BaseEnum + enum macro, AuthUser extractor, rate limiter, migration runner, JWT, passwords, validators, telemetry
-    ├── schema.rs               # Diesel tables (kept in sync with migrations)
-    ├── main.rs                 # agriculture-api
-    └── worker_main.rs          # worker-service
+    ├── models/
+    │   ├── dtos/               # API DTOs (validation)
+    │   └── entities/           # one <table>_entity.rs per table: diesel::table! + row structs
+    ├── utils/                  # db pool + db::run, migration runner, EnvReader, BaseEnum + enum macro, AppError (RFC 9457), AuthUser extractor, rate limiter, JWT, passwords, validators, telemetry
+    ├── bin/worker_service.rs   # worker-service binary
+    ├── lib.rs                  # module tree shared by both binaries and the tests
+    └── main.rs                 # agriculture-api binary
 ```
 
 ## Run locally
@@ -80,7 +81,7 @@ each in its own transaction. Applied versions are recorded in `schema_migrations
 To add a migration, create the next file (`V0005_<name>.sql`) by hand. There are no down
 files. Keep changes expand-only: add things, and never drop or rename in the same
 release. Never edit a file that has already been applied; add a new one. Update
-`src/schema.rs` to match.
+the table in `src/models/entities/<table>_entity.rs` to match.
 
 A file can also be run directly against a scratch database:
 

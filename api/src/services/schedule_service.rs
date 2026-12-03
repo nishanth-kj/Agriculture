@@ -19,14 +19,14 @@ use uuid::Uuid;
 
 use crate::config::SCHEDULER_ADVISORY_LOCK_KEY;
 use crate::constants::FarmAction;
-use crate::db::{self, DbPool};
 use crate::models::dtos::{CreateScheduleRequest, ScheduleDto, UpdateScheduleRequest};
+use crate::models::entities::{schedule_runs, schedules};
 use crate::models::entities::{NewAudit, NewJob, NewSchedule, ScheduleRow};
-use crate::schema::{schedule_runs, schedules};
 use crate::services::audit_service;
 use crate::services::farm_service::authorize;
 use crate::services::jobs::job_types::{spec, validate_input};
 use crate::services::jobs::queue;
+use crate::utils::db::{self, DbPool};
 use crate::utils::AuthUser;
 use crate::utils::{validate, AppError};
 

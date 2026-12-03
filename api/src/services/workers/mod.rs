@@ -9,10 +9,10 @@ use std::time::Duration;
 use tokio::sync::{watch, Semaphore};
 use tracing::{error, info, warn, Instrument};
 
-use crate::db::{self, DbPool};
 use crate::services::jobs::executor::{finalize_failure, finalize_success};
 use crate::services::jobs::{queue, AiError, JobExecutor};
 use crate::services::schedule_service;
+use crate::utils::db::{self, DbPool};
 
 #[derive(Debug, Clone)]
 pub struct WorkerSettings {

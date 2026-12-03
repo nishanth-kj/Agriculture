@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use diesel::prelude::*;
 use diesel::PgConnection;
 
-use crate::schema::jobs;
+use crate::models::entities::jobs;
 use crate::utils::AppError;
 
 pub static HTTP_2XX: AtomicU64 = AtomicU64::new(0);

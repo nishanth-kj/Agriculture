@@ -21,16 +21,16 @@ use tracing::{error, info};
 use agriculture_api::config::AppConfig;
 use agriculture_api::config::{SHUTDOWN_TIMEOUT_SECONDS, STALE_LEASE_RECOVERY_INTERVAL_MS};
 use agriculture_api::constants::{GlobalRole, Status};
-use agriculture_api::db::{self, create_pool, DbPool};
 use agriculture_api::models::dtos::validate_password;
+use agriculture_api::models::entities::{role, user, user_role};
 use agriculture_api::models::entities::{NewAudit, NewUser, NewUserRole};
-use agriculture_api::schema::{role, user, user_role};
 use agriculture_api::services::audit_service;
 use agriculture_api::services::auth_service::{find_by_identifier, insert_user_with_role};
 use agriculture_api::services::jobs::{HttpAiClient, JobExecutor};
 use agriculture_api::services::workers::{
     run_job_workers, run_scheduler, run_sweeper, WorkerSettings,
 };
+use agriculture_api::utils::db::{self, create_pool, DbPool};
 use agriculture_api::utils::run_migrations;
 use agriculture_api::utils::{password::hash_password, validate, AppError, EnvReader};
 

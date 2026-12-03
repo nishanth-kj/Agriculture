@@ -5,11 +5,11 @@ use diesel::prelude::*;
 
 use crate::constants::FarmAction;
 use crate::constants::Status;
-use crate::db::{self, DbPool};
 use crate::models::dtos::{CropPredictionDto, Page, SoilTestDto, ValidPage};
+use crate::models::entities::{crop_prediction, soil_data};
 use crate::models::entities::{CropPredictionRow, SoilRow};
-use crate::schema::{crop_prediction, soil_data};
 use crate::services::farm_service::authorize;
+use crate::utils::db::{self, DbPool};
 use crate::utils::AppError;
 use crate::utils::AuthUser;
 

@@ -6,7 +6,7 @@ mod common;
 use diesel::prelude::*;
 use serde_json::json;
 
-use agriculture_api::schema::{audit_logs, user};
+use agriculture_api::models::entities::{audit_logs, user};
 use agriculture_api::services::jobs::AiError;
 use common::{soil_input, FakeAi, TestDb};
 

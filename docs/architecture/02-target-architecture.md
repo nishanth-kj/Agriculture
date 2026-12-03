@@ -43,9 +43,10 @@ flowchart LR
     DJ --> LLM
 ```
 
-The crate layout mirrors the in-house Post-Board project: `config/`, `db.rs`, `constants/`,
-`controllers/`, `services/`, `models/{dtos,entities}`, `utils/`, `schema.rs`. Role enums live in `constants/`; the `AuthUser`
-extractor and rate limiter live in `utils/` (no separate `guards/` or `decorators/`).
+The crate layout: `config/` (settings), `constants/` (enums), `controllers/`, `services/`,
+`models/{dtos,entities}` (one entity file per table with its `diesel::table!`) and `utils/`
+(db pool, migrations, `AuthUser` extractor, rate limiter). `src/` holds only `lib.rs`,
+`main.rs` and `bin/worker_service.rs` besides these folders.
 
 ## 2. Boundaries and data ownership
 

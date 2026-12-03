@@ -18,8 +18,8 @@ use uuid::Uuid;
 
 use crate::config::{QUEUE_DEFAULT_BACKOFF_SECONDS, QUEUE_MAX_BACKOFF_SECONDS};
 use crate::constants::JobStatus;
+use crate::models::entities::jobs;
 use crate::models::entities::{JobRow, NewJob};
-use crate::schema::jobs;
 use crate::utils::AppError;
 
 pub fn is_terminal(status: &str) -> bool {

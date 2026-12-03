@@ -1,6 +1,23 @@
 use diesel::prelude::*;
 
-use crate::schema::{role, user, user_role};
+diesel::table! {
+    user (id) {
+        id -> Int4,
+        username -> Text,
+        email -> Nullable<Text>,
+        name -> Text,
+        password -> Text,
+        phone -> Nullable<Text>,
+        avatar -> Nullable<Bytea>,
+        parent_user_id -> Nullable<Int4>,
+        status -> Int4,
+        created_by -> Nullable<Int4>,
+        created_at -> Int8,
+        updated_by -> Nullable<Int4>,
+        updated_at -> Int8,
+        token_version -> Int4,
+    }
+}
 
 /// Columns of `user` the API reads. `avatar` (bytea) is intentionally never loaded.
 #[derive(Debug, Clone, Queryable, Selectable)]
@@ -25,22 +42,6 @@ pub struct NewUser<'a> {
     pub name: &'a str,
     pub password: &'a str,
     pub parent_user_id: Option<i32>,
-    pub status: i32,
-    pub created_by: Option<i32>,
-}
-
-#[derive(Debug, Clone, Queryable, Selectable)]
-#[diesel(table_name = role, check_for_backend(diesel::pg::Pg))]
-pub struct RoleRow {
-    pub id: i32,
-    pub name: String,
-}
-
-#[derive(Debug, Insertable)]
-#[diesel(table_name = user_role)]
-pub struct NewUserRole {
-    pub user_id: i32,
-    pub role_id: i32,
     pub status: i32,
     pub created_by: Option<i32>,
 }

@@ -9,7 +9,7 @@ import { user, userRole, worker, stock } from "@/drizzle/schema";
 const ROLE_CODES: Record<string, number> = { ADMIN: 1, FARMER: 2, WORKER: 3 };
 
 /** `user_role.role_id` as its role name (`ADMIN`, `FARMER`, `WORKER`). */
-const roleName = sql<string>`CASE ${userRole.roleId} WHEN 1 THEN 'ADMIN' WHEN 2 THEN 'FARMER' WHEN 3 THEN 'WORKER' END`;
+const roleNameExpr = sql<string>`CASE ${userRole.roleId} WHEN 1 THEN 'ADMIN' WHEN 2 THEN 'FARMER' WHEN 3 THEN 'WORKER' END`;
 
 export class UserService {
     /**
@@ -24,7 +24,7 @@ export class UserService {
 
             // Get role distribution
             const roles = await db.select({
-                name: roleName,
+                name: roleNameExpr,
                 count: count(userRole.userId)
             })
                 .from(userRole)
@@ -83,7 +83,7 @@ export class UserService {
             name: user.name,
             username: user.username,
             password: user.password,
-            role: roleName
+            role: roleNameExpr
         })
             .from(user)
             .leftJoin(userRole, eq(user.id, userRole.userId))

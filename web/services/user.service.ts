@@ -193,7 +193,7 @@ export class UserService {
             email: user.email,
             name: user.name,
             username: user.username,
-            role: roleName
+            role: roleNameExpr
         })
             .from(user)
             .leftJoin(userRole, eq(user.id, userRole.userId))

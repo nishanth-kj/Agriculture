@@ -5,7 +5,7 @@
 | Service | Image / command | Scale | Needs |
 | --- | --- | --- | --- |
 | api | `ghcr.io/<owner>/agriculture-api` → `/app/agriculture-api` | ≥ 2 replicas behind a load balancer | PostgreSQL, ai |
-| worker | same image → `/app/worker-service` | 1+ (each runs workers, sweeper and scheduler; scheduler is safe with many) | PostgreSQL, ai |
+| worker | same image → `/app/agriculture-api worker` | 1+ (each runs workers, sweeper and scheduler; scheduler is safe with many) | PostgreSQL, ai |
 | ai | `ghcr.io/<owner>/agriculture-ai` | 1+ on the **private** network | Gemini key |
 | web | `ghcr.io/<owner>/agriculture-web` | 1+ | api (and PostgreSQL until P10) |
 | PostgreSQL | managed or host install (16+) | primary + backups | — |
@@ -34,7 +34,7 @@ No Redis. PostgreSQL is the database and the job queue.
 ## Order of operations for a release
 
 1. Take a backup ([backup-restore.md](backup-restore.md)).
-2. Run migrations once: `worker-service migrate`. Migrations are expand-only and safe for
+2. Run migrations once: `agriculture-api migrate`. Migrations are expand-only and safe for
    the running version.
 3. Deploy `ai`, then `worker`, then `api`, then `web`. Each waits for the previous one
    to be healthy (`/internal/v1/health/`, `/health/ready`).
@@ -46,7 +46,7 @@ No Redis. PostgreSQL is the database and the job queue.
 ## Bootstrap the first admin
 
 ```bash
-ADMIN_PASSWORD='<strong password>' worker-service create-admin <username> [email]
+ADMIN_PASSWORD='<strong password>' agriculture-api create-admin <username> [email]
 ```
 
 The command is idempotent: it creates the account or promotes an existing one and resets

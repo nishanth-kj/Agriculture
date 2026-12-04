@@ -34,7 +34,7 @@ public class AgriApiClient {
     // ---------- auth ----------
 
     /** Logs in and stores the token. Returns the user (`/me` shape incl. `farms`). */
-    public JSONObject login(String identifier, String password) throws IOException, ApiProblem {
+    public JSONObject login(String identifier, String password) throws IOException, ApiError {
         JSONObject body = new JSONObject();
         put(body, "identifier", identifier);
         put(body, "password", password);
@@ -47,24 +47,24 @@ public class AgriApiClient {
     public void logout() {
         try {
             request("POST", "/auth/logout", null, null);
-        } catch (IOException | ApiProblem ignored) {
+        } catch (IOException | ApiError ignored) {
             // Offline or already expired: the local token is discarded either way.
         } finally {
             store.remove(TOKEN_KEY);
         }
     }
 
-    public JSONObject me() throws IOException, ApiProblem {
+    public JSONObject me() throws IOException, ApiError {
         return object(request("GET", "/me", null, null));
     }
 
     // ---------- farm data ----------
 
-    public JSONObject listInventory(int farmId, int limit, int offset) throws IOException, ApiProblem {
+    public JSONObject listInventory(int farmId, int limit, int offset) throws IOException, ApiError {
         return object(request("GET", "/farms/" + farmId + "/inventory?limit=" + limit + "&offset=" + offset, null, null));
     }
 
-    public JSONObject farmDashboard(int farmId) throws IOException, ApiProblem {
+    public JSONObject farmDashboard(int farmId) throws IOException, ApiError {
         return object(request("GET", "/farms/" + farmId + "/dashboard", null, null));
     }
 
@@ -75,7 +75,7 @@ public class AgriApiClient {
      * (status COMPLETED/FAILED); a PENDING job must be polled with {@link #getJob}.
      */
     public JSONObject submitJob(String jobType, int farmId, JSONObject input, boolean waitInline, String idempotencyKey)
-            throws IOException, ApiProblem {
+            throws IOException, ApiError {
         JSONObject body = new JSONObject();
         put(body, "job_type", jobType);
         put(body, "farm_id", farmId);
@@ -83,7 +83,7 @@ public class AgriApiClient {
         return object(request("POST", "/jobs" + (waitInline ? "?wait=true" : ""), body.toString(), idempotencyKey));
     }
 
-    public JSONObject getJob(String id) throws IOException, ApiProblem {
+    public JSONObject getJob(String id) throws IOException, ApiError {
         return object(request("GET", "/jobs/" + id, null, null));
     }
 
@@ -95,7 +95,7 @@ public class AgriApiClient {
     // ---------- plumbing ----------
 
     /** Sends one request; returns the response body. Used directly by {@link OfflineQueue}. */
-    public String request(String method, String path, String body, String idempotencyKey) throws IOException, ApiProblem {
+    public String request(String method, String path, String body, String idempotencyKey) throws IOException, ApiError {
         Map<String, String> headers = new HashMap<>();
         headers.put("Accept", "application/json");
         if (body != null) headers.put("Content-Type", "application/json");
@@ -104,23 +104,31 @@ public class AgriApiClient {
         if (idempotencyKey != null) headers.put("Idempotency-Key", idempotencyKey);
         HttpTransport.Response r = http.send(method, baseUrl + "/api/v1" + path, headers, body);
         if (r.status == 401) store.remove(TOKEN_KEY);
-        if (r.status >= 400) throw ApiProblem.from(r.status, r.body);
+        if (r.status >= 400) throw ApiError.from(r.status, r.body);
         return r.body;
     }
 
-    private static JSONObject object(String body) throws ApiProblem {
+    private static JSONObject object(String body) throws ApiError {
         try {
-            return new JSONObject(body == null || body.isEmpty() ? "{}" : body);
+            JSONObject envelope = new JSONObject(body == null || body.isEmpty() ? "{}" : body);
+            if (envelope.has("status") && envelope.has("data")) {
+                if (envelope.optInt("status", 0) != 1) {
+                    throw ApiError.from(502, body);
+                }
+                JSONObject data = envelope.optJSONObject("data");
+                return data != null ? data : new JSONObject();
+            }
+            return envelope;
         } catch (JSONException e) {
-            throw new ApiProblem(502, "about:blank", "invalid JSON from API");
+            throw new ApiError(502, "INVALID_JSON", "invalid JSON from API", null);
         }
     }
 
-    static JSONArray array(String body) throws ApiProblem {
+    static JSONArray array(String body) throws ApiError {
         try {
             return new JSONArray(body);
         } catch (JSONException e) {
-            throw new ApiProblem(502, "about:blank", "invalid JSON from API");
+            throw new ApiError(502, "INVALID_JSON", "invalid JSON from API", null);
         }
     }
 

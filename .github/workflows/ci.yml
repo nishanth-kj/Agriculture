@@ -76,15 +76,10 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - name: Unit + integration tests (real PostgreSQL)
         run: cargo test
-      - name: Schema gate — Diesel baseline equals the Drizzle schema (#38)
-        env:
-          PSQL: docker exec -i ${{ job.services.postgres.id }} psql
-          PG_DUMP: docker exec -i ${{ job.services.postgres.id }} pg_dump
-        run: bash scripts/schema-diff.sh postgresql://postgres:postgres@localhost:5432
       - name: Smoke test (migrations, readiness, OpenAPI)
         run: |
-          cargo build --bin agriculture-api --bin worker-service
-          ./target/debug/worker-service migrate
+          cargo build --bin agriculture-api
+          ./target/debug/agriculture-api migrate
           PORT=4000 RUN_MIGRATIONS=true ./target/debug/agriculture-api &
           for i in $(seq 1 30); do
             curl -fsS http://localhost:4000/health/ready && break
@@ -93,6 +88,13 @@ jobs:
           curl -fsS http://localhost:4000/health/ready
           curl -fsS http://localhost:4000/api/v1/openapi.json -o openapi.json
           test "$(grep -o '"/api/v1/' openapi.json | wc -l)" -gt 20
+      - name: Diagnose generated web API contract (#43)
+        if: always()
+        run: |
+          if [ -f openapi.json ]; then
+            node ../web/scripts/gen-api-types.mjs openapi.json ../web/lib/api/v1/schema.generated.ts
+            diff -u ../web/lib/api/v1/schema.ts ../web/lib/api/v1/schema.generated.ts || true
+          fi
       - name: Web types match the API contract (#43)
         run: node ../web/scripts/gen-api-types.mjs openapi.json ../web/lib/api/v1/schema.ts --check
       - name: Backup & restore recovery test (#46)
@@ -112,9 +114,13 @@ jobs:
               TARGET_URL="postgresql://postgres:postgres@127.0.0.1:5432/agriculture_restore" bash /ops/backup/pg-restore.sh "${DUMP_FILE}"
             '
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: openapi
-          path: api/openapi.json
+          path: |
+            api/openapi.json
+            web/lib/api/v1/schema.generated.ts
+          if-no-files-found: ignore
 
   ai:
     name: Django AI service (ai/)

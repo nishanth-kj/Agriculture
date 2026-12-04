@@ -20,7 +20,7 @@ Base URL in local development: `http://localhost:4000`.
 | Versioning | Breaking changes go to a new prefix (`/api/v2`). Additive changes (new fields, endpoints) can appear in `/api/v1` at any time, so clients must ignore unknown fields. |
 | JSON | `snake_case` fields. Money is a decimal string with 2 places (`"19.50"`). Legacy-table timestamps are Unix seconds; platform tables (farms, jobs, schedules) use RFC 3339. |
 | Pagination | `?limit=1..100` (default 20) and `?offset=`. Response: `{ items, total, limit, offset }`. |
-| Errors | RFC 9457 `application/problem+json`: `{ type, title, status, detail }`. Internal details are never returned. Quote the `x-request-id` response header when reporting a problem. |
+| Envelope & errors | Every JSON response is `{ status, data, error }`: `status: 1` with `data` on success (`data: null` for empty actions), `status: 0` with `error: { errorCode, errorMessage, field }` on failure. Internal details are never returned. Quote the `x-request-id` response header when reporting a problem. |
 | Health | `GET /health/live` (process up), `GET /health/ready` (PostgreSQL reachable, otherwise 503). These sit outside `/api/v1`. |
 
 ## Authentication
@@ -30,7 +30,7 @@ POST /api/v1/auth/register   { "name": "Asha", "email": "asha@example.com", "pas
 POST /api/v1/auth/login      { "identifier": "asha@example.com", "password": "..." }
 ```
 
-Both return `{ token, token_type: "Bearer", expires_in, user }` and also set an HttpOnly
+Both return `data: { token, token_type: "Bearer", expires_in, user }` and also set an HttpOnly
 `token` cookie (`SameSite=Strict`).
 
 - **Browsers** rely on the cookie and send requests with `credentials: "include"`.
@@ -107,8 +107,8 @@ Idempotency-Key: 6f1c...           (optional but recommended)
 ```bash
 API=http://localhost:4000/api/v1
 TOKEN=$(curl -s $API/auth/login -H 'content-type: application/json' \
-  -d '{"identifier":"asha@example.com","password":"..."}' | jq -r .token)
-FARM=$(curl -s $API/me -H "authorization: Bearer $TOKEN" | jq '.farms[0].farm_id')
+  -d '{"identifier":"asha@example.com","password":"..."}' | jq -r .data.token)
+FARM=$(curl -s $API/me -H "authorization: Bearer $TOKEN" | jq '.data.farms[0].farm_id')
 
 curl -s "$API/farms/$FARM/inventory?limit=10" -H "authorization: Bearer $TOKEN"
 curl -s -X POST "$API/farms/$FARM/inventory" -H "authorization: Bearer $TOKEN" \

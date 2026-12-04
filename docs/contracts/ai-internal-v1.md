@@ -1,6 +1,6 @@
 # Internal AI service contract — v1
 
-> Caller: Rust API / worker-service only. Implementation: [ai/internal](../../ai/internal).
+> Caller: Rust API / agriculture-api worker only. Implementation: [ai/internal](../../ai/internal).
 > Rust side: [api/src/services/jobs](../../api/src/services/jobs). Tests on both sides pin this
 > contract (`ai/internal/tests.py`, `api/src/services/jobs/*` unit tests, `tests/api_test.rs`).
 

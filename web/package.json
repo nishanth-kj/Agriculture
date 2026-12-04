@@ -10,8 +10,6 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "env:check": "tsx scripts/validate-env.ts",
-    "generate": "drizzle-kit generate",
-    "migrate": "drizzle-kit migrate",
     "seed": "tsx drizzle/seed/seed.ts",
     "studio": "drizzle-kit studio",
     "test": "node --experimental-strip-types --test lib/api/v1/legacy.test.ts tests/*.test.ts",

@@ -7,7 +7,7 @@ use std::fmt;
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 
-use crate::utils::AppError;
+use crate::exceptions::AppException;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Claims {
@@ -54,7 +54,7 @@ impl JwtKeys {
         email: Option<String>,
         role: Option<String>,
         version: i32,
-    ) -> Result<String, AppError> {
+    ) -> Result<String, AppException> {
         let now = chrono::Utc::now().timestamp();
         let claims = Claims {
             id: user_id,
@@ -65,15 +65,15 @@ impl JwtKeys {
             exp: now + self.ttl_seconds,
         };
         encode(&Header::new(Algorithm::HS256), &claims, &self.encoding)
-            .map_err(|e| AppError::Internal(format!("jwt encode: {e}")))
+            .map_err(|e| AppException::Internal(format!("jwt encode: {e}")))
     }
 
-    pub fn verify(&self, token: &str) -> Result<Claims, AppError> {
+    pub fn verify(&self, token: &str) -> Result<Claims, AppException> {
         let mut validation = Validation::new(Algorithm::HS256);
         validation.leeway = 30;
         decode::<Claims>(token, &self.decoding, &validation)
             .map(|d| d.claims)
-            .map_err(|_| AppError::Unauthorized)
+            .map_err(|_| AppException::Unauthorized)
     }
 }
 

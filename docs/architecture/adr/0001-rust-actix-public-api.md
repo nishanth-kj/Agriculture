@@ -15,9 +15,9 @@ whatever the web does. There is no single place to enforce authorization or API 
 - A new Rust service in `api/` (Actix Web 4, Tokio, Diesel 2 + r2d2 on PostgreSQL) is the **only** public
   API, versioned under `/api/v1` and documented with OpenAPI generated from code (`utoipa`). The Django
   service moves from `api/` to `ai/`.
-- The crate follows the layout of the in-house Post-Board project: `config.rs`, `db.rs`, `constants/`,
-  `controllers/` (one `configure` fn per resource), `services/`, `models/{dtos,entities}`, `guards/`,
-  `decorators/`, `utils/`, `schema.rs`, plus two binaries: `agriculture-api` (HTTP) and `worker-service`
+- The crate follows the in-house layout: `config/`, `constants/` (enums),
+  `controllers/` (one `configure` fn per resource), `services/`, `models/{dtos,entities}` (one
+  entity file per table), `utils/` (db pool, migrations, `AuthUser` extractor), one binary, `agriculture-api`, with commands `serve` (HTTP), `worker`, `migrate` and `create-admin`
   (queue workers and scheduler).
 - Next.js route handlers shrink to zero over the migration; the web app becomes a UI client.
 - Django becomes internal-only ([ADR-0004](0004-django-internal-ai-service.md)).

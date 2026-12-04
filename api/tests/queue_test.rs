@@ -10,17 +10,18 @@ use diesel::prelude::*;
 use serde_json::json;
 use uuid::Uuid;
 
-use agriculture_api::models::entities::NewJob;
-use agriculture_api::schema::{jobs, notifications, schedule_runs};
-use agriculture_api::services::jobs::executor::{finalize_success, JobExecutor};
-use agriculture_api::services::jobs::queue;
-use agriculture_api::services::schedule_service;
-use agriculture_api::services::workers::{run_job_workers, WorkerSettings};
+use agriculture_api::config::WorkerSettings;
+use agriculture_api::models::database::Job;
+use agriculture_api::models::database::{jobs, notifications, schedule_runs};
+use agriculture_api::services::tick;
+use agriculture_api::services::{finalize_success, JobExecutorServiceImpl};
+use agriculture_api::services::{WorkerServiceImpl, WorkerServiceTrait};
+use agriculture_api::utils::job_queue as queue;
 use common::{FakeAi, TestDb};
 
-fn new_job(job_type: &str, farm_id: Option<i32>, input: serde_json::Value) -> NewJob {
-    NewJob {
-        id: Uuid::new_v4(),
+fn new_job(job_type: &str, farm_id: Option<i32>, input: serde_json::Value) -> Job {
+    Job {
+        jobs_id: Uuid::new_v4(),
         job_type: job_type.into(),
         farm_id,
         created_by: None,
@@ -28,6 +29,7 @@ fn new_job(job_type: &str, farm_id: Option<i32>, input: serde_json::Value) -> Ne
         max_attempts: 3,
         priority: 0,
         idempotency_key: None,
+        ..Default::default()
     }
 }
 
@@ -59,9 +61,10 @@ fn concurrent_claims_never_hand_out_a_job_twice() {
                 let mut conn = pool.get().unwrap();
                 let wid = format!("w{w}");
                 while let Some(job) = queue::claim_next(&mut conn, &wid, 30).unwrap() {
-                    seen.lock().unwrap().push(job.id);
+                    seen.lock().unwrap().push(job.jobs_id);
                     let done =
-                        finalize_success(&mut conn, job.id, &wid, json!({ "output": {} })).unwrap();
+                        finalize_success(&mut conn, job.jobs_id, &wid, json!({ "output": {} }))
+                            .unwrap();
                     assert!(done.is_some(), "owner can complete its job");
                 }
             })
@@ -96,12 +99,12 @@ fn expired_lease_is_recovered_and_old_owner_is_fenced_out() {
     let claimed = queue::claim_next(&mut conn, "worker-a", 1)
         .unwrap()
         .unwrap();
-    assert_eq!(claimed.id, job.id);
+    assert_eq!(claimed.jobs_id, job.jobs_id);
     assert_eq!(claimed.attempts, 1);
     std::thread::sleep(Duration::from_millis(1500));
 
     assert_eq!(queue::recover_expired(&mut conn).unwrap(), 1);
-    let j = queue::get(&mut conn, job.id).unwrap().unwrap();
+    let j = queue::get(&mut conn, job.jobs_id).unwrap().unwrap();
     assert_eq!(j.status, "PENDING");
 
     // Worker B takes it over.
@@ -111,16 +114,24 @@ fn expired_lease_is_recovered_and_old_owner_is_fenced_out() {
     assert_eq!(b.attempts, 2);
 
     // A comes back: heartbeat and completion are refused.
-    assert!(!queue::heartbeat(&mut conn, job.id, "worker-a", 30).unwrap());
-    assert!(
-        finalize_success(&mut conn, job.id, "worker-a", json!({ "output": "stale" }))
-            .unwrap()
-            .is_none()
-    );
+    assert!(!queue::heartbeat(&mut conn, job.jobs_id, "worker-a", 30).unwrap());
+    assert!(finalize_success(
+        &mut conn,
+        job.jobs_id,
+        "worker-a",
+        json!({ "output": "stale" })
+    )
+    .unwrap()
+    .is_none());
     // B completes normally.
-    let done = finalize_success(&mut conn, job.id, "worker-b", json!({ "output": "fresh" }))
-        .unwrap()
-        .unwrap();
+    let done = finalize_success(
+        &mut conn,
+        job.jobs_id,
+        "worker-b",
+        json!({ "output": "fresh" }),
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(done.status, "COMPLETED");
     assert_eq!(done.result.unwrap()["output"], "fresh");
 }
@@ -135,7 +146,7 @@ fn retries_back_off_then_dead_letter() {
     )
     .unwrap();
     for attempt in 1..=3 {
-        diesel::update(jobs::table.find(job.id))
+        diesel::update(jobs::table.find(job.jobs_id))
             .set(jobs::run_at.eq(chrono::Utc::now()))
             .execute(&mut conn)
             .unwrap();
@@ -190,8 +201,9 @@ async fn worker_runtime_processes_queue_and_drains_on_shutdown() {
         job_timeout: Duration::from_secs(5),
         drain_timeout: Duration::from_secs(10),
     };
-    let executor = Arc::new(JobExecutor::new(ai.clone()));
-    let handle = tokio::spawn(run_job_workers(db.pool.clone(), executor, settings, rx));
+    let executor = Arc::new(JobExecutorServiceImpl::new(ai.clone()));
+    let service = WorkerServiceImpl::new(db.pool.clone(), executor, settings);
+    let handle = tokio::spawn(async move { service.run_job_workers(rx).await });
 
     let pool = db.pool.clone();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
@@ -241,7 +253,7 @@ fn two_schedulers_never_double_fire_and_reminder_notifies_members() {
     .unwrap();
     let due = chrono::Utc::now() - chrono::Duration::minutes(1);
     diesel::sql_query(format!(
-        "INSERT INTO schedules(id, name, farm_id, job_type, input, cron_expression, next_run_at, created_by)
+        "INSERT INTO schedules(schedules_id, name, farm_id, job_type, input, cron_expression, next_run_at, created_by)
          VALUES ('{}', 'Irrigate', 1, 'reminder', '{{\"title\":\"Irrigate\"}}', '* * * * *', '{}', 1)",
         Uuid::new_v4(),
         due.to_rfc3339()
@@ -256,9 +268,7 @@ fn two_schedulers_never_double_fire_and_reminder_notifies_members() {
             let pool = db.pool.clone();
             std::thread::spawn(move || {
                 let mut c = pool.get().unwrap();
-                (0..5)
-                    .map(|_| schedule_service::tick(&mut c, now).unwrap())
-                    .sum::<usize>()
+                (0..5).map(|_| tick(&mut c, now).unwrap()).sum::<usize>()
             })
         })
         .collect();
@@ -280,11 +290,11 @@ fn two_schedulers_never_double_fire_and_reminder_notifies_members() {
     ))
     .execute(&mut conn)
     .unwrap();
-    assert_eq!(schedule_service::tick(&mut conn, now).unwrap(), 0);
+    assert_eq!(tick(&mut conn, now).unwrap(), 0);
 
     // Running the reminder job notifies the farm members.
     let job = queue::claim_next(&mut conn, "w", 30).unwrap().unwrap();
-    finalize_success(&mut conn, job.id, "w", json!({}))
+    finalize_success(&mut conn, job.jobs_id, "w", json!({}))
         .unwrap()
         .unwrap();
     let notes: i64 = notifications::table

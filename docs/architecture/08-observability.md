@@ -4,7 +4,7 @@
 
 ## Logs
 
-- JSON, one object per line (`LOG_FORMAT=pretty` for local reading), via `tracing`.
+- Plain text by default: one line per event and one access line per request, `[GET] /path -> 200 (3ms) rid=<request id>` (`utils/logger_util.rs`). `LOG_FORMAT=json` (set in docker-compose) emits one JSON object per line for log collectors.
 - **Access log:** one line per request, emitted when the TracingLogger span closes.
   - Fields: `request_id`, `http.method`, `http.route`, `http.status_code`,
     `http.client_ip`, `time.busy` / `time.idle`.

@@ -1,5 +1,5 @@
 # ==============================================================================
-# Multi-stage cached Dockerfile for the Agriculture Rust API and worker-service
+# Multi-stage cached Dockerfile for the Agriculture Rust API (API and worker: `agriculture-api worker`)
 # (same pattern as Post-Board: dependency layer cached separately from sources)
 # ==============================================================================
 
@@ -18,17 +18,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY Cargo.toml Cargo.lock build.rs ./
 RUN mkdir -p src && \
     echo "pub fn dummy() {}" > src/lib.rs && \
-    echo "fn main() {}" > src/main.rs && \
-    echo "fn main() {}" > src/worker_main.rs
+    echo "fn main() {}" > src/main.rs
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
-    cargo build --release --bin agriculture-api --bin worker-service && \
+    cargo build --release --bin agriculture-api && \
     rm -rf target/release/deps/agriculture_api* \
            target/release/deps/agriculture-api* \
-           target/release/deps/worker_service* \
-           target/release/agriculture-api* \
-           target/release/worker-service*
+           target/release/agriculture-api*
 
 # 2. Real sources (migrations are embedded into the binaries at compile time)
 COPY src ./src
@@ -36,7 +33,7 @@ COPY migrations ./migrations
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
-    cargo build --release --bin agriculture-api --bin worker-service
+    cargo build --release --bin agriculture-api
 
 # ------------------------------------------------------------------------------
 # Stage 2: minimal runtime
@@ -52,7 +49,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN groupadd -g 1001 agri && useradd -u 1001 -g agri -s /bin/false -m agri
 
 COPY --from=builder /usr/src/api/target/release/agriculture-api /app/agriculture-api
-COPY --from=builder /usr/src/api/target/release/worker-service /app/worker-service
 
 USER agri
 

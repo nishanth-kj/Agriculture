@@ -17,9 +17,11 @@ use diesel::PgConnection;
 use serde_json::{json, Value};
 
 use agriculture_api::config::AppConfig;
-use agriculture_api::db::{create_pool, run_migrations, DbPool};
-use agriculture_api::services::jobs::ai_client::AiFuture;
-use agriculture_api::services::jobs::{AiClient, AiError};
+use agriculture_api::exceptions::AiError;
+use agriculture_api::services::ai_service::AiFuture;
+use agriculture_api::services::AiServiceTrait;
+use agriculture_api::utils::db::{create_pool, DbPool};
+use agriculture_api::utils::run_migrations;
 
 pub struct TestDb {
     admin_url: String,
@@ -84,7 +86,9 @@ impl TestDb {
         for (k, v) in overrides {
             vars.insert(*k, (*v).to_string());
         }
-        AppConfig::from_lookup(|k| vars.get(k).cloned()).expect("test config")
+        let vars: HashMap<String, String> =
+            vars.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        AppConfig::from_lookup(move |k| vars.get(k).cloned()).expect("test config")
     }
 }
 
@@ -126,7 +130,7 @@ impl FakeAi {
     }
 }
 
-impl AiClient for FakeAi {
+impl AiServiceTrait for FakeAi {
     fn infer<'a>(
         &'a self,
         endpoint: &'a str,
@@ -171,39 +175,39 @@ macro_rules! test_app_with_cfg {
         use actix_web::{web, App};
         use agriculture_api::controllers::metrics_controller::count_responses;
         use agriculture_api::controllers::{configure_app, AppStartTime};
-        use agriculture_api::services::jobs::JobExecutor;
+        use agriculture_api::services::JobExecutorServiceImpl;
         use agriculture_api::services::*;
         use agriculture_api::utils::security::{build_cors, security_headers};
-        use agriculture_api::utils::telemetry::request_id_header;
+        use agriculture_api::utils::telemetry::log_requests;
         let cfg = $cfg;
         let pool = $db.pool.clone();
-        let executor = std::sync::Arc::new(JobExecutor::new($ai.clone()));
+        let executor = std::sync::Arc::new(JobExecutorServiceImpl::new($ai.clone()));
         let origins = cfg.cors_allowed_origins.clone();
         actix_web::test::init_service(
             App::new()
                 .app_data(web::Data::new(cfg.clone()))
-                .app_data(web::Data::new(HealthService::new(pool.clone())))
-                .app_data(web::Data::new(ReferenceService::new()))
-                .app_data(web::Data::new(AuthService::new(pool.clone(), &cfg)))
-                .app_data(web::Data::new(FarmService::new(pool.clone())))
-                .app_data(web::Data::new(InventoryService::new(pool.clone())))
-                .app_data(web::Data::new(InsightService::new(pool.clone())))
-                .app_data(web::Data::new(JobService::new(
+                .app_data(web::Data::new(HealthServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(ReferenceServiceImpl::new()))
+                .app_data(web::Data::new(AuthServiceImpl::new(pool.clone(), &cfg)))
+                .app_data(web::Data::new(FarmServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(InventoryServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(InsightServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(JobServiceImpl::new(
                     pool.clone(),
                     executor,
                     &cfg,
                 )))
-                .app_data(web::Data::new(ScheduleService::new(pool.clone())))
-                .app_data(web::Data::new(NotificationService::new(pool.clone())))
-                .app_data(web::Data::new(AdminService::new(
+                .app_data(web::Data::new(ScheduleServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(NotificationServiceImpl::new(pool.clone())))
+                .app_data(web::Data::new(AdminServiceImpl::new(
                     pool.clone(),
                     cfg.password_algorithm,
                 )))
-                .app_data(web::Data::new(AuditService::new(pool.clone())))
+                .app_data(web::Data::new(AuditServiceImpl::new(pool.clone())))
                 .app_data(web::Data::new(pool.clone()))
                 .app_data(web::Data::new(AppStartTime(std::time::Instant::now())))
                 .wrap(from_fn(count_responses))
-                .wrap(from_fn(request_id_header))
+                .wrap(from_fn(log_requests))
                 .wrap(security_headers())
                 .wrap(build_cors(&origins))
                 .wrap(tracing_actix_web::TracingLogger::default())
@@ -231,6 +235,19 @@ macro_rules! call {
         let bytes = actix_web::test::read_body(resp).await;
         let json: serde_json::Value =
             serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+        // Every JSON response is `{ status, data, error }`: return `data` on success and
+        // `error` (`{ errorCode, errorMessage, field }`) on failure.
+        let json = match (json.get("status"), json.get("data"), json.get("error")) {
+            (Some(s), Some(d), Some(e)) if s == 1 => {
+                assert!(e.is_null(), "success envelope with an error: {json}");
+                d.clone()
+            }
+            (Some(s), Some(d), Some(e)) if s == 0 => {
+                assert!(d.is_null(), "failure envelope with data: {json}");
+                e.clone()
+            }
+            _ => json,
+        };
         (status, json)
     }};
 }

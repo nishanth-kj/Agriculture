@@ -46,11 +46,11 @@ public class AgriApiClientTest {
     }
 
     private static final String LOGIN_OK =
-            "{\"token\":\"t1\",\"token_type\":\"Bearer\",\"expires_in\":60,\"user\":{\"id\":7,\"farms\":[{\"farm_id\":3,\"farm_name\":\"F\",\"role\":\"farm_owner\"}]}}";
+            "{\"status\":1,\"data\":{\"token\":\"t1\",\"token_type\":\"Bearer\",\"expires_in\":60,\"user\":{\"id\":7,\"farms\":[{\"farm_id\":3,\"farm_name\":\"F\",\"role\":\"farm_owner\"}]}},\"error\":null}";
 
     @Test
     public void loginStoresTokenAndSendsItAsBearer() throws Exception {
-        FakeHttp http = new FakeHttp().then(200, LOGIN_OK).then(200, "{\"farm_id\":3}");
+        FakeHttp http = new FakeHttp().then(200, LOGIN_OK).then(200, "{\"status\":1,\"data\":{\"farm_id\":3},\"error\":null}");
         KeyValueStore store = new KeyValueStore.Memory();
         AgriApiClient c = new AgriApiClient("http://api.test/", http, store);
 
@@ -64,34 +64,36 @@ public class AgriApiClientTest {
     }
 
     @Test
-    public void problemDetailsAreRaisedAnd401ClearsToken() throws Exception {
+    public void errorEnvelopeIsRaisedAnd401ClearsToken() throws Exception {
         FakeHttp http = new FakeHttp()
                 .then(200, LOGIN_OK)
-                .then(404, "{\"type\":\"https://agriculture.dev/problems/not-found\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"farm not found\"}")
-                .then(401, "{\"status\":401,\"detail\":\"authentication is required\"}");
+                .then(404, "{\"status\":0,\"data\":null,\"error\":{\"errorCode\":\"NOT_FOUND\",\"errorMessage\":\"The requested resource was not found\",\"field\":{\"resource\":\"farm\"}}}")
+                .then(401, "{\"status\":0,\"data\":null,\"error\":{\"errorCode\":\"UNAUTHORIZED\",\"errorMessage\":\"Authentication is required\",\"field\":null}}");
         KeyValueStore store = new KeyValueStore.Memory();
         AgriApiClient c = new AgriApiClient("http://api.test", http, store);
         c.login("asha", "secret-pass");
         try {
             c.farmDashboard(99);
-            fail("expected problem");
-        } catch (ApiProblem p) {
-            assertEquals(404, p.status);
-            assertEquals("farm not found", p.detail);
-            assertFalse(p.isRetryable());
+            fail("expected ApiError");
+        } catch (ApiError e) {
+            assertEquals(404, e.status);
+            assertEquals("NOT_FOUND", e.errorCode);
+            assertEquals("The requested resource was not found", e.detail);
+            assertFalse(e.isRetryable());
         }
         try {
             c.me();
             fail("expected 401");
-        } catch (ApiProblem p) {
-            assertEquals(401, p.status);
+        } catch (ApiError e) {
+            assertEquals(401, e.status);
+            assertEquals("UNAUTHORIZED", e.errorCode);
         }
         assertFalse("token dropped after 401", c.isLoggedIn());
     }
 
     @Test
     public void jobSubmissionSendsIdempotencyKeyAndWaitFlag() throws Exception {
-        FakeHttp http = new FakeHttp().then(200, "{\"id\":\"j1\",\"status\":\"COMPLETED\"}");
+        FakeHttp http = new FakeHttp().then(200, "{\"status\":1,\"data\":{\"id\":\"j1\",\"status\":\"COMPLETED\"},\"error\":null}");
         AgriApiClient c = new AgriApiClient("http://api.test", http, new KeyValueStore.Memory());
         JSONObject job = c.submitJob("soil_fertility", 3, new JSONObject().put("N", 1), true, "key-1");
         assertTrue(AgriApiClient.isTerminal(job));
@@ -115,12 +117,14 @@ public class AgriApiClientTest {
         assertEquals(3, r.remaining);
 
         // 2nd flush: 503 (retryable) on the first op -> stop, keep order.
-        http.then(503, "{\"status\":503,\"detail\":\"busy\"}");
+        http.then(503, "{\"status\":0,\"data\":null,\"error\":{\"errorCode\":\"SERVICE_UNAVAILABLE\",\"errorMessage\":\"The service is temporarily unavailable\",\"field\":{\"detail\":\"busy\"}}}");
         r = q.flush(c);
         assertEquals(3, r.remaining);
 
         // 3rd flush: ok, 400 (dropped to failed), ok.
-        http.then(202, "{}").then(400, "{\"status\":400,\"detail\":\"bad\"}").then(201, "{}");
+        http.then(202, "{\"status\":1,\"data\":{},\"error\":null}")
+                .then(400, "{\"status\":0,\"data\":null,\"error\":{\"errorCode\":\"VALIDATION_ERROR\",\"errorMessage\":\"The request is not valid\",\"field\":{\"detail\":\"bad\"}}}")
+                .then(201, "{\"status\":1,\"data\":{},\"error\":null}");
         r = q.flush(c);
         assertEquals(2, r.sent);
         assertEquals(1, r.failed);

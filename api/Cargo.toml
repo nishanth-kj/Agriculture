@@ -15,15 +15,10 @@ path = "src/lib.rs"
 name = "agriculture-api"
 path = "src/main.rs"
 
-[[bin]]
-name = "worker-service"
-path = "src/worker_main.rs"
-
 [dependencies]
 actix-web = { version = "4.9", features = ["cookies"] }
 actix-cors = "0.7"
 diesel = { version = "2.2", features = ["postgres", "r2d2", "chrono", "uuid", "serde_json", "numeric"] }
-diesel_migrations = { version = "2.2", features = ["postgres"] }
 r2d2 = "0.8"
 tokio = { version = "1.43", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }

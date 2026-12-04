@@ -1,108 +1,16 @@
-//! Read side of AI results stored per farm: soil tests and crop predictions.
-//! (They are written by job handlers in `services::jobs::handlers`.)
+use crate::exceptions::AppException;
+use crate::models::{CropPredictionDto, SoilTestDto};
+use crate::utils::AuthUser;
+use crate::utils::{Page, ValidPage};
 
-use diesel::prelude::*;
+#[allow(async_fn_in_trait)]
+#[rustfmt::skip]
+pub trait InsightServiceTrait: Send + Sync {
 
-use crate::constants::STATUS_ACTIVE;
-use crate::db::{self, DbPool};
-use crate::guards::{AuthUser, FarmAction};
-use crate::models::dtos::{CropPredictionDto, Page, SoilTestDto, ValidPage};
-use crate::models::entities::{CropPredictionRow, SoilRow};
-use crate::schema::{crop_prediction, soil_data};
-use crate::services::farm_service::authorize;
-use crate::utils::AppError;
+    async fn soil_tests(&self, actor: AuthUser, farm_id: i32, page: ValidPage) -> Result<Page<SoilTestDto>, AppException>;
 
-pub struct InsightService {
-    pool: DbPool,
-}
+    async fn soil_test(&self, actor: AuthUser, farm_id: i32, id: i32) -> Result<SoilTestDto, AppException>;
 
-impl InsightService {
-    pub fn new(pool: DbPool) -> Self {
-        Self { pool }
-    }
+    async fn crop_predictions(&self, actor: AuthUser, farm_id: i32, page: ValidPage) -> Result<Page<CropPredictionDto>, AppException>;
 
-    pub async fn soil_tests(
-        &self,
-        actor: AuthUser,
-        farm_id: i32,
-        page: ValidPage,
-    ) -> Result<Page<SoilTestDto>, AppError> {
-        db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
-            let base = || {
-                soil_data::table
-                    .filter(soil_data::farm_id.eq(farm_id))
-                    .filter(soil_data::status.eq(STATUS_ACTIVE))
-            };
-            let total: i64 = base().count().get_result(conn)?;
-            let items = base()
-                .order((soil_data::created_at.desc(), soil_data::id.desc()))
-                .limit(page.limit)
-                .offset(page.offset)
-                .select(SoilRow::as_select())
-                .load(conn)?
-                .into_iter()
-                .map(SoilTestDto::from)
-                .collect();
-            Ok(Page {
-                items,
-                total,
-                limit: page.limit,
-                offset: page.offset,
-            })
-        })
-        .await
-    }
-
-    pub async fn soil_test(
-        &self,
-        actor: AuthUser,
-        farm_id: i32,
-        id: i32,
-    ) -> Result<SoilTestDto, AppError> {
-        db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
-            soil_data::table
-                .filter(soil_data::id.eq(id))
-                .filter(soil_data::farm_id.eq(farm_id))
-                .select(SoilRow::as_select())
-                .first(conn)
-                .optional()?
-                .map(SoilTestDto::from)
-                .ok_or(AppError::NotFound("soil test"))
-        })
-        .await
-    }
-
-    pub async fn crop_predictions(
-        &self,
-        actor: AuthUser,
-        farm_id: i32,
-        page: ValidPage,
-    ) -> Result<Page<CropPredictionDto>, AppError> {
-        db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
-            let base = || crop_prediction::table.filter(crop_prediction::farm_id.eq(farm_id));
-            let total: i64 = base().count().get_result(conn)?;
-            let items = base()
-                .order((
-                    crop_prediction::created_at.desc(),
-                    crop_prediction::id.desc(),
-                ))
-                .limit(page.limit)
-                .offset(page.offset)
-                .select(CropPredictionRow::as_select())
-                .load(conn)?
-                .into_iter()
-                .map(CropPredictionDto::from)
-                .collect();
-            Ok(Page {
-                items,
-                total,
-                limit: page.limit,
-                offset: page.offset,
-            })
-        })
-        .await
-    }
 }

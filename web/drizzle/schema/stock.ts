@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { user } from "./user";
 
 export const stock = pgTable("stock", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  id: integer("stock_id").primaryKey().generatedAlwaysAsIdentity(),
   name: text("name").notNull(),
   quantity: integer("quantity").notNull(),
   location: text("location").notNull(),

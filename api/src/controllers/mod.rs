@@ -14,8 +14,8 @@ pub use health_controller::configure as configure_health;
 pub use health_controller::AppStartTime;
 pub use reference_controller::configure as configure_reference;
 
-use crate::constants::API_VERSION_PREFIX;
-use crate::utils::AppError;
+use crate::config::API_VERSION_PREFIX;
+use crate::exceptions::AppException;
 
 /// Registers every route. Shared by `main` and integration tests so they cannot drift.
 ///
@@ -43,19 +43,19 @@ pub fn configure_app(cfg: &mut web::ServiceConfig) {
         .default_service(web::to(not_found));
 }
 
-// Extractor failures are rendered as problem+json instead of Actix's plain-text default.
+// Extractor failures are rendered as the API error envelope instead of Actix's plain-text default.
 fn query_error(err: error::QueryPayloadError, _: &HttpRequest) -> error::Error {
-    AppError::BadRequest(format!("invalid query string: {err}")).into()
+    AppException::BadRequest(format!("invalid query string: {err}")).into()
 }
 
 fn json_error(err: error::JsonPayloadError, _: &HttpRequest) -> error::Error {
-    AppError::BadRequest(format!("invalid JSON body: {err}")).into()
+    AppException::BadRequest(format!("invalid JSON body: {err}")).into()
 }
 
 fn path_error(err: error::PathError, _: &HttpRequest) -> error::Error {
-    AppError::BadRequest(format!("invalid path parameter: {err}")).into()
+    AppException::BadRequest(format!("invalid path parameter: {err}")).into()
 }
 
-async fn not_found() -> Result<actix_web::HttpResponse, AppError> {
-    Err(AppError::NotFound("route"))
+async fn not_found() -> Result<actix_web::HttpResponse, AppException> {
+    Err(AppException::NotFound("route"))
 }

@@ -1,8 +1,0 @@
-DROP TABLE IF EXISTS audit_logs;
-ALTER TABLE worker DROP COLUMN IF EXISTS farm_id;
-ALTER TABLE crop_prediction DROP COLUMN IF EXISTS farm_id;
-ALTER TABLE soil_data DROP COLUMN IF EXISTS farm_id;
-ALTER TABLE stock DROP COLUMN IF EXISTS farm_id;
-DROP TABLE IF EXISTS farm_memberships;
-DROP TABLE IF EXISTS farms;
-ALTER TABLE "user" DROP COLUMN IF EXISTS token_version;

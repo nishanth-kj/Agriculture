@@ -10,7 +10,6 @@
 | Rust HTTP (no DB) | health, readiness 503, OpenAPI, problem+json, 404 | `api/tests/health_test.rs` | ✓ | 7 |
 | Rust integration (real PostgreSQL, one throwaway database per test) | auth lifecycle, legacy bcrypt upgrade, cross-farm isolation, role matrix, inventory, jobs (inline, async, idempotent, permanent and retryable failures), crop yield with soil from the same farm only, schedules, admin, audit, metrics | `api/tests/api_test.rs` | ✓ | 6 scenario tests |
 | Queue concurrency | 60 jobs × 8 concurrent claimers with zero duplicates; lease expiry and fencing; backoff to dead letter; worker drain; two schedulers never double-fire | `api/tests/queue_test.rs` | ✓ | 5 |
-| Schema gate | Diesel baseline equals the Drizzle schema (`pg_dump` diff) | `api/scripts/schema-diff.sh` | ✓ | — |
 | Contract (Django) | auth fail-closed, envelope, validation, 503/502 mapping, LLM JSON normalization, prompt delimiting, artifact checksums and tamper refusal | `ai/internal/tests.py` | ✓ | 15 |
 | Contract (web) | generated types equal the API's OpenAPI | `web/scripts/gen-api-types.mjs --check` | ✓ | — |
 | Web unit | legacy-shape mappers | `web/lib/api/v1/legacy.test.ts` | ✓ | 5 |

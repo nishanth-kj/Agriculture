@@ -6,7 +6,7 @@ advice, pest diagnosis and reminders, on the web and Android.
 | Component | Path | Stack | Role |
 | --- | --- | --- | --- |
 | Public API | [`api/`](api) | Rust, Actix Web, Diesel | The only public backend: `/api/v1`, auth, farm roles, jobs, scheduler |
-| Worker | [`api/`](api) (`worker-service`) | Rust | Job queue workers, lease sweeper, scheduler |
+| Worker | [`api/`](api) (`agriculture-api worker`) | Rust | Job queue workers, lease sweeper, scheduler |
 | AI service | [`ai/`](ai) | Django | Internal inference (`/internal/v1`, service-token auth) |
 | Web | [`web/`](web) | Next.js | UI; proxies to the Rust API when `RUST_API_URL` is set |
 | Android | [`mobile/android`](mobile/android) | Java | WebView UI plus a native API client with an offline outbox |
@@ -50,8 +50,8 @@ docker compose up --build
 # Rust API + worker (see api/README.md)
 cd api && cp .env.example .env   # set DATABASE_URL, JWT_SECRET, AI_SERVICE_TOKEN
 cargo run                         # API on :4000, applies migrations
-cargo run --bin worker-service    # job workers + scheduler
-ADMIN_PASSWORD='...' cargo run --bin worker-service -- create-admin admin
+cargo run -- worker                # job workers + scheduler
+ADMIN_PASSWORD='...' cargo run -- create-admin admin
 
 # Django AI service
 cd ai && cp .env.example .env     # set AI_SERVICE_TOKEN (same value), GEMINI_API_KEY

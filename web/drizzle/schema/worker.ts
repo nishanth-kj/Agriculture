@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { user } from "./user";
 
 export const worker = pgTable("worker", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  id: integer("worker_id").primaryKey().generatedAlwaysAsIdentity(),
   userId: integer("user_id").references(() => user.id).notNull().unique(), // Link to the user account
   farm: text("farm"), // Which farm they belong to
   role: text("role"), // Their specific role description

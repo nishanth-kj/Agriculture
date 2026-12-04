@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { AUTH } from "@/lib/constants/auth";
-import { ApiProblem, createApiClient, type ApiClient } from "./client";
+import { ApiError, createApiClient, type ApiClient } from "./client";
 
 export function rustApiUrl(): string | null {
   const url = process.env.RUST_API_URL?.trim();
@@ -38,11 +38,11 @@ export function legacyOk(data: unknown, init?: ResponseInit): NextResponse {
   return NextResponse.json({ status: 1, data, error: null }, init);
 }
 
-/** Maps any error (usually an ApiProblem) to the legacy error envelope + HTTP status. */
+/** Maps any error (usually an ApiError) to the legacy error envelope + HTTP status. */
 export function legacyError(err: unknown): NextResponse {
-  if (err instanceof ApiProblem) {
+  if (err instanceof ApiError) {
     return NextResponse.json(
-      { status: 0, data: null, error: { code: err.status, message: err.detail, field: null } },
+      { status: 0, data: null, error: { code: err.status, message: err.detail, field: err.field } },
       { status: err.status },
     );
   }

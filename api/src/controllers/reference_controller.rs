@@ -1,8 +1,11 @@
+use crate::services::ReferenceServiceTrait;
 use actix_web::{web, HttpResponse};
 
-use crate::models::dtos::{CropDto, ListCropsQuery, Page};
-use crate::services::ReferenceService;
-use crate::utils::{AppError, ProblemDetails};
+use crate::exceptions::AppException;
+use crate::models::{ApiErrorResponse, ApiResponse};
+use crate::models::{CropDto, ListCropsQuery};
+use crate::services::ReferenceServiceImpl;
+use crate::utils::Page;
 
 /// Crops supported by the crop-recommendation model.
 #[utoipa::path(
@@ -11,17 +14,16 @@ use crate::utils::{AppError, ProblemDetails};
     tag = "Reference",
     params(ListCropsQuery),
     responses(
-        (status = 200, description = "Page of crops", body = Page<CropDto>),
-        (status = 400, description = "Invalid query parameters", body = ProblemDetails,
-         content_type = "application/problem+json")
+        (status = 200, description = "Page of crops", body = ApiResponse<Page<CropDto>>),
+        (status = 400, description = "Invalid query parameters", body = ApiErrorResponse)
     )
 )]
 pub async fn list_crops(
-    service: web::Data<ReferenceService>,
+    service: web::Data<ReferenceServiceImpl>,
     query: web::Query<ListCropsQuery>,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let valid = query.into_inner().validate()?;
-    Ok(HttpResponse::Ok().json(service.list_crops(&valid)))
+    Ok(ApiResponse::success(service.list_crops(&valid)))
 }
 
 pub fn configure(cfg: &mut web::ServiceConfig) {

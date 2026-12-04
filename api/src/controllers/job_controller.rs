@@ -1,39 +1,42 @@
+use crate::services::JobServiceTrait;
 use actix_web::{web, HttpRequest, HttpResponse};
 use tracing_actix_web::RequestId;
 use uuid::Uuid;
 
 use crate::controllers::auth_controller::rid;
-use crate::guards::AuthUser;
-use crate::models::dtos::{CreateJobRequest, JobDto, JobTypeDto, ListJobsQuery, Page, WaitQuery};
-use crate::services::jobs::job_types::JOB_TYPES;
-use crate::services::JobService;
-use crate::utils::{AppError, ProblemDetails};
+use crate::exceptions::AppException;
+use crate::models::{ApiErrorResponse, ApiResponse};
+use crate::models::{CreateJobRequest, JobDto, JobTypeDto, ListJobsQuery, WaitQuery};
+use crate::services::JobServiceImpl;
+use crate::utils::job_types::JOB_TYPES;
+use crate::utils::AuthUser;
+use crate::utils::Page;
 
 #[utoipa::path(post, path = "/api/v1/jobs", tag = "Jobs",
     request_body = CreateJobRequest,
     params(WaitQuery, ("Idempotency-Key" = Option<String>, Header, description = "Repeat-safe submission key (1-200 chars)")),
     responses(
-        (status = 200, description = "Finished inline (`?wait=true`) or idempotent replay of a finished job", body = JobDto),
-        (status = 202, description = "Queued (`PENDING`); poll `GET /api/v1/jobs/{id}`", body = JobDto),
-        (status = 400, description = "Invalid type or input", body = ProblemDetails),
-        (status = 409, description = "Idempotency-Key reused with a different request", body = ProblemDetails)
+        (status = 200, description = "Finished inline (`?wait=true`) or idempotent replay of a finished job", body = ApiResponse<JobDto>),
+        (status = 202, description = "Queued (`PENDING`); poll `GET /api/v1/jobs/{id}`", body = ApiResponse<JobDto>),
+        (status = 400, description = "Invalid type or input", body = ApiErrorResponse),
+        (status = 409, description = "Idempotency-Key reused with a different request", body = ApiErrorResponse)
     ),
     security(("bearer" = [])))]
 pub async fn create_job(
     req: HttpRequest,
     user: AuthUser,
-    svc: web::Data<JobService>,
+    svc: web::Data<JobServiceImpl>,
     q: web::Query<WaitQuery>,
     body: web::Json<CreateJobRequest>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
+) -> Result<HttpResponse, AppException> {
     let key = req
         .headers()
         .get("idempotency-key")
         .map(|v| {
             v.to_str()
                 .map(|s| s.trim().to_string())
-                .map_err(|_| AppError::BadRequest("Idempotency-Key must be ASCII".into()))
+                .map_err(|_| AppException::BadRequest("Idempotency-Key must be ASCII".into()))
         })
         .transpose()?;
     let outcome = svc
@@ -46,26 +49,26 @@ pub async fn create_job(
         )
         .await?;
     Ok(if outcome.finished {
-        HttpResponse::Ok().json(outcome.job)
+        ApiResponse::success(outcome.job)
     } else {
-        HttpResponse::Accepted().json(outcome.job)
+        ApiResponse::accepted(outcome.job)
     })
 }
 
 #[utoipa::path(get, path = "/api/v1/jobs", tag = "Jobs",
     params(ListJobsQuery),
-    responses((status = 200, body = Page<JobDto>)),
+    responses((status = 200, body = ApiResponse<Page<JobDto>>)),
     security(("bearer" = [])))]
 pub async fn list_jobs(
     user: AuthUser,
-    svc: web::Data<JobService>,
+    svc: web::Data<JobServiceImpl>,
     q: web::Query<ListJobsQuery>,
-) -> Result<HttpResponse, AppError> {
-    Ok(HttpResponse::Ok().json(svc.list(user, q.into_inner()).await?))
+) -> Result<HttpResponse, AppException> {
+    Ok(ApiResponse::success(svc.list(user, q.into_inner()).await?))
 }
 
 #[utoipa::path(get, path = "/api/v1/jobs/types", tag = "Jobs",
-    responses((status = 200, description = "Supported job types", body = Vec<JobTypeDto>)))]
+    responses((status = 200, description = "Supported job types", body = ApiResponse<Vec<JobTypeDto>>)))]
 pub async fn job_types() -> HttpResponse {
     let types: Vec<JobTypeDto> = JOB_TYPES
         .iter()
@@ -77,32 +80,34 @@ pub async fn job_types() -> HttpResponse {
             max_attempts: s.max_attempts,
         })
         .collect();
-    HttpResponse::Ok().json(types)
+    ApiResponse::success(types)
 }
 
 #[utoipa::path(get, path = "/api/v1/jobs/{id}", tag = "Jobs",
     params(("id" = Uuid, Path)),
-    responses((status = 200, body = JobDto), (status = 404, description = "Not found", body = ProblemDetails)),
+    responses((status = 200, body = ApiResponse<JobDto>), (status = 404, description = "Not found", body = ApiErrorResponse)),
     security(("bearer" = [])))]
 pub async fn get_job(
     user: AuthUser,
-    svc: web::Data<JobService>,
+    svc: web::Data<JobServiceImpl>,
     path: web::Path<Uuid>,
-) -> Result<HttpResponse, AppError> {
-    Ok(HttpResponse::Ok().json(svc.get(user, path.into_inner()).await?))
+) -> Result<HttpResponse, AppException> {
+    Ok(ApiResponse::success(
+        svc.get(user, path.into_inner()).await?,
+    ))
 }
 
 #[utoipa::path(post, path = "/api/v1/jobs/{id}/cancel", tag = "Jobs",
     params(("id" = Uuid, Path)),
-    responses((status = 200, body = JobDto), (status = 409, description = "Already started or finished", body = ProblemDetails)),
+    responses((status = 200, body = ApiResponse<JobDto>), (status = 409, description = "Already started or finished", body = ApiErrorResponse)),
     security(("bearer" = [])))]
 pub async fn cancel_job(
     user: AuthUser,
-    svc: web::Data<JobService>,
+    svc: web::Data<JobServiceImpl>,
     path: web::Path<Uuid>,
     request_id: RequestId,
-) -> Result<HttpResponse, AppError> {
-    Ok(HttpResponse::Ok().json(
+) -> Result<HttpResponse, AppException> {
+    Ok(ApiResponse::success(
         svc.cancel(user, path.into_inner(), rid(&request_id))
             .await?,
     ))

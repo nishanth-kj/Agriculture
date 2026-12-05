@@ -118,9 +118,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Byte-compile all modules
-        run: python -m compileall -q agri_backend crop_rf crop_yield soil_fertility predictor utils internal
+        run: python -m compileall -q agri_backend utils internal
       # Contract tests patch inference, so only the web framework is needed (no TensorFlow).
-      - run: pip install "Django>=5.2.20,<6" "djangorestframework>=3.15" "django-cors-headers>=4" python-dotenv whitenoise
+      - run: pip install "Django>=5.2.20,<6" "djangorestframework>=3.15" python-dotenv
       - run: python manage.py check
       - run: python manage.py test internal -v 2
       - name: Lockfile matches pyproject

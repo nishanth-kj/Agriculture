@@ -37,7 +37,7 @@ def _soil_scaler_fitted():
         except ImportError as e:  # pragma: no cover - depends on deployment image
             raise ModelUnavailable(f"ML libraries missing: {e}") from e
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        csv = os.path.join(base, "soil_fertility", "static", "DataSets", "Soil Fertility Data (Modified Data).csv")
+        csv = os.path.join(base, "artifacts", "soil_fertility", "training_data.csv")
         if not os.path.exists(csv):
             raise ModelUnavailable("soil training data missing")
         from utils.models import ArtifactIntegrityError, verify_artifact

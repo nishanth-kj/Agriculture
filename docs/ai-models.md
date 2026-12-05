@@ -7,14 +7,14 @@ human-readable version.
 
 | Task | Model | Kind | Artifact | Known limitations |
 | --- | --- | --- | --- | --- |
-| soil-fertility | `soil_fertility_dl` 1.0.0 | Keras dense network | `soil_fertility/static/Models/soil_fertility_dl_model.h5` | Scaler is fitted at load time from the bundled training CSV; single regional dataset; confidence is the softmax maximum and is **not calibrated** |
-| crop-recommendation | `crop_rf_naive_bayes` 1.0.0 | Naive Bayes (crop) + random forest (fertilizer) | `crop_rf/static/models/*.pkl` | Uses only N, P, K and pH. Rainfall, temperature and humidity are ignored (BUG-04), so results imply more context than they use |
+| soil-fertility | `soil_fertility_dl` 1.0.0 | Keras dense network | `artifacts/soil_fertility/model.h5` | Scaler is fitted at load time from the bundled training CSV; single regional dataset; confidence is the softmax maximum and is **not calibrated** |
+| crop-recommendation | `crop_rf_naive_bayes` 1.0.0 | Naive Bayes (crop) + random forest (fertilizer) | `artifacts/crop_recommendation/*.pkl` | Uses only N, P, K and pH. Rainfall, temperature and humidity are ignored (BUG-04), so results imply more context than they use |
 | crop-yield | Gemini (`GEMINI_MODEL`, default `gemini-2.0-flash`) | LLM | — | Estimate is not grounded in local yield data; label it as advice |
 | pest-diagnosis | Gemini | LLM | — | Text-only (no images); confidence is the model's self-assessment |
 | assistant-chat | Gemini | LLM | — | General guidance; defers to local experts for dosage and emergencies |
 
-The legacy Keras crop-yield regressor (`crop_yield/static/CropYield/models/`) is still
-used by the old public `/api/crop-yield/` route only.
+Model files live in `ai/artifacts/` and are checked against `ai/model_checksums.json`
+before loading. The service has no public routes: only the Rust API calls `/internal/v1`.
 
 ## How results should be presented
 

@@ -1,12 +1,9 @@
 {
   "algorithm": "sha256",
   "artifacts": {
-    "crop_rf/static/models/naive_bayes_model.pkl": "68fc563ad0ee02419e90e41b13b83011578707edee58ab4fc966c1ac0f5526cd",
-    "crop_rf/static/models/random_forest_model.pkl": "fdaad88309499feffdda6970f77467514283f4c0492120d9656decbd3ca9f8ae",
-    "crop_yield/static/CropYield/models/encoders.pkl": "e37bb7b84cfd03596b11e989ae808ca18ec075482ac3aca5f8738d8253bdd99c",
-    "crop_yield/static/CropYield/models/model.h5": "7135b3b6939d1d4ab261bc4affe6f63f89af748eeea0e0007daaced20b445062",
-    "crop_yield/static/CropYield/models/scaler.pkl": "c598da4f73d8fece44731788f684c4d3cd9562797fb1ae1bc8fd6b8aea289047",
-    "soil_fertility/static/Models/soil_fertility_dl_model.h5": "c6c6b68b9dca62fc5d477ea01fbb4f853000511fcb04ae1d50d024e9f88948c7",
-    "soil_fertility/static/DataSets/Soil Fertility Data (Modified Data).csv": "a0d31a4a0ffa00db170c06a5ec69cc0976a2490648d39f0424d6ca90818637bd"
+    "artifacts/crop_recommendation/naive_bayes_model.pkl": "68fc563ad0ee02419e90e41b13b83011578707edee58ab4fc966c1ac0f5526cd",
+    "artifacts/crop_recommendation/random_forest_model.pkl": "fdaad88309499feffdda6970f77467514283f4c0492120d9656decbd3ca9f8ae",
+    "artifacts/soil_fertility/model.h5": "c6c6b68b9dca62fc5d477ea01fbb4f853000511fcb04ae1d50d024e9f88948c7",
+    "artifacts/soil_fertility/training_data.csv": "a0d31a4a0ffa00db170c06a5ec69cc0976a2490648d39f0424d6ca90818637bd"
   }
 }

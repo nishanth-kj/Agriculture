@@ -1,20 +1,18 @@
 [project]
 name = "agri-backend"
 version = "0.1.0"
-description = "Agricultural prediction and management API"
+description = "Internal AI inference service for the Agriculture platform"
 #readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "Django>=5.2.20,<6",
     "djangorestframework>=3.15.0",
-    "django-cors-headers>=4.0.0",
     "python-dotenv>=1.0.0",
     "pandas>=2.2.0",
     "numpy>=1.26.0",
     "scikit-learn==1.5.1",
     "scipy>=1.13.0",
     "tensorflow>=2.16.0",
-    "whitenoise>=6.7.0",
     "gunicorn>=23.0.0",
     "google-genai>=1.56.0",
 ]

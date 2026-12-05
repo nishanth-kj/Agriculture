@@ -8,8 +8,8 @@ The full, always-current reference is generated from the code:
 - TypeScript types: [web/lib/api-schema.ts](../web/lib/api-schema.ts) (generated; CI checks it)
 
 This guide explains the concepts you need before reading the reference. The Django
-service is internal only ([contracts/ai-internal-v1.md](contracts/ai-internal-v1.md));
-its old public routes still work during the migration but are not part of this API.
+service is internal only ([contracts/ai-internal-v1.md](contracts/ai-internal-v1.md)): only
+the Rust API calls it.
 
 Base URL in local development: `http://localhost:8080`.
 

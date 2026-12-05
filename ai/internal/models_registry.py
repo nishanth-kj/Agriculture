@@ -13,7 +13,7 @@ MODELS = {
         "name": "soil_fertility_dl",
         "version": "1.0.0",
         "kind": "keras",
-        "artifact": os.path.join(BASE_DIR, "soil_fertility", "static", "Models", "soil_fertility_dl_model.h5"),
+        "artifact": os.path.join(BASE_DIR, "artifacts", "soil_fertility", "model.h5"),
         "inputs": ["N", "P", "K", "pH", "EC", "OC", "S", "Zn", "Fe", "Cu", "Mn", "B"],
         "outputs": ["fertility_class", "confidence"],
         "classes": ["Less Fertile", "Fertile", "Highly Fertile"],
@@ -26,7 +26,7 @@ MODELS = {
         "name": "crop_rf_naive_bayes",
         "version": "1.0.0",
         "kind": "pickle",
-        "artifact": os.path.join(BASE_DIR, "crop_rf", "static", "models", "naive_bayes_model.pkl"),
+        "artifact": os.path.join(BASE_DIR, "artifacts", "crop_recommendation", "naive_bayes_model.pkl"),
         "inputs": ["N", "P", "K", "ph"],
         "outputs": ["predicted_crop", "recommended_fertilizer"],
         "limitations": [

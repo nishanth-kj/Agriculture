@@ -34,7 +34,6 @@ RUN useradd --uid 1001 --user-group --no-create-home --shell /usr/sbin/nologin a
 WORKDIR /app
 COPY --from=builder /venv /venv
 COPY --chown=agri:agri . .
-RUN python manage.py collectstatic --noinput
 
 USER agri
 EXPOSE 8000

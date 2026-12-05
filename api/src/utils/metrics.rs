@@ -20,6 +20,63 @@ pub static JOBS_FAILED: AtomicU64 = AtomicU64::new(0);
 pub static SYNC_FALLBACKS: AtomicU64 = AtomicU64::new(0);
 pub static LOGIN_RATE_LIMITED: AtomicU64 = AtomicU64::new(0);
 
+/// Upper bounds (seconds) of the latency histogram buckets.
+pub const LATENCY_BUCKETS: [f64; 12] = [
+    0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0,
+];
+
+/// Prometheus histogram with fixed buckets, lock-free.
+pub struct Histogram {
+    buckets: [AtomicU64; LATENCY_BUCKETS.len()],
+    sum_micros: AtomicU64,
+    count: AtomicU64,
+}
+
+impl Histogram {
+    pub const fn new() -> Self {
+        Self {
+            buckets: [const { AtomicU64::new(0) }; LATENCY_BUCKETS.len()],
+            sum_micros: AtomicU64::new(0),
+            count: AtomicU64::new(0),
+        }
+    }
+
+    pub fn observe(&self, seconds: f64) {
+        if let Some(i) = LATENCY_BUCKETS.iter().position(|b| seconds <= *b) {
+            self.buckets[i].fetch_add(1, Ordering::Relaxed);
+        }
+        self.sum_micros
+            .fetch_add((seconds.max(0.0) * 1e6) as u64, Ordering::Relaxed);
+        self.count.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn render(&self, out: &mut String, name: &str, help: &str) {
+        let _ = writeln!(out, "# HELP {name} {help}");
+        let _ = writeln!(out, "# TYPE {name} histogram");
+        let mut cumulative = 0;
+        for (bound, bucket) in LATENCY_BUCKETS.iter().zip(&self.buckets) {
+            cumulative += bucket.load(Ordering::Relaxed);
+            let _ = writeln!(out, "{name}_bucket{{le=\"{bound}\"}} {cumulative}");
+        }
+        let count = self.count.load(Ordering::Relaxed);
+        let _ = writeln!(out, "{name}_bucket{{le=\"+Inf\"}} {count}");
+        let sum = self.sum_micros.load(Ordering::Relaxed) as f64 / 1e6;
+        let _ = writeln!(out, "{name}_sum {sum}");
+        let _ = writeln!(out, "{name}_count {count}");
+    }
+}
+
+impl Default for Histogram {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Time from request received to response ready, for every HTTP request.
+pub static HTTP_DURATION: Histogram = Histogram::new();
+/// Duration of calls to the internal AI service (successful or not).
+pub static AI_DURATION: Histogram = Histogram::new();
+
 pub fn inc(counter: &AtomicU64) {
     counter.fetch_add(1, Ordering::Relaxed);
 }
@@ -106,6 +163,16 @@ pub fn render(snapshot: Option<&QueueSnapshot>) -> String {
         let _ = writeln!(out, "# TYPE {name} counter");
         let _ = writeln!(out, "{name} {}", load(c));
     }
+    HTTP_DURATION.render(
+        &mut out,
+        "agri_http_request_duration_seconds",
+        "HTTP request latency.",
+    );
+    AI_DURATION.render(
+        &mut out,
+        "agri_ai_request_duration_seconds",
+        "Latency of calls to the internal AI service.",
+    );
     if let Some(s) = snapshot {
         let _ = writeln!(
             out,
@@ -143,5 +210,20 @@ mod tests {
         assert!(text.contains("agri_http_responses_total{class=\"2xx\"}"));
         assert!(text.contains("agri_jobs{job_type=\"soil_fertility\",status=\"PENDING\"} 3"));
         assert!(text.contains("agri_jobs_oldest_pending_seconds 1.5"));
+    }
+
+    #[test]
+    fn histogram_buckets_are_cumulative() {
+        let h = Histogram::new();
+        h.observe(0.003);
+        h.observe(0.2);
+        h.observe(60.0);
+        let mut out = String::new();
+        h.render(&mut out, "t", "test");
+        assert!(out.contains("t_bucket{le=\"0.005\"} 1"), "{out}");
+        assert!(out.contains("t_bucket{le=\"0.25\"} 2"), "{out}");
+        assert!(out.contains("t_bucket{le=\"30\"} 2"), "{out}");
+        assert!(out.contains("t_bucket{le=\"+Inf\"} 3"), "{out}");
+        assert!(out.contains("t_count 3"), "{out}");
     }
 }

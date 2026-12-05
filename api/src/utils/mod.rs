@@ -15,6 +15,7 @@ pub mod rate_limit;
 pub mod secret;
 pub mod security;
 pub mod telemetry;
+pub mod trace_context;
 pub mod validate;
 
 pub use auth_user::AuthUser;

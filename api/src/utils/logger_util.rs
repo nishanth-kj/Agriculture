@@ -55,19 +55,26 @@ impl LoggerUtil {
 
     /// HTTP request/response latency logging: `[GET] /api/v1/farms -> 200 (3ms) rid=<id>`.
     /// Server errors log at `error`, client errors at `warn`, everything else at `info`.
-    pub fn log_request(method: &str, path: &str, status: u16, duration_ms: u128, request_id: &str) {
+    pub fn log_request(
+        method: &str,
+        path: &str,
+        status: u16,
+        duration_ms: u128,
+        request_id: &str,
+        trace_id: &str,
+    ) {
         match status {
             500.. => error!(
-                "[{}] {} -> {} ({}ms) rid={}",
-                method, path, status, duration_ms, request_id
+                "[{}] {} -> {} ({}ms) rid={} trace={}",
+                method, path, status, duration_ms, request_id, trace_id
             ),
             400..=499 => warn!(
-                "[{}] {} -> {} ({}ms) rid={}",
-                method, path, status, duration_ms, request_id
+                "[{}] {} -> {} ({}ms) rid={} trace={}",
+                method, path, status, duration_ms, request_id, trace_id
             ),
             _ => info!(
-                "[{}] {} -> {} ({}ms) rid={}",
-                method, path, status, duration_ms, request_id
+                "[{}] {} -> {} ({}ms) rid={} trace={}",
+                method, path, status, duration_ms, request_id, trace_id
             ),
         }
     }

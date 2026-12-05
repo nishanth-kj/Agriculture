@@ -1,16 +1,20 @@
 # Observability
 
-> Part of [#44](https://github.com/nishanth-kj/Agriculture/issues/44). Updated 2026-11-30.
+> Part of [#44](https://github.com/nishanth-kj/Agriculture/issues/44). Updated 2026-12-05.
 
 ## Logs
 
-- Plain text by default: one line per event and one access line per request, `[GET] /path -> 200 (3ms) rid=<request id>` (`utils/logger_util.rs`). `LOG_FORMAT=json` (set in docker-compose) emits one JSON object per line for log collectors.
+- Plain text by default: one line per event and one access line per request, `[GET] /path -> 200 (3ms) rid=<request id> trace=<trace id>` (`utils/logger_util.rs`). `LOG_FORMAT=json` (set in docker-compose) emits one JSON object per line for log collectors.
 - **Access log:** one line per request, emitted when the TracingLogger span closes.
   - Fields: `request_id`, `http.method`, `http.route`, `http.status_code`,
     `http.client_ip`, `time.busy` / `time.idle`.
   - Example: `"message":"close","span":{"request_id":"…","http.route":"/api/v1/farms/{farm_id}/inventory","http.status_code":200}`
 - **Request id:** generated per request and returned as `x-request-id`. Clients and
   support quote it.
+- **Trace context (W3C `traceparent`):** an incoming `traceparent` is continued (same
+  trace id), otherwise a new trace starts. It is returned on every response, written to the
+  access line as `trace=`, and forwarded to the AI service on inline (`?wait=true`) calls,
+  so web, API and AI logs join on one trace id (`utils/trace_context.rs`).
 - **Jobs:** each attempt runs in a `job` span (`job_id`, `job_type`, `attempt`). Events:
   `job started`, `job attempt failed` (with the error), `job finished` (with the status).
 - **Django:** `internal` logger lines `inference ok task=… ms=…`,
@@ -55,9 +59,16 @@
 - Suggested dashboard panels: request rate by class, 5xx ratio, jobs by status (stacked),
   oldest pending age, sync fallbacks, and login rate-limits.
 
-## Not yet implemented
+## Latency
 
-- Distributed tracing across api → ai (OpenTelemetry export). The request id is already
-  propagated in logs, so cross-service correlation works by id today.
-- Latency histograms. Latency is in the access logs (`time.busy`); add a histogram if
-  SLO alerts on latency are needed.
+`/metrics` exposes Prometheus histograms (buckets 5 ms to 30 s):
+
+- `agri_http_request_duration_seconds`: every HTTP request.
+- `agri_ai_request_duration_seconds`: every call to the AI service.
+
+Example p95 alert: `histogram_quantile(0.95, rate(agri_http_request_duration_seconds_bucket[5m])) > 1`.
+
+## Not implemented
+
+- Export to a tracing backend (OpenTelemetry/OTLP). Trace ids are already in every log line;
+  add an exporter only when a collector is deployed.

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Plus,
@@ -9,7 +11,6 @@ import {
   Package,
   MapPin,
   TrendingUp,
-  Wallet,
   Boxes,
 } from "lucide-react";
 
@@ -54,15 +55,25 @@ import type { InventoryItemDto, MeDto } from "@/lib/api-schema";
 import { PaginationModel } from "@/lib/models/pagination.model";
 import { toast } from "sonner";
 
+/** Error code thrown when the user has no farm yet (translated in the component). */
+const NO_FARM = "NO_FARM";
+
 /** The farm this view works on: the first farm the user owns or manages (from /me). */
 async function currentFarmId(): Promise<number> {
   const me = await apiClient.get<MeDto>("/me");
   const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
-  if (!farm) throw new Error("You are not a member of any farm yet");
+  if (!farm) throw new Error(NO_FARM);
   return farm.farm_id;
 }
 
 export default function InventoryView() {
+  const t = useTranslations("Inventory");
+  const tc = useTranslations("Common");
+  const errorText = useCallback(
+    (err: unknown, fallback: string) =>
+      err instanceof Error ? (err.message === NO_FARM ? tc("noFarm") : err.message) : fallback,
+    [tc],
+  );
   const [data, setData] = useState<InventoryItem[]>([]);
   const [pagination, setPagination] = useState<PaginationModel>(new PaginationModel());
   const [loading, setLoading] = useState(true);
@@ -102,7 +113,7 @@ export default function InventoryView() {
       const mapped: InventoryItem[] = resp.data.items.map((item) => ({
         id: String(item.id),
         name: item.name,
-        category: item.location || "General",
+        category: item.location || t("general"),
         quantity: item.quantity,
         unit: "units",
         status: STATUS.ACTIVE.code,
@@ -118,14 +129,11 @@ export default function InventoryView() {
         totalPages: Math.ceil(total / limit),
       } as Pagination));
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Fetch failed");
+      toast.error(errorText(err, t("fetchFailed")));
     } finally {
       setLoading(false);
     }
-  }, [pagination.page,
-  pagination.size,
-  pagination.sortBy,
-  pagination.sortOrder]);
+  }, [pagination.page, pagination.size, pagination.sortBy, pagination.sortOrder, t, errorText]);
 
   useEffect(() => {
     fetchData();
@@ -141,7 +149,7 @@ export default function InventoryView() {
 
   const handleSave = async () => {
     if (!formData.name.trim() || !formData.category.trim() || !formData.quantity) {
-      toast.error("Fill required fields");
+      toast.error(t("fillRequired"));
       return;
     }
 
@@ -156,12 +164,12 @@ export default function InventoryView() {
         selling_price: 0,
       });
 
-      toast.success("Inventory added");
+      toast.success(t("added"));
       setRefreshKey(prev => prev + 1);
       setIsDialogOpen(false);
       resetForm();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Save failed");
+      toast.error(errorText(err, t("saveFailed")));
     } finally {
       setIsSaving(false);
     }
@@ -181,17 +189,17 @@ export default function InventoryView() {
       const farmId = await currentFarmId();
       await apiClient.delete(`/farms/${farmId}/inventory/${parseInt(id)}`);
 
-      toast.success("Deleted");
+      toast.success(t("deleted"));
       setRefreshKey(prev => prev + 1);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Delete failed");
+      toast.error(errorText(err, t("deleteFailed")));
     }
   };
 
   const columns = useMemo<Column<InventoryItem>[]>(() => [
     {
       key: "name",
-      header: "Asset Name",
+      header: t("colName"),
       sortable: true,
       searchable: true,
       render: (row) => (
@@ -203,7 +211,7 @@ export default function InventoryView() {
     },
     {
       key: "category",
-      header: "Location",
+      header: t("colLocation"),
       render: (row) => (
         <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
           <MapPin className="h-3 w-3" />
@@ -213,28 +221,29 @@ export default function InventoryView() {
     },
     {
       key: "quantity",
-      header: "Quantity",
+      header: t("colQuantity"),
       render: (row) => (
         <span className="font-semibold">{row.quantity} <span className="text-[10px] text-muted-foreground uppercase">{row.unit}</span></span>
       ),
     },
     {
       key: "status",
-      header: "Status",
+      header: t("colStatus"),
       render: (row) => {
-        if (row.status === STATUS.ACTIVE.code) return <StatusBadge label="Active" variant="success" />;
-        if (row.status === STATUS.INACTIVE.code) return <StatusBadge label="Inactive" variant="danger" />;
-        return <StatusBadge label="Unknown" variant="neutral" />;
+        if (row.status === STATUS.ACTIVE.code) return <StatusBadge label={tc("active")} variant="success" />;
+        if (row.status === STATUS.INACTIVE.code) return <StatusBadge label={tc("inactive")} variant="danger" />;
+        return <StatusBadge label={tc("unknown")} variant="neutral" />;
       },
     },
     {
       key: "id",
-      header: "Actions",
+      header: t("colActions"),
       render: (row) => (
         <Button
           variant="ghost"
           size="sm"
           className="h-8 w-8 p-0"
+          aria-label={t("delete")}
           onClick={() => {
             setItemToDelete(row.id);
             setIsDeleteAlertOpen(true);
@@ -244,39 +253,39 @@ export default function InventoryView() {
         </Button>
       ),
     },
-  ], []);
+  ], [t, tc]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Inventory Management</h1>
-          <p className="text-muted-foreground mt-1">Track strategic assets, hardware, and logistics across sectors.</p>
+          <h1 className="text-3xl font-bold tracking-tight">{t("title")}</h1>
+          <p className="text-muted-foreground mt-1">{t("subtitle")}</p>
         </div>
 
         <div className="flex gap-2">
           <Button onClick={() => setIsDialogOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" /> Add Asset
+            <Plus className="h-4 w-4" /> {t("add")}
           </Button>
           <Button
             variant="outline"
             size="icon"
             onClick={() => setRefreshKey(k => k + 1)}
             disabled={loading}
+            aria-label={tc("refresh")}
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
-          { label: "Total Assets", val: pagination.total, icon: Boxes },
-          { label: "Active Items", val: data.filter(i => i.status === STATUS.ACTIVE.code).length, icon: TrendingUp },
-          { label: "Sectors", val: new Set(data.map(i => i.category)).size, icon: MapPin },
-          { label: "Stock Value", val: "₹---", icon: Wallet },
-        ].map((stat, i) => (
-          <Card key={i}>
+          { label: t("statTotal"), val: pagination.total, icon: Boxes },
+          { label: t("statActive"), val: data.filter(i => i.status === STATUS.ACTIVE.code).length, icon: TrendingUp },
+          { label: t("statLocations"), val: new Set(data.map(i => i.category)).size, icon: MapPin },
+        ].map((stat) => (
+          <Card key={stat.label}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">{stat.label}</CardTitle>
               <stat.icon className="h-4 w-4 text-muted-foreground" />
@@ -290,7 +299,7 @@ export default function InventoryView() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Resource Directory</CardTitle>
+          <CardTitle className="text-lg">{t("listTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
           <DataTable
@@ -312,18 +321,18 @@ export default function InventoryView() {
       }}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Provision New Asset</DialogTitle>
+            <DialogTitle>{t("dialogTitle")}</DialogTitle>
             <DialogDescription>
-              Enter the details for the new agricultural resource.
+              {t("dialogDescription")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="name">Asset Designation</Label>
+              <Label htmlFor="name">{t("fieldName")}</Label>
               <Input
                 id="name"
-                placeholder="e.g. Tractor Model X"
+                placeholder={t("fieldNamePlaceholder")}
                 value={formData.name}
                 onChange={e => handleInputChange("name", e.target.value)}
               />
@@ -331,16 +340,16 @@ export default function InventoryView() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="category">Sector/Location</Label>
+                <Label htmlFor="category">{t("fieldLocation")}</Label>
                 <Input
                   id="category"
-                  placeholder="e.g. North Field"
+                  placeholder={t("fieldLocationPlaceholder")}
                   value={formData.category}
                   onChange={e => handleInputChange("category", e.target.value)}
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="quantity">Quantity</Label>
+                <Label htmlFor="quantity">{t("colQuantity")}</Label>
                 <Input
                   id="quantity"
                   type="number"
@@ -355,7 +364,7 @@ export default function InventoryView() {
           <DialogFooter>
             <Button onClick={handleSave} disabled={isSaving}>
               {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Asset
+              {t("save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -365,20 +374,20 @@ export default function InventoryView() {
       <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action will mark the resource as inactive. It will remain in history but will be removed from active logistics.
+              {t("deleteDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive hover:bg-destructive/90"
               onClick={() => {
                 if (itemToDelete) handleDelete(itemToDelete);
               }}
             >
-              Confirm Deactivation
+              {t("deleteConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

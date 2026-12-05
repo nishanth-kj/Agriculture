@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import createIntlMiddleware from 'next-intl/middleware';
 
+import { routing } from '@/i18n/routing';
 import { AUTH } from '@/lib/constants/auth';
+
+const intl = createIntlMiddleware(routing);
 
 const protectedRoutes = ['/dashboard', '/profile', '/stocks'];
 const authRoutes = ['/login', '/signup'];
@@ -20,37 +24,39 @@ async function sessionIsValid(token: string): Promise<boolean> {
   }
 }
 
+/** Splits `/hi/dashboard` into the locale prefix (`/hi`) and the page path (`/dashboard`). */
+function splitLocale(pathname: string): { prefix: string; path: string } {
+  const locale = routing.locales.find((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`));
+  if (!locale) return { prefix: '', path: pathname };
+  const prefix = locale === routing.defaultLocale ? '' : `/${locale}`;
+  return { prefix, path: pathname.slice(locale.length + 1) || '/' };
+}
+
 export async function proxy(req: NextRequest) {
   const token = req.cookies.get(AUTH.COOKIE.NAME)?.value;
-  const { pathname } = req.nextUrl;
+  const { prefix, path } = splitLocale(req.nextUrl.pathname);
 
   // 1. Protected pages need a session cookie; the API rejects invalid tokens on each call.
-  if (protectedRoutes.some((route) => pathname.startsWith(route)) && !token) {
-    return NextResponse.redirect(new URL('/login', req.url));
+  if (protectedRoutes.some((route) => path.startsWith(route)) && !token) {
+    return NextResponse.redirect(new URL(`${prefix}/login`, req.url));
   }
 
   // 2. Signed-in users skip login/signup; a stale cookie is cleared instead.
-  if (authRoutes.some((route) => pathname.startsWith(route)) && token) {
+  if (authRoutes.some((route) => path.startsWith(route)) && token) {
     if (await sessionIsValid(token)) {
-      return NextResponse.redirect(new URL('/dashboard', req.url));
+      return NextResponse.redirect(new URL(`${prefix}/dashboard`, req.url));
     }
-    const res = NextResponse.next();
+    const res = intl(req);
     res.cookies.set(AUTH.COOKIE.NAME, '', { maxAge: 0, path: AUTH.COOKIE.PATH });
     return res;
   }
 
-  return NextResponse.next();
+  // 3. Language routing: English without a prefix, other languages under /hi, /kn.
+  return intl(req);
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
-  ],
+  // Every page, but not /api, Next.js internals or files with an extension
+  // (robots.txt, sitemap.xml, images, ...).
+  matcher: ['/((?!api|_next|_vercel|.*\\..*).*)'],
 };

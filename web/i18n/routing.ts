@@ -1,0 +1,80 @@
+import { defineRouting } from "next-intl/routing";
+
+/**
+ * Languages of the site. English is served without a prefix (`/about`); the others under
+ * their code (`/hi/about`, `/kn/about`), so each language has its own indexable URL.
+ */
+export const routing = defineRouting({
+  locales: [
+    "en",
+    "hi",
+    "kn",
+    "ta",
+    "te",
+    "ml",
+    "mr",
+    "gu",
+    "pa",
+    "bn",
+    "or",
+    "as",
+    "ur",
+    "ne",
+    "kok",
+    "mai",
+    "sd",
+    "es",
+    "fr",
+    "pt",
+    "de",
+    "it",
+    "ar",
+    "ja",
+    "ko",
+    "zh",
+    "id",
+    "ru",
+    "tr",
+    "vi",
+    "th",
+  ],
+  defaultLocale: "en",
+  localePrefix: "as-needed",
+});
+
+export type Locale = (typeof routing.locales)[number];
+
+/** Native names for the language switcher. */
+export const LOCALE_NAMES: Record<Locale, string> = {
+  en: "English",
+  hi: "हिन्दी",
+  kn: "ಕನ್ನಡ",
+  ta: "தமிழ்",
+  te: "తెలుగు",
+  ml: "മലയാളം",
+  mr: "मराठी",
+  gu: "ગુજરાતી",
+  pa: "ਪੰਜਾਬੀ",
+  bn: "বাংলা",
+  or: "ଓଡ଼ିଆ",
+  as: "অসমীয়া",
+  ur: "اردو",
+  ne: "नेपाली",
+  kok: "कोंकणी",
+  mai: "मैथिली",
+  sd: "سنڌي",
+  es: "Español",
+  fr: "Français",
+  pt: "Português",
+  de: "Deutsch",
+  it: "Italiano",
+  ar: "العربية",
+  ja: "日本語",
+  ko: "한국어",
+  zh: "中文",
+  id: "Bahasa Indonesia",
+  ru: "Русский",
+  tr: "Türkçe",
+  vi: "Tiếng Việt",
+  th: "ไทย",
+};

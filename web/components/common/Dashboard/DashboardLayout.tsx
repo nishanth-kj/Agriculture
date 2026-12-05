@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { ChevronLeft, ChevronRight, Lock, Leaf, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useTranslations } from "next-intl";
 import { useAuth } from "@/context/AuthContext";
 
 import { DashboardLayoutProps } from "@/types";
@@ -16,6 +17,7 @@ export function DashboardLayout({
   title,
 }: DashboardLayoutProps) {
   const { user, logout } = useAuth();
+  const t = useTranslations("Dashboard");
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const activeSection =
@@ -77,7 +79,7 @@ export function DashboardLayout({
                 {user.name}
               </span>
               <span className="text-[11px] text-muted-foreground truncate tracking-tight">
-                {String(user.role) || "Member"}
+                {String(user.role) || t("member")}
               </span>
             </div>
           </div>
@@ -88,10 +90,11 @@ export function DashboardLayout({
             "flex items-center rounded-xl text-sm font-bold transition-all h-11 w-full text-destructive hover:bg-destructive/10",
             isCollapsed ? "justify-center px-0" : "px-4 gap-3",
           )}
-          title={isCollapsed ? "Logout" : ""}
+          title={isCollapsed ? t("signOut") : ""}
+          aria-label={t("signOut")}
         >
           <Lock className="w-5 h-5 flex-shrink-0" />
-          {!isCollapsed && <span className="truncate">Sign Out</span>}
+          {!isCollapsed && <span className="truncate">{t("signOut")}</span>}
         </button>
         {!isCollapsed && (
           <div className="mt-4 text-[9px] font-bold text-muted-foreground text-center tracking-widest uppercase">
@@ -116,6 +119,7 @@ export function DashboardLayout({
           {/* Toggle Button */}
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
+            aria-label={isCollapsed ? t("expand") : t("collapse")}
             className="absolute -right-3 top-12 bg-card border border-border rounded-full p-1.5 shadow-sm hover:bg-muted transition-all z-30 group"
           >
             {isCollapsed ? (
@@ -194,6 +198,7 @@ export function DashboardLayout({
           {/* Floating Button */}
           <Button
             onClick={() => setIsMobileOpen((prev) => !prev)}
+            aria-label={t("menu")}
             className={cn(
               "h-14 w-14 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-90 shadow-2xl",
 

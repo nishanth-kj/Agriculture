@@ -7,6 +7,14 @@ The release workflow publishes the section matching the pushed tag.
 
 ## [Unreleased]
 
+### Added
+
+- Website in 31 languages (English, 16 Indian languages and 14 others) with per-language URLs
+  (`/hi`, `/kn`, ...), a language switcher and right-to-left layout for Arabic, Urdu and Sindhi.
+- SEO: per-page titles and descriptions, canonical URLs, hreflang alternates, Open Graph and
+  Twitter cards, JSON-LD, robots.txt, sitemap.xml (every page in every language), web manifest
+  and app icon; account pages are noindex.
+
 ### Changed
 
 - Toolchains and images on the latest LTS: Rust 1.100, Node.js 26, PostgreSQL 19, Debian 13,

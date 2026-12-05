@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "env:check": "tsx scripts/validate-env.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "api:types": "node scripts/gen-api-types.mjs http://localhost:8080/api/v1/openapi.json lib/api-schema.ts"
+    "api:types": "node scripts/gen-api-types.mjs http://localhost:8080/api/v1/openapi.json lib/api-schema.ts",
+    "i18n:check": "node scripts/check-messages.mjs"
   },
   "dependencies": {
     "@emotion/cache": "^11.13.1",
@@ -62,6 +63,7 @@
     "input-otp": "^1.4.2",
     "lucide-react": "^0.460.0",
     "next": "^16.5.0",
+    "next-intl": "^4.16.3",
     "next-themes": "^0.4.6",
     "react": "^19",
     "react-chartjs-2": "^5.2.0",

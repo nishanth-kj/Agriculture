@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="AgriTech">
+  <rect width="128" height="128" rx="28" fill="#14532d"/>
+  <path d="M64 104V58" stroke="#bbf7d0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M64 70C64 46 82 30 104 28c0 26-16 42-40 42Z" fill="#4ade80"/>
+  <path d="M64 82C64 62 48 48 26 46c0 22 14 36 38 36Z" fill="#86efac"/>
+  <path d="M40 104h48" stroke="#bbf7d0" stroke-width="6" stroke-linecap="round"/>
+</svg>

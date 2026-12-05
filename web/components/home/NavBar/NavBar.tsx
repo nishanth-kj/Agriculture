@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useTranslations } from 'next-intl'
+import { Link, useRouter } from '@/i18n/navigation'
+import LanguageSwitcher from './LanguageSwitcher'
 import { useAuth } from '@/context/AuthContext'
 import {
     FaBars,
@@ -29,6 +30,7 @@ export default function ResponsiveNavBar() {
     const { user, logout } = useAuth()
     const { setTheme, theme } = useTheme()
     const router = useRouter()
+    const t = useTranslations('Nav')
 
     const handleLogout = async () => {
         await logout()
@@ -39,7 +41,7 @@ export default function ResponsiveNavBar() {
             <div className="container mx-auto px-6 lg:px-12 flex items-center h-16">
                 {/* Left Section: Logo */}
                 <div className="flex-1 md:flex-initial md:w-1/4 flex items-center">
-                    <div className="text-xl font-bold text-black dark:text-white tracking-tight whitespace-nowrap">AgriTech</div>
+                    <Link href="/" className="text-xl font-bold text-black dark:text-white tracking-tight whitespace-nowrap">AgriTech</Link>
                 </div>
 
                 {/* Center Section: Navigation Links (Desktop) */}
@@ -47,22 +49,22 @@ export default function ResponsiveNavBar() {
                     <ul className="flex space-x-8 text-sm font-medium text-black dark:text-gray-200">
                         <li>
                             <Link href="/" className="flex items-center hover:text-green-600 dark:hover:text-green-400 transition-colors">
-                                <FaHome className="mr-2" /> Home
+                                <FaHome className="mr-2" /> {t('home')}
                             </Link>
                         </li>
                         <li>
                             <Link href="/#about" className="flex items-center hover:text-green-600 dark:hover:text-green-400 transition-colors">
-                                <FaInfoCircle className="mr-2" /> About
+                                <FaInfoCircle className="mr-2" /> {t('about')}
                             </Link>
                         </li>
                         <li>
                             <Link href="/docs" className="flex items-center hover:text-green-600 dark:hover:text-green-400 transition-colors">
-                                <FaBook className="mr-2" /> Docs
+                                <FaBook className="mr-2" /> {t('docs')}
                             </Link>
                         </li>
                         <li>
                             <Link href="/contribution" className="flex items-center hover:text-green-600 dark:hover:text-green-400 transition-colors">
-                                <FaCodeBranch className="mr-2" /> Contribute
+                                <FaCodeBranch className="mr-2" /> {t('contribute')}
                             </Link>
                         </li>
                     </ul>
@@ -71,17 +73,18 @@ export default function ResponsiveNavBar() {
                 {/* Right Section: Auth/User (Desktop) + Hamburger (Mobile) */}
                 <div className="flex-1 md:flex-initial md:w-1/4 flex items-center justify-end">
                     <div className="hidden md:flex items-center space-x-4">
+                        <LanguageSwitcher />
                         <Link href="https://github.com/nishanth-kj/agriculture" target="_blank" className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-700 dark:text-gray-300">
                             <FaGithub className="h-5 w-5" />
                         </Link>
                         <button
                             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                             className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                            aria-label="Toggle Theme"
+                            aria-label={t('toggleTheme')}
                         >
                             <FaSun className="h-5 w-5 text-yellow-500 hidden dark:block" />
                             <FaMoon className="h-5 w-5 text-gray-700 dark:text-gray-300 block dark:hidden" />
-                            <span className="sr-only">Toggle theme</span>
+                            <span className="sr-only">{t('toggleTheme')}</span>
                         </button>
                         {user ? (
                             <Popover>
@@ -102,13 +105,13 @@ export default function ResponsiveNavBar() {
                                             onClick={() => router.push('/profile')}
                                             className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors"
                                         >
-                                            Profile Settings
+                                            {t('profileSettings')}
                                         </button>
                                         <button
                                             onClick={() => router.push('/dashboard')}
                                             className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors"
                                         >
-                                            Dashboard
+                                            {t('dashboard')}
                                         </button>
                                     </div>
                                     <div className="p-1 mt-1 border-t border-gray-100 dark:border-gray-700">
@@ -117,7 +120,7 @@ export default function ResponsiveNavBar() {
                                             className="w-full justify-start text-sm text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
                                             onClick={handleLogout}
                                         >
-                                            Logout
+                                            {t('logout')}
                                         </Button>
                                     </div>
                                 </PopoverContent>
@@ -128,13 +131,13 @@ export default function ResponsiveNavBar() {
                                     href="/login"
                                     className="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:text-green-600 dark:hover:text-green-400 transition-colors"
                                 >
-                                    Login
+                                    {t('login')}
                                 </Link>
                                 <Link
                                     href="/signup"
                                     className="px-5 py-2 text-sm font-medium bg-green-600 text-white rounded-full hover:bg-green-700 shadow-sm hover:shadow-md transition-all"
                                 >
-                                    Sign Up
+                                    {t('signup')}
                                 </Link>
                             </div>
                         )}
@@ -148,12 +151,14 @@ export default function ResponsiveNavBar() {
                         <button
                             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                             className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                            aria-label={t('toggleTheme')}
                         >
                             <FaSun className="h-5 w-5 text-yellow-500 hidden dark:block" />
                             <FaMoon className="h-5 w-5 text-gray-700 dark:text-gray-300 block dark:hidden" />
                         </button>
                         <button
                             onClick={() => setIsMenuOpen(!isMenuOpen)}
+                            aria-label={t('menu')}
                             className="p-2 text-gray-600 dark:text-gray-300 hover:text-green-600 dark:hover:text-green-400 transition-colors focus:outline-none"
                         >
                             {isMenuOpen ? <FaTimes size={24} /> : <FaBars size={24} />}
@@ -181,27 +186,29 @@ export default function ResponsiveNavBar() {
                             </div>
                         )}
 
+                        <LanguageSwitcher />
+
                         {/* Navigation Links */}
                         <ul className="space-y-4 text-black dark:text-gray-200">
                             <li>
                                 <Link href="/" onClick={() => setIsMenuOpen(false)} className="flex items-center py-2 hover:text-green-600 dark:hover:text-green-400 transition-colors">
-                                    <FaHome className="mr-3" /> Home
+                                    <FaHome className="mr-3" /> {t('home')}
                                 </Link>
                             </li>
 
                             <li>
                                 <Link href="/#about" onClick={() => setIsMenuOpen(false)} className="flex items-center py-2 hover:text-green-600 dark:hover:text-green-400 transition-colors">
-                                    <FaInfoCircle className="mr-3" /> About
+                                    <FaInfoCircle className="mr-3" /> {t('about')}
                                 </Link>
                             </li>
                             <li>
                                 <Link href="/docs" onClick={() => setIsMenuOpen(false)} className="flex items-center py-2 hover:text-green-600 dark:hover:text-green-400 transition-colors">
-                                    <FaBook className="mr-3" /> Docs
+                                    <FaBook className="mr-3" /> {t('docs')}
                                 </Link>
                             </li>
                             <li>
                                 <Link href="/contribution" onClick={() => setIsMenuOpen(false)} className="flex items-center py-2 hover:text-green-600 dark:hover:text-green-400 transition-colors">
-                                    <FaCodeBranch className="mr-3" /> Contribute
+                                    <FaCodeBranch className="mr-3" /> {t('contribute')}
                                 </Link>
                             </li>
                         </ul>
@@ -214,20 +221,20 @@ export default function ResponsiveNavBar() {
                                         onClick={() => { setIsMenuOpen(false); router.push('/profile'); }}
                                         className="w-full py-2 text-left text-black dark:text-gray-200 hover:text-green-600 dark:hover:text-green-400 transition-colors"
                                     >
-                                        Profile
+                                        {t('profile')}
                                     </button>
                                     <button
                                         onClick={() => { setIsMenuOpen(false); router.push('/dashboard'); }}
                                         className="w-full py-2 text-left text-black dark:text-gray-200 hover:text-green-600 dark:hover:text-green-400 transition-colors"
                                     >
-                                        Dashboard
+                                        {t('dashboard')}
                                     </button>
                                     <Button
                                         variant="ghost"
                                         className="w-full justify-start p-0 h-auto text-red-600 hover:text-red-700 hover:bg-transparent"
                                         onClick={handleLogout}
                                     >
-                                        Logout
+                                        {t('logout')}
                                     </Button>
                                 </>
                             ) : (
@@ -237,14 +244,14 @@ export default function ResponsiveNavBar() {
                                         onClick={() => setIsMenuOpen(false)}
                                         className="flex-1 py-2 text-sm font-medium text-center border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition"
                                     >
-                                        Login
+                                        {t('login')}
                                     </Link>
                                     <Link
                                         href="/signup"
                                         onClick={() => setIsMenuOpen(false)}
                                         className="flex-1 py-2 text-sm font-medium text-center bg-green-600 text-white rounded-lg hover:bg-green-700 transition shadow-sm"
                                     >
-                                        Sign Up
+                                        {t('signup')}
                                     </Link>
                                 </div>
                             )}

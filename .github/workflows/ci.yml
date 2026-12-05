@@ -146,6 +146,8 @@ jobs:
           NODE_ENV: test
           RUST_API_URL: http://127.0.0.1:8080
         run: npm run env:check
+      - name: Translations complete and valid (all languages)
+        run: npm run i18n:check
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test

@@ -1,5 +1,8 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
+import { Link } from '@/i18n/navigation'
+
 import { useEffect, useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Bot, User as UserIcon, LogIn } from 'lucide-react'
@@ -14,12 +17,14 @@ import type { JobDto, MeDto, SoilTestDto } from '@/lib/api-schema'
 async function currentFarmId(): Promise<number> {
   const me = await apiClient.get<MeDto>('/me');
   const farm = me.farms.find((f) => f.role === 'farm_owner' || f.role === 'farm_manager') ?? me.farms[0];
-  if (!farm) throw new Error('You are not a member of any farm yet');
+  if (!farm) throw new Error('NO_FARM');
   return farm.farm_id;
 }
 
 export default function ChatBotWidget() {
   const { user, loading } = useAuth()
+  const t = useTranslations('Chat')
+  const tNav = useTranslations('Nav')
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
@@ -52,7 +57,7 @@ export default function ChatBotWidget() {
           setMessages([
             {
               sender: 'bot',
-              text: '🌾 Welcome! Please login to get personalized agriculture advice.',
+              text: t('loginPrompt'),
               timestamp: new Date()
             }
           ])
@@ -70,7 +75,7 @@ export default function ChatBotWidget() {
     }
 
     fetchData()
-  }, [user, loading])
+  }, [user, loading, t])
 
   const handleSend = async () => {
     if (!input.trim()) return
@@ -119,7 +124,7 @@ ${input}`
         ...prev,
         {
           sender: 'bot',
-          text: '❌ Error: Unable to respond. Please try again later.',
+          text: t('error'),
           timestamp: new Date()
         }
       ])
@@ -140,7 +145,7 @@ ${input}`
         whileTap={{ scale: 0.95 }}
         className={`relative flex items-center justify-center w-14 h-14 rounded-full shadow-lg ${isOpen ? 'bg-green-700' : 'bg-green-600'
           } text-white`}
-        aria-label="AgriBot Chat"
+        aria-label={t('open')}
       >
         <Bot className="w-6 h-6" />
         {messages.length > 0 && !isOpen && (
@@ -163,12 +168,12 @@ ${input}`
             <div className="flex items-center justify-between p-3 bg-green-600 text-white">
               <div className="flex items-center space-x-2">
                 <Bot className="w-5 h-5" />
-                <h3 className="font-semibold">AgriBot Assistant</h3>
+                <h3 className="font-semibold">{t('title')}</h3>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
                 className="p-1 rounded-full hover:bg-green-700 transition-colors"
-                aria-label="Close chat"
+                aria-label={t('close')}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -246,7 +251,7 @@ ${input}`
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     className="flex-1 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 dark:bg-gray-700 dark:text-white"
-                    placeholder="Ask about crops, soil, weather..."
+                    placeholder={t('placeholder')}
                     disabled={isTyping}
                   />
                   <button
@@ -260,15 +265,15 @@ ${input}`
               ) : (
                 <div className="text-center p-2">
                   <div className="text-sm text-gray-600 dark:text-gray-300 mb-2">
-                    Please login to chat with AgriBot
+                    {t('loginPrompt')}
                   </div>
-                  <a
+                  <Link
                     href="/login"
                     className="inline-flex items-center justify-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm transition-colors"
                   >
                     <LogIn className="w-4 h-4 mr-2" />
-                    Login
-                  </a>
+                    {tNav('login')}
+                  </Link>
                 </div>
               )}
             </div>

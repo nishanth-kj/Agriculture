@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { 
   Plus, 
@@ -9,7 +11,6 @@ import {
   Users,
   Briefcase,
   MapPin,
-  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { 
@@ -52,6 +53,8 @@ import { StatusBadge } from "@/components/common/StatusBadge/StatusBadge";
 import { toast } from "sonner";
 
 export default function WorkersView() {
+  const t = useTranslations("Workers");
+  const tc = useTranslations("Common");
   const [data, setData] = useState<WorkerItem[]>([]);
   const [pagination, setPagination] = useState<PaginationModel>(new PaginationModel());
   const [loading, setLoading] = useState(false);
@@ -100,8 +103,8 @@ export default function WorkersView() {
 
       const mapped = resp.data.items.map((item: WorkerApiItem) => ({
         id: String(item.id),
-        name: item.user?.name || "Worker",
-        farm: item.farm || "General",
+        name: item.user?.name || t("defaultName"),
+        farm: item.farm || t("general"),
         role: item.role,
         status: item.status,
       }));
@@ -111,14 +114,11 @@ export default function WorkersView() {
         setPagination(prev => prev.clone().updateFromResponse(resp.data.pagination!));
       }
     } catch (e: unknown) {
-      toast.error((e as Error).message || "Failed to fetch workforce");
+      toast.error((e as Error).message || t("fetchFailed"));
     } finally {
       setLoading(false);
     }
-  }, [pagination.page,
-  pagination.size,
-  pagination.sortBy,
-  pagination.sortOrder]);
+  }, [pagination.page, pagination.size, pagination.sortBy, pagination.sortOrder, t]);
 
   useEffect(() => {
     fetchWorkers();
@@ -134,7 +134,7 @@ export default function WorkersView() {
 
   const handleSave = async () => {
     if (!formData.name.trim() || !formData.username.trim() || !formData.password?.trim() || !formData.farm.trim()) {
-      toast.error("Required fields missing (Name, Username, Password, Farm)");
+      toast.error(t("fillRequired"));
       return;
     }
 
@@ -146,15 +146,15 @@ export default function WorkersView() {
         username: formData.username,
         password: formData.password,
         farm: formData.farm,
-        role: formData.role || "General Worker",
+        role: formData.role || t("defaultRole"),
       });
 
-      toast.success("Worker deployed");
+      toast.success(t("added"));
       setRefreshKey(prev => prev + 1);
       setIsAddDialogOpen(false);
       resetForm();
     } catch (e: unknown) {
-      toast.error((e as Error).message || "Deployment failed");
+      toast.error((e as Error).message || t("addFailed"));
     } finally {
       setIsSaving(false);
     }
@@ -175,17 +175,17 @@ export default function WorkersView() {
     try {
       await apiClient.delete(`/admin/workers/${parseInt(id)}`);
 
-      toast.success("Worker deactivated");
+      toast.success(t("deactivated"));
       setRefreshKey(prev => prev + 1);
     } catch (e: unknown) {
-      toast.error((e as Error).message || "Deactivation failed");
+      toast.error((e as Error).message || t("deactivateFailed"));
     }
   };
 
   const columns = useMemo<Column<WorkerItem>[]>(() => [
     { 
       key: "name", 
-      header: "Operative",
+      header: t("colName"),
       render: (row) => (
         <div className="flex items-center gap-3">
           <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold">
@@ -197,7 +197,7 @@ export default function WorkersView() {
     },
     { 
       key: "farm", 
-      header: "Assigned Farm",
+      header: t("colFarm"),
       render: (row) => (
         <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
           <MapPin className="h-3 w-3" />
@@ -207,7 +207,7 @@ export default function WorkersView() {
     },
     { 
       key: "role", 
-      header: "Role",
+      header: t("colRole"),
       render: (row) => (
         <div className="flex items-center gap-1.5 text-xs font-medium">
           <Briefcase className="h-3 w-3 text-muted-foreground" />
@@ -217,21 +217,22 @@ export default function WorkersView() {
     },
     {
       key: "status",
-      header: "Status",
+      header: t("colStatus"),
       render: (r) => (
         r.status === STATUS.ACTIVE.code ? 
-        <StatusBadge label="Active" variant="success" /> : 
-        <StatusBadge label="Inactive" variant="danger" />
+        <StatusBadge label={tc("active")} variant="success" /> : 
+        <StatusBadge label={tc("inactive")} variant="danger" />
       ),
     },
     {
       key: "id",
-      header: "Actions",
+      header: t("colActions"),
       render: (r) => (
         <Button 
           variant="ghost"
           size="sm" 
           className="h-8 w-8 p-0"
+          aria-label={t("deactivate")}
           onClick={() => {
             setWorkerToDelete(r.id);
             setIsDeleteAlertOpen(true);
@@ -241,37 +242,37 @@ export default function WorkersView() {
         </Button>
       ),
     },
-  ], []);
+  ], [t, tc]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Workforce Command</h1>
-          <p className="text-muted-foreground mt-1">Manage field operatives, labor allocation, and assignments.</p>
+          <h1 className="text-3xl font-bold tracking-tight">{t("title")}</h1>
+          <p className="text-muted-foreground mt-1">{t("subtitle")}</p>
         </div>
 
         <div className="flex gap-2">
           <Button onClick={() => setIsAddDialogOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" /> Recruit Worker
+            <Plus className="h-4 w-4" /> {t("add")}
           </Button>
           <Button 
             variant="outline"
             size="icon"
             onClick={() => setRefreshKey(k => k + 1)}
             disabled={loading}
+            aria-label={tc("refresh")}
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
-          { label: "Total Workforce", val: pagination.total, icon: Users },
-          { label: "Active Roles", val: data.filter(w => w.status === STATUS.ACTIVE.code).length, icon: Briefcase },
-          { label: "Growth Rate", val: "---", icon: TrendingUp },
-          { label: "Field Coverage", val: new Set(data.map(w => w.farm)).size, icon: MapPin },
+          { label: t("statTotal"), val: pagination.total, icon: Users },
+          { label: t("statActive"), val: data.filter(w => w.status === STATUS.ACTIVE.code).length, icon: Briefcase },
+          { label: t("statFarms"), val: new Set(data.map(w => w.farm)).size, icon: MapPin },
         ].map((stat, i) => (
           <Card key={i}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -287,7 +288,7 @@ export default function WorkersView() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Staff Roster</CardTitle>
+          <CardTitle className="text-lg">{t("listTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
           <DataTable 
@@ -309,46 +310,46 @@ export default function WorkersView() {
       }}>
         <DialogContent className="sm:max-w-[450px]">
           <DialogHeader>
-            <DialogTitle>Recruit New Operative</DialogTitle>
+            <DialogTitle>{t("dialogTitle")}</DialogTitle>
             <DialogDescription>
-              Register personnel to the farm network.
+              {t("dialogDescription")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="worker-name">Full Name</Label>
+              <Label htmlFor="worker-name">{t("fieldName")}</Label>
               <Input 
                 id="worker-name"
-                placeholder="e.g. John Miller" 
+                placeholder={t("fieldNamePlaceholder")} 
                 value={formData.name} 
                 onChange={e => handleInputChange("name", e.target.value)} 
               />
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="worker-username">Username</Label>
+              <Label htmlFor="worker-username">{t("fieldUsername")}</Label>
               <Input 
                 id="worker-username"
-                placeholder="j.miller_admin" 
+                placeholder={t("fieldUsernamePlaceholder")} 
                 value={formData.username} 
                 onChange={e => handleInputChange("username", e.target.value)} 
               />
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="worker-email">Email Address (Optional)</Label>
+              <Label htmlFor="worker-email">{t("fieldEmail")}</Label>
               <Input 
                 id="worker-email"
                 type="email"
-                placeholder="john.m@farm.com" 
+                placeholder="name@example.com" 
                 value={formData.email} 
                 onChange={e => handleInputChange("email", e.target.value)} 
               />
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="worker-password">Access Password</Label>
+              <Label htmlFor="worker-password">{t("fieldPassword")}</Label>
               <Input 
                 id="worker-password"
                 type="password"
@@ -360,19 +361,19 @@ export default function WorkersView() {
             
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="worker-farm">Assigned Farm</Label>
+                <Label htmlFor="worker-farm">{t("colFarm")}</Label>
                 <Input 
                   id="worker-farm"
-                  placeholder="Sector 7" 
+                  placeholder={t("fieldFarmPlaceholder")} 
                   value={formData.farm} 
                   onChange={e => handleInputChange("farm", e.target.value)} 
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="worker-role">Specialization</Label>
+                <Label htmlFor="worker-role">{t("colRole")}</Label>
                 <Input 
                   id="worker-role"
-                  placeholder="Agronomist" 
+                  placeholder={t("fieldRolePlaceholder")} 
                   value={formData.role} 
                   onChange={e => handleInputChange("role", e.target.value)} 
                 />
@@ -383,7 +384,7 @@ export default function WorkersView() {
           <DialogFooter>
             <Button onClick={handleSave} disabled={isSaving}>
               {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Deploy Operative
+              {t("save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -393,20 +394,20 @@ export default function WorkersView() {
       <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Revoke Authorization?</AlertDialogTitle>
+            <AlertDialogTitle>{t("deactivateTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will immediately deactivate the operative`&apos;`s access to farm terminals. History will be preserved.
+              {t("deactivateDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive hover:bg-destructive/90"
               onClick={() => {
                 if (workerToDelete) handleDelete(workerToDelete);
               }}
             >
-              Confirm Deactivation
+              {t("deactivateConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

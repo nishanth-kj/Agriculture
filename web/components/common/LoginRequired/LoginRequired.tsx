@@ -6,13 +6,15 @@ import { Card, CardContent } from '@/components/ui/card';
 import { IconLock } from '@tabler/icons-react'; // Ensure this is the correct import
 import { animate, createScope, createSpring, createDraggable } from 'animejs'; // Correct import for anime.js
 import gsap from 'gsap'; // Import GSAP for animations
-import { useRouter } from 'next/navigation'; // Import useRouter for navigation
+import { useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/navigation';
 
 export default function LoginRequired() {
   const root = useRef(null);
   // const lightRef = useRef(null); // Ref for the light effect
   const scope = useRef<{ revert: () => void } | null>(null); // Type with revert method
-  const router = useRouter(); // Initialize the router
+  const router = useRouter();
+  const t = useTranslations('LoginRequired');
 
   useEffect(() => {
     // GSAP animation for the card element (appearing effect)
@@ -89,23 +91,23 @@ export default function LoginRequired() {
                   size={48}
                 />
               </div>
-              <h2 className="text-3xl font-bold text-gray-800">Authentication Required</h2>
+              <h2 className="text-3xl font-bold text-gray-800">{t('title')}</h2>
               <p className="text-muted-foreground text-sm">
-                Please log in or sign up to access this agriculture management feature.
+                {t('body')}
               </p>
               <div className="flex flex-col gap-3 mt-4">
                 <Button
                   className="w-full bg-green-600 hover:bg-green-700 text-white"
                   onClick={handleLogin}
                 >
-                  Login
+                  {t('login')}
                 </Button>
                 <Button
                   variant="outline"
                   className="w-full border-green-600 text-green-700 hover:bg-green-100"
                   onClick={handleSignup}
                 >
-                  Create New Account
+                  {t('signup')}
                 </Button>
               </div>
             </CardContent>

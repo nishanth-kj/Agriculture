@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { type ReactNode, useState, useMemo, useCallback } from "react";
 import {
   Table,
@@ -66,13 +68,14 @@ export function DataTable<T>({
   columns,
   data,
   keyExtractor,
-  emptyMessage = "No records found.",
+  emptyMessage,
   loading = false,
   pageSize = 10,
   manualPagination = false,
   totalRecords,
   onPaginationChange,
 }: DataTableProps<T>) {
+  const t = useTranslations("DataTable");
   // State management
   const [searchQuery, setSearchQuery] = useState("");
   const [sortColumn, setSortColumn] = useState<string | null>(null);
@@ -233,7 +236,8 @@ export function DataTable<T>({
       <div className="flex items-center gap-2">
         <Search className="h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search all columns..."
+          placeholder={t("search")}
+          aria-label={t("search")}
           value={searchQuery}
           onChange={(e) => {
             setSearchQuery(e.target.value);
@@ -264,7 +268,8 @@ export function DataTable<T>({
               variant="outline"
               size="sm"
               className="h-9 w-9 p-0 rounded-lg shadow-sm hover:shadow-md transition-all"
-              title="Toggle column visibility"
+              title={t("columns")}
+              aria-label={t("columns")}
             >
               <Eye className="h-4 w-4" />
             </Button>
@@ -272,7 +277,7 @@ export function DataTable<T>({
           <PopoverContent className="w-56 p-3">
             <div className="space-y-3">
               <p className="text-sm font-semibold text-foreground">
-                Show/Hide Columns
+                {t("columns")}
               </p>
               <div className="space-y-2">
                 {columns.map((col) => (
@@ -419,7 +424,7 @@ export function DataTable<T>({
           {/* Page Size Selector */}
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">
-              Rows per page:
+              {t("rowsPerPage")}
             </span>
             <Select
               value={displayedPageSize.toString()}
@@ -448,7 +453,8 @@ export function DataTable<T>({
               onClick={() => handlePageChange(1)}
               disabled={currentPage === 1}
               className="h-8 w-8 p-0 rounded-lg"
-              title="First page"
+              title={t("first")}
+              aria-label={t("first")}
             >
               <ChevronsLeft className="h-4 w-4" />
             </Button>
@@ -458,21 +464,19 @@ export function DataTable<T>({
               onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
               disabled={currentPage === 1}
               className="h-8 w-8 p-0 rounded-lg"
-              title="Previous page"
+              title={t("previous")}
+              aria-label={t("previous")}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
 
             <div className="flex items-center gap-2 px-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">
-                Page
-                <span className="font-semibold text-foreground mx-1">
-                  {currentPage}
-                </span>
-                of
-                <span className="font-semibold text-foreground mx-1">
-                  {totalPages}
-                </span>
+                {t.rich("pageOf", {
+                  page: currentPage,
+                  total: totalPages,
+                  b: (chunks) => <span className="font-semibold text-foreground mx-1">{chunks}</span>,
+                })}
               </span>
             </div>
 
@@ -482,7 +486,8 @@ export function DataTable<T>({
               onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
               disabled={currentPage === totalPages || totalPages === 0}
               className="h-8 w-8 p-0 rounded-lg"
-              title="Next page"
+              title={t("next")}
+              aria-label={t("next")}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
@@ -492,7 +497,8 @@ export function DataTable<T>({
               onClick={() => handlePageChange(totalPages)}
               disabled={currentPage === totalPages || totalPages === 0}
               className="h-8 w-8 p-0 rounded-lg"
-              title="Last page"
+              title={t("last")}
+              aria-label={t("last")}
             >
               <ChevronsRight className="h-4 w-4" />
             </Button>

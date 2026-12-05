@@ -1,88 +1,58 @@
 ﻿"use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
+import { Bug, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api-client";
 import type { JobDto, MeDto } from "@/lib/api-schema";
-import { toast } from "sonner";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Bug,Loader2
-} from "lucide-react";
 
-const CROPS = {
-  RICE: { code: "R", value: "Rice" },
-  MAIZE: { code: "M", value: "Maize" },
-  WHEAT: { code: "W", value: "Wheat" },
-  COTTON: { code: "C", value: "Cotton" },
-  SUGARCANE: { code: "S", value: "Sugarcane" },
-};
+/** Values sent to the AI service (English); labels are translated. */
+const CROPS = ["Rice", "Maize", "Wheat", "Cotton", "Sugarcane"] as const;
+const STAGES = ["seedling", "vegetative", "flowering", "fruiting", "maturity"] as const;
+const WEATHER = ["sunny", "cloudy", "rainy", "humid"] as const;
+const SYMPTOMS = ["yellowing", "wilting", "spots", "holes", "mold", "rot", "stunted growth"] as const;
+const CONFIDENCE = ["High", "Medium", "Low"] as const;
 
-const GROWTH_STAGES = {
-  SEEDLING: { code: "SD", value: "Seedling" },
-  VEGETATIVE: { code: "VG", value: "Vegetative" },
-  FLOWERING: { code: "FL", value: "Flowering" },
-  FRUITING: { code: "FR", value: "Fruiting" },
-  MATURITY: { code: "MT", value: "Maturity" },
-};
-
-const WEATHER_OPTIONS = {
-  SUNNY: { code: "SN", value: "Sunny" },
-  CLOUDY: { code: "CL", value: "Cloudy" },
-  RAINY: { code: "RN", value: "Rainy" },
-  HUMID: { code: "HM", value: "Humid" },
-};
-
-const SYMPTOMS = [
-  "Yellowing",
-  "Wilting",
-  "Spots",
-  "Holes",
-  "Mold",
-  "Rot",
-  "Stunted Growth",
-];
-
-interface PestPredictionApiResponse {
+interface PestResult {
   prediction: string;
   confidenceLevel: string;
-  treatmentOptions?: string[];
+  preventionMethods: string[];
+  treatmentOptions: string[];
 }
+
+/** Error code thrown when the user has no farm yet (translated in the component). */
+const NO_FARM = "NO_FARM";
 
 /** The farm this view works on: the first farm the user owns or manages (from /me). */
 async function currentFarmId(): Promise<number> {
   const me = await apiClient.get<MeDto>("/me");
   const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
-  if (!farm) throw new Error("You are not a member of any farm yet");
+  if (!farm) throw new Error(NO_FARM);
   return farm.farm_id;
 }
 
+const key = (v: string) => v.toLowerCase().replace(/[^a-z]/g, "");
+
 export default function PestPredictionView() {
+  const t = useTranslations("Pest");
+  const tCrops = useTranslations("Crops");
+  const tc = useTranslations("Common");
   const [loading, setLoading] = React.useState(false);
-  const [prediction, setPrediction] =
-    React.useState<PestPredictionApiResponse | null>(null);
+  const [result, setResult] = React.useState<PestResult | null>(null);
   const [formData, setFormData] = React.useState({
-    cropType: Object.values(CROPS)[0].value,
+    cropType: CROPS[0] as string,
     location: "",
-    growthStage: Object.values(GROWTH_STAGES)[0].value.toLowerCase(),
-    weather: Object.values(WEATHER_OPTIONS)[0].value.toLowerCase(),
+    growthStage: STAGES[0] as string,
+    weather: WEATHER[0] as string,
     message: "",
     observedSymptoms: [] as string[],
   });
@@ -109,38 +79,67 @@ export default function PestPredictionView() {
           crop_type: formData.cropType,
           location: formData.location,
           observed_symptoms: formData.observedSymptoms,
-          ...(formData.growthStage ? { growth_stage: formData.growthStage } : {}),
-          ...(formData.weather ? { weather: formData.weather } : {}),
+          growth_stage: formData.growthStage,
+          weather: formData.weather,
         },
       });
       if (job.status !== "COMPLETED") {
-        throw new Error(job.error ?? "Pest analysis is queued; please try again shortly.");
+        throw new Error(job.error ?? t("queued"));
       }
       const output =
-        (job.result as { output?: { prediction?: string; confidence_level?: string; treatment_options?: string[] } } | null)
-          ?.output ?? {};
-      setPrediction({
-        prediction: output.prediction ?? "Unknown Pest",
+        (job.result as {
+          output?: {
+            prediction?: string;
+            confidence_level?: string;
+            prevention_methods?: string[];
+            treatment_options?: string[];
+          };
+        } | null)?.output ?? {};
+      setResult({
+        prediction: output.prediction ?? t("unknownPest"),
         confidenceLevel: output.confidence_level ?? "Low",
+        preventionMethods: output.prevention_methods ?? [],
         treatmentOptions: output.treatment_options ?? [],
       });
-      toast.success("Pest analysis complete");
+      toast.success(t("done"));
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Failed to reach laboratory";
-      toast.error(message);
+      toast.error(err instanceof Error ? (err.message === NO_FARM ? tc("noFarm") : err.message) : t("failed"));
     } finally {
       setLoading(false);
     }
   };
 
+  const select = (
+    id: string,
+    label: string,
+    value: string,
+    options: { value: string; label: string }[],
+    onChange: (v: string) => void,
+  ) => (
+    <div className="space-y-2">
+      <Label htmlFor={id} className="text-xs font-semibold uppercase">{label}</Label>
+      <Select onValueChange={onChange} defaultValue={value}>
+        <SelectTrigger id={id}>
+          <SelectValue placeholder={label} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
+  const confidence = (CONFIDENCE as readonly string[]).includes(result?.confidenceLevel ?? "")
+    ? t(`confidenceLevels.${key(result!.confidenceLevel)}`)
+    : result?.confidenceLevel;
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Pest Prediction</h1>
-        <p className="text-muted-foreground mt-1">
-          Predict potential pest outbreaks and receive prevention protocols.
-        </p>
+        <h1 className="text-3xl font-bold tracking-tight">{t("title")}</h1>
+        <p className="text-muted-foreground mt-1">{t("subtitle")}</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -148,166 +147,103 @@ export default function PestPredictionView() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Bug className="h-5 w-5 text-red-600" />
-              Pest Analysis Form
+              {t("formTitle")}
             </CardTitle>
-            <CardDescription>
-              Provide crop and environmental data for pest forecasting
-            </CardDescription>
+            <CardDescription>{t("formDescription")}</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-xs font-semibold uppercase">
-                    Crop Type
-                  </Label>
-                  <Select
-                    onValueChange={(v) =>
-                      setFormData({ ...formData, cropType: v })
-                    }
-                    defaultValue={formData.cropType}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select crop" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.values(CROPS).map((c) => (
-                        <SelectItem key={c.code} value={c.value}>
-                          {c.value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-xs font-semibold uppercase">
-                    Growth Stage
-                  </Label>
-                  <Select
-                    onValueChange={(v) =>
-                      setFormData({ ...formData, growthStage: v })
-                    }
-                    defaultValue={formData.growthStage}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select stage" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.values(GROWTH_STAGES).map((s) => (
-                        <SelectItem key={s.code} value={s.value.toLowerCase()}>
-                          {s.value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {select("pest-crop", t("crop"), formData.cropType, CROPS.map((c) => ({ value: c, label: tCrops(key(c)) })), (v) =>
+                  setFormData({ ...formData, cropType: v }),
+                )}
+                {select("pest-stage", t("stage"), formData.growthStage, STAGES.map((s) => ({ value: s, label: t(`stages.${s}`) })), (v) =>
+                  setFormData({ ...formData, growthStage: v }),
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold uppercase">
-                    Location
-                  </Label>
+                  <Label htmlFor="pest-location" className="text-xs font-semibold uppercase">{t("location")}</Label>
                   <Input
-                    placeholder="Field location"
+                    id="pest-location"
+                    placeholder={t("locationPlaceholder")}
                     value={formData.location}
-                    onChange={(e) =>
-                      setFormData({ ...formData, location: e.target.value })
-                    }
+                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                     required
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-xs font-semibold uppercase">
-                    Weather
-                  </Label>
-                  <Select
-                    onValueChange={(v) =>
-                      setFormData({ ...formData, weather: v })
-                    }
-                    defaultValue={formData.weather}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select weather" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.values(WEATHER_OPTIONS).map((w) => (
-                        <SelectItem key={w.code} value={w.value.toLowerCase()}>
-                          {w.value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {select("pest-weather", t("weather"), formData.weather, WEATHER.map((w) => ({ value: w, label: t(`weatherOptions.${w}`) })), (v) =>
+                  setFormData({ ...formData, weather: v }),
+                )}
               </div>
 
-              <div className="space-y-2">
-                <Label className="text-xs font-semibold uppercase">
-                  Observed Symptoms
-                </Label>
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold uppercase">{t("symptoms")}</legend>
                 <div className="flex flex-wrap gap-2">
-                  {SYMPTOMS.map((s) => (
-                    <Badge
-                      key={s}
-                      variant={
-                        formData.observedSymptoms.includes(s)
-                          ? "default"
-                          : "outline"
-                      }
-                      className="cursor-pointer"
-                      onClick={() => toggleSymptom(s)}
-                    >
-                      {s}
-                    </Badge>
-                  ))}
+                  {SYMPTOMS.map((s) => {
+                    const selected = formData.observedSymptoms.includes(s);
+                    return (
+                      <Badge
+                        key={s}
+                        role="checkbox"
+                        aria-checked={selected}
+                        tabIndex={0}
+                        variant={selected ? "default" : "outline"}
+                        className="cursor-pointer"
+                        onClick={() => toggleSymptom(s)}
+                        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && toggleSymptom(s)}
+                      >
+                        {t(`symptomOptions.${key(s)}`)}
+                      </Badge>
+                    );
+                  })}
                 </div>
-              </div>
+              </fieldset>
 
               <div className="space-y-2">
-                <Label className="text-xs font-semibold uppercase">
-                  Description
-                </Label>
+                <Label htmlFor="pest-description" className="text-xs font-semibold uppercase">{t("description")}</Label>
                 <Textarea
-                  placeholder="Describe visible anomalies or environmental stressors..."
+                  id="pest-description"
+                  placeholder={t("descriptionPlaceholder")}
                   value={formData.message}
-                  onChange={(e) =>
-                    setFormData({ ...formData, message: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   required
                 />
               </div>
 
               <Button type="submit" disabled={loading} className="w-full">
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {loading ? "Analyzing..." : "Run Pest Diagnostic"}
+                {loading ? t("analyzing") : t("submit")}
               </Button>
             </form>
           </CardContent>
         </Card>
 
-        {prediction && (
+        {result && (
           <Card className="bg-red-50 border-red-200">
             <CardHeader>
-              <CardTitle className="text-red-900">Pest Identified</CardTitle>
-              <CardDescription className="text-red-700">
-                Analysis complete
-              </CardDescription>
+              <CardTitle className="text-red-900">{t("resultTitle")}</CardTitle>
+              <CardDescription className="text-red-700">{t("confidence", { level: confidence ?? "" })}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="text-2xl font-bold text-red-600">
-                {prediction.prediction}
-              </div>
-              <div className="space-y-2">
-                <p className="text-sm text-red-700 font-semibold">
-                  Confidence: {prediction.confidenceLevel}
-                </p>
-                {prediction.treatmentOptions &&
-                  prediction.treatmentOptions.length > 0 && (
-                    <p className="text-sm text-red-700">
-                      {prediction.treatmentOptions[0]}
-                    </p>
-                  )}
-              </div>
+            <CardContent className="space-y-4 text-sm text-red-800">
+              <div className="text-2xl font-bold text-red-600">{result.prediction}</div>
+              {result.treatmentOptions.length > 0 && (
+                <div>
+                  <p className="font-semibold mb-1">{t("treatment")}</p>
+                  <ul className="list-disc list-inside space-y-1">
+                    {result.treatmentOptions.map((o) => <li key={o}>{o}</li>)}
+                  </ul>
+                </div>
+              )}
+              {result.preventionMethods.length > 0 && (
+                <div>
+                  <p className="font-semibold mb-1">{t("prevention")}</p>
+                  <ul className="list-disc list-inside space-y-1">
+                    {result.preventionMethods.map((o) => <li key={o}>{o}</li>)}
+                  </ul>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

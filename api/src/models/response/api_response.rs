@@ -26,6 +26,7 @@ pub struct ApiErrorDetail {
     pub error_message: String,
     /// The actual error, e.g. `{ "detail": "`name` must be between 1 and 120 characters" }`;
     /// `null` when there is nothing safe to show.
+    #[schema(value_type = Option<Object>)]
     pub field: Option<Value>,
 }
 

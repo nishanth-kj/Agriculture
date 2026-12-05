@@ -11,6 +11,7 @@ import type {
   CreateInventoryRequest,
   CreateJobRequest,
   CreateScheduleRequest,
+  CropPredictionDto,
   FarmDashboardDto,
   FarmDto,
   InventoryItemDto,
@@ -20,18 +21,28 @@ import type {
   MeDto,
   MemberDto,
   NotificationDto,
-  Page_CropPredictionDto,
-  Page_InventoryItemDto,
-  Page_JobDto,
-  Page_NotificationDto,
-  Page_SoilTestDto,
   ApiErrorDetail,
-  ApiResponse,
   RegisterRequest,
   ScheduleDto,
+  SoilTestDto,
   UpdateInventoryRequest,
   UpdateScheduleRequest,
 } from "./schema";
+
+/** One page of a list endpoint. */
+export interface Page<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/** The `{ status, data, error }` envelope every API response uses (`status` is 1 or 0). */
+export interface ApiResponse<T> {
+  status: number;
+  data: T | null;
+  error: ApiErrorDetail | null;
+}
 
 /**
  * Failure returned by the API (`{ status: 0, data: null, error }`), raised as an Error.
@@ -49,7 +60,7 @@ export class ApiError extends Error {
     this.status = status;
     this.errorCode = error.errorCode;
     this.errorMessage = error.errorMessage;
-    this.field = error.field;
+    this.field = error.field ?? null;
   }
 
   /** The most specific message: `field.detail` when the API sent one, else `errorMessage`. */
@@ -59,10 +70,16 @@ export class ApiError extends Error {
 
   /** Builds an error raised by this client itself (not by the API). */
   static local(status: number, errorCode: string, detail: string): ApiError {
-    return new ApiError(status, { errorCode, errorMessage: detail, field: { detail } });
+    return new ApiError(status, {
+      errorCode,
+      errorMessage: detail,
+      field: { detail },
+    });
   }
 
-  private static describe(e: Pick<ApiErrorDetail, "errorMessage" | "field">): string {
+  private static describe(
+    e: Pick<ApiErrorDetail, "errorMessage" | "field">,
+  ): string {
     const detail = e.field?.["detail"];
     return typeof detail === "string" && detail ? detail : e.errorMessage;
   }
@@ -92,7 +109,10 @@ function query(params?: object): string {
     ([, v]) => v !== undefined && v !== null && v !== "",
   );
   if (entries.length === 0) return "";
-  return "?" + new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString();
+  return (
+    "?" +
+    new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString()
+  );
 }
 
 export function createApiClient(options: ApiClientOptions = {}) {
@@ -105,7 +125,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     body?: unknown,
     headers: Record<string, string> = {},
   ): Promise<T> {
-    const h: Record<string, string> = { Accept: "application/json", ...headers };
+    const h: Record<string, string> = {
+      Accept: "application/json",
+      ...headers,
+    };
     if (body !== undefined) h["Content-Type"] = "application/json";
     if (options.token) h["Authorization"] = `Bearer ${options.token}`;
     if (options.requestId) h["X-Request-Id"] = options.requestId;
@@ -121,7 +144,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
     const text = await res.text();
     let envelope: Partial<ApiResponse<T>> | undefined;
     try {
-      envelope = text ? (JSON.parse(text) as Partial<ApiResponse<T>>) : undefined;
+      envelope = text
+        ? (JSON.parse(text) as Partial<ApiResponse<T>>)
+        : undefined;
     } catch {
       envelope = undefined;
     }
@@ -141,21 +166,28 @@ export function createApiClient(options: ApiClientOptions = {}) {
   return {
     request,
     auth: {
-      register: (body: RegisterRequest) => request<AuthResponse>("POST", "/auth/register", body),
-      login: (body: LoginRequest) => request<AuthResponse>("POST", "/auth/login", body),
+      register: (body: RegisterRequest) =>
+        request<AuthResponse>("POST", "/auth/register", body),
+      login: (body: LoginRequest) =>
+        request<AuthResponse>("POST", "/auth/login", body),
       logout: () => request<void>("POST", "/auth/logout"),
     },
     me: {
       get: () => request<MeDto>("GET", "/me"),
-      notifications: (p?: PageParams) => request<Page_NotificationDto>("GET", `/me/notifications${query(p)}`),
-      markRead: (id: number) => request<NotificationDto>("POST", `/me/notifications/${id}/read`),
+      notifications: (p?: PageParams) =>
+        request<Page<NotificationDto>>("GET", `/me/notifications${query(p)}`),
+      markRead: (id: number) =>
+        request<NotificationDto>("POST", `/me/notifications/${id}/read`),
     },
     farms: {
       list: () => request<FarmDto[]>("GET", "/farms"),
-      create: (body: CreateFarmRequest) => request<FarmDto>("POST", "/farms", body),
+      create: (body: CreateFarmRequest) =>
+        request<FarmDto>("POST", "/farms", body),
       get: (farmId: number) => request<FarmDto>("GET", `/farms/${farmId}`),
-      dashboard: (farmId: number) => request<FarmDashboardDto>("GET", `/farms/${farmId}/dashboard`),
-      members: (farmId: number) => request<MemberDto[]>("GET", `/farms/${farmId}/members`),
+      dashboard: (farmId: number) =>
+        request<FarmDashboardDto>("GET", `/farms/${farmId}/dashboard`),
+      members: (farmId: number) =>
+        request<MemberDto[]>("GET", `/farms/${farmId}/members`),
       addMember: (farmId: number, body: AddMemberRequest) =>
         request<MemberDto>("POST", `/farms/${farmId}/members`, body),
       removeMember: (farmId: number, userId: number) =>
@@ -163,23 +195,40 @@ export function createApiClient(options: ApiClientOptions = {}) {
     },
     inventory: {
       list: (farmId: number, p?: PageParams) =>
-        request<Page_InventoryItemDto>("GET", `/farms/${farmId}/inventory${query(p)}`),
+        request<Page<InventoryItemDto>>(
+          "GET",
+          `/farms/${farmId}/inventory${query(p)}`,
+        ),
       create: (farmId: number, body: CreateInventoryRequest) =>
         request<InventoryItemDto>("POST", `/farms/${farmId}/inventory`, body),
       update: (farmId: number, id: number, body: UpdateInventoryRequest) =>
-        request<InventoryItemDto>("PATCH", `/farms/${farmId}/inventory/${id}`, body),
-      remove: (farmId: number, id: number) => request<void>("DELETE", `/farms/${farmId}/inventory/${id}`),
+        request<InventoryItemDto>(
+          "PATCH",
+          `/farms/${farmId}/inventory/${id}`,
+          body,
+        ),
+      remove: (farmId: number, id: number) =>
+        request<void>("DELETE", `/farms/${farmId}/inventory/${id}`),
     },
     insights: {
       soilTests: (farmId: number, p?: PageParams) =>
-        request<Page_SoilTestDto>("GET", `/farms/${farmId}/soil-tests${query(p)}`),
+        request<Page<SoilTestDto>>(
+          "GET",
+          `/farms/${farmId}/soil-tests${query(p)}`,
+        ),
       cropPredictions: (farmId: number, p?: PageParams) =>
-        request<Page_CropPredictionDto>("GET", `/farms/${farmId}/crop-predictions${query(p)}`),
+        request<Page<CropPredictionDto>>(
+          "GET",
+          `/farms/${farmId}/crop-predictions${query(p)}`,
+        ),
     },
     jobs: {
       types: () => request<JobTypeDto[]>("GET", "/jobs/types"),
       /** `wait: true` asks the API to run the job inline; a 202 still means "queued". */
-      create: (body: CreateJobRequest, opts: { wait?: boolean; idempotencyKey?: string } = {}) =>
+      create: (
+        body: CreateJobRequest,
+        opts: { wait?: boolean; idempotencyKey?: string } = {},
+      ) =>
         request<JobDto>(
           "POST",
           `/jobs${opts.wait ? "?wait=true" : ""}`,
@@ -188,16 +237,21 @@ export function createApiClient(options: ApiClientOptions = {}) {
         ),
       get: (id: string) => request<JobDto>("GET", `/jobs/${id}`),
       list: (farmId: number, p: PageParams & { status?: string } = {}) =>
-        request<Page_JobDto>("GET", `/jobs${query({ farm_id: farmId, ...p })}`),
+        request<Page<JobDto>>(
+          "GET",
+          `/jobs${query({ farm_id: farmId, ...p })}`,
+        ),
       cancel: (id: string) => request<JobDto>("POST", `/jobs/${id}/cancel`),
     },
     schedules: {
-      list: (farmId: number) => request<ScheduleDto[]>("GET", `/farms/${farmId}/schedules`),
+      list: (farmId: number) =>
+        request<ScheduleDto[]>("GET", `/farms/${farmId}/schedules`),
       create: (farmId: number, body: CreateScheduleRequest) =>
         request<ScheduleDto>("POST", `/farms/${farmId}/schedules`, body),
       update: (farmId: number, id: string, body: UpdateScheduleRequest) =>
         request<ScheduleDto>("PATCH", `/farms/${farmId}/schedules/${id}`, body),
-      remove: (farmId: number, id: string) => request<void>("DELETE", `/farms/${farmId}/schedules/${id}`),
+      remove: (farmId: number, id: string) =>
+        request<void>("DELETE", `/farms/${farmId}/schedules/${id}`),
     },
     admin: {
       dashboard: () => request<AdminDashboardDto>("GET", "/admin/dashboard"),
@@ -207,7 +261,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 
-export const TERMINAL_JOB_STATUSES = ["COMPLETED", "FAILED", "DEAD", "CANCELLED"] as const;
+export const TERMINAL_JOB_STATUSES = [
+  "COMPLETED",
+  "FAILED",
+  "DEAD",
+  "CANCELLED",
+] as const;
 
 export function isTerminal(job: Pick<JobDto, "status">): boolean {
   return (TERMINAL_JOB_STATUSES as readonly string[]).includes(job.status);
@@ -220,7 +279,11 @@ export function isTerminal(job: Pick<JobDto, "status">): boolean {
 export async function runJob(
   client: ApiClient,
   body: CreateJobRequest,
-  { timeoutMs = 30_000, intervalMs = 1_000, idempotencyKey }: { timeoutMs?: number; intervalMs?: number; idempotencyKey?: string } = {},
+  {
+    timeoutMs = 30_000,
+    intervalMs = 1_000,
+    idempotencyKey,
+  }: { timeoutMs?: number; intervalMs?: number; idempotencyKey?: string } = {},
 ): Promise<JobDto> {
   let job = await client.jobs.create(body, { wait: true, idempotencyKey });
   const deadline = Date.now() + timeoutMs;

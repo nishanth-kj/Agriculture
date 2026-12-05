@@ -4,9 +4,8 @@
  *     Those live in @/lib/server and are only imported by API routes / services.
  */
 
-// Client-side API helpers
-export * from "@/lib/api/api";
-export * from "@/lib/api/apiclient";
+// API client (Rust API, /api/v1)
+export * from "@/lib/api-client";
 
 // Shared constants (pure data — no Node.js APIs)
 export * from "@/lib/constants/auth";

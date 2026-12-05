@@ -1,7 +1,8 @@
 ﻿"use client";
 
 import React from "react";
-import { api } from "@/lib";
+import { apiClient } from "@/lib/api-client";
+import type { JobDto, MeDto } from "@/lib/api-schema";
 import { toast } from "sonner";
 import {
   Card,
@@ -65,6 +66,14 @@ interface PestPredictionApiResponse {
   treatmentOptions?: string[];
 }
 
+/** The farm this view works on: the first farm the user owns or manages (from /me). */
+async function currentFarmId(): Promise<number> {
+  const me = await apiClient.get<MeDto>("/me");
+  const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
+  if (!farm) throw new Error("You are not a member of any farm yet");
+  return farm.farm_id;
+}
+
 export default function PestPredictionView() {
   const [loading, setLoading] = React.useState(false);
   const [prediction, setPrediction] =
@@ -91,15 +100,30 @@ export default function PestPredictionView() {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await api("/prediction/pest-predict/", {
-        crop: formData.cropType,
-        location: formData.location,
-        stage: formData.growthStage,
-        weather: formData.weather,
-        symptoms: formData.observedSymptoms.join(", "),
-        description: formData.message,
-      }).post();
-      setPrediction(response as PestPredictionApiResponse);
+      const farmId = await currentFarmId();
+      const job = await apiClient.post<JobDto>("/jobs?wait=true", {
+        job_type: "pest_diagnosis",
+        farm_id: farmId,
+        input: {
+          message: formData.message,
+          crop_type: formData.cropType,
+          location: formData.location,
+          observed_symptoms: formData.observedSymptoms,
+          ...(formData.growthStage ? { growth_stage: formData.growthStage } : {}),
+          ...(formData.weather ? { weather: formData.weather } : {}),
+        },
+      });
+      if (job.status !== "COMPLETED") {
+        throw new Error(job.error ?? "Pest analysis is queued; please try again shortly.");
+      }
+      const output =
+        (job.result as { output?: { prediction?: string; confidence_level?: string; treatment_options?: string[] } } | null)
+          ?.output ?? {};
+      setPrediction({
+        prediction: output.prediction ?? "Unknown Pest",
+        confidenceLevel: output.confidence_level ?? "Low",
+        treatmentOptions: output.treatment_options ?? [],
+      });
       toast.success("Pest analysis complete");
     } catch (err: unknown) {
       const message =

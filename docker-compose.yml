@@ -40,6 +40,8 @@ services:
       COOKIE_SECURE: "false"
       # Keep bcrypt while the legacy Next.js login still verifies passwords (ADR-0002).
       PASSWORD_HASH_ALGORITHM: ${PASSWORD_HASH_ALGORITHM:-bcrypt}
+      # data.gov.in key for GET /api/v1/reference/market-prices (optional; 503 without it).
+      DATA_GOV_API_KEY: ${DATA_GOV_API_KEY:-}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:4000/health/ready"]
       interval: 10s
@@ -89,12 +91,14 @@ services:
       start_period: 30s
       retries: 5
 
-  # 4. Next.js web client. With RUST_API_URL set, auth/inventory/soil/dashboard route
-  #    handlers proxy to the Rust API (strangler, P8); unset it to fall back to legacy code.
+  # 4. Next.js web client. The browser calls /api/v1/* on this origin and Next.js forwards
+  #    it to the Rust API (RUST_API_URL, fixed at build time); all data and CRUD live there.
   web:
     build:
       context: ./web
       target: runner
+      args:
+        RUST_API_URL: http://api:4000
     restart: unless-stopped
     ports:
       - "3000:3000"

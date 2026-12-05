@@ -11,8 +11,8 @@
     "env:check": "tsx scripts/validate-env.ts",
     "seed": "tsx drizzle/seed/seed.ts",
     "studio": "drizzle-kit studio",
-    "test": "node --experimental-strip-types --test lib/api/v1/legacy.test.ts tests/*.test.ts",
-    "api:types": "node scripts/gen-api-types.mjs http://localhost:4000/api/v1/openapi.json lib/api/v1/schema.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "api:types": "node scripts/gen-api-types.mjs http://localhost:4000/api/v1/openapi.json lib/api-schema.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.13.1",

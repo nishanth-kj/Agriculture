@@ -4,11 +4,11 @@
 // nullable via type arrays / oneOf null).
 //
 //   node scripts/gen-api-types.mjs <openapi.json | http://host/api/v1/openapi.json> [out.ts]
-//   node scripts/gen-api-types.mjs <source> lib/api/v1/schema.ts --check   (CI: fail on drift)
+//   node scripts/gen-api-types.mjs <source> lib/api-schema.ts --check   (CI: fail on drift)
 
 import { readFileSync, writeFileSync } from "node:fs";
 
-const [source, outPath = "lib/api/v1/schema.ts", flag] = process.argv.slice(2);
+const [source, outPath = "lib/api-schema.ts", flag] = process.argv.slice(2);
 if (!source) {
   console.error("usage: gen-api-types.mjs <openapi.json|url> [out.ts] [--check]");
   process.exit(2);

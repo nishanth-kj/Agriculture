@@ -1,5 +1,3 @@
-import * as rust from '@/lib/api/v1/routes';
-import { rustEnabled } from '@/lib/api/v1/proxy';
 import { ApiResponse, ErrorException } from '@/lib/server';
 import { AUTH } from '@/lib';
 import { ApiErrorCode, ApiErrorMessage } from '@/types';
@@ -7,7 +5,6 @@ import { NextRequest } from 'next/server';
 import { UserService } from '@/services/user.service';
 
 export async function POST(req: NextRequest) {
-  if (rustEnabled()) return rust.login(req);
   try {
     const body = await req.json();
     // Support identification via 'email' (legacy/frontend) or 'username' or 'identifier'

@@ -92,11 +92,11 @@ jobs:
         if: always()
         run: |
           if [ -f openapi.json ]; then
-            node ../web/scripts/gen-api-types.mjs openapi.json ../web/lib/api/v1/schema.generated.ts
-            diff -u ../web/lib/api/v1/schema.ts ../web/lib/api/v1/schema.generated.ts || true
+            node ../web/scripts/gen-api-types.mjs openapi.json ../web/lib/api-schema.generated.ts
+            diff -u ../web/lib/api-schema.ts ../web/lib/api-schema.generated.ts || true
           fi
       - name: Web types match the API contract (#43)
-        run: node ../web/scripts/gen-api-types.mjs openapi.json ../web/lib/api/v1/schema.ts --check
+        run: node ../web/scripts/gen-api-types.mjs openapi.json ../web/lib/api-schema.ts --check
       - name: Backup & restore recovery test (#46)
         run: |
           cd ..
@@ -119,7 +119,7 @@ jobs:
           name: openapi
           path: |
             api/openapi.json
-            web/lib/api/v1/schema.generated.ts
+            web/lib/api-schema.generated.ts
           if-no-files-found: ignore
 
   ai:

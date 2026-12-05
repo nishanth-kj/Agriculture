@@ -1,5 +1,3 @@
-import * as rust from '@/lib/api/v1/routes';
-import { rustEnabled } from '@/lib/api/v1/proxy';
 import { verifyToken, ApiResponse, ErrorException } from '@/lib/server';
 import { AUTH } from '@/lib';
 import { ApiErrorCode, ApiErrorMessage, JwtPayload } from '@/types';
@@ -12,7 +10,6 @@ import { UserService } from '@/services/user.service';
  * Requires FARMER role.
  */
 export async function POST(req: NextRequest) {
-  if (rustEnabled()) return rust.farmerDashboard(req);
   try {
     const token = req.cookies.get(AUTH.COOKIE.NAME)?.value;
     if (!token) return ApiResponse(ApiErrorCode.UNAUTHORIZED).error();

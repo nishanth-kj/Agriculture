@@ -43,16 +43,24 @@ import {
 
 import { DataTable, Column } from "@/components/common/DataTable/DataTable";
 import {
-  ApiResponsePayload,
   InventoryItem,
   InventoryFormData,
-  InventoryApiItem,
   Pagination
 } from "@/types";
 import { StatusBadge } from "@/components/common/StatusBadge/StatusBadge";
-import { api, STATUS } from "@/lib";
+import { STATUS } from "@/lib";
+import { apiClient, type Page } from "@/lib/api-client";
+import type { InventoryItemDto, MeDto } from "@/lib/api-schema";
 import { PaginationModel } from "@/lib/models/pagination.model";
 import { toast } from "sonner";
+
+/** The farm this view works on: the first farm the user owns or manages (from /me). */
+async function currentFarmId(): Promise<number> {
+  const me = await apiClient.get<MeDto>("/me");
+  const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
+  if (!farm) throw new Error("You are not a member of any farm yet");
+  return farm.farm_id;
+}
 
 export default function InventoryView() {
   const [data, setData] = useState<InventoryItem[]>([]);
@@ -75,32 +83,40 @@ export default function InventoryView() {
   const fetchData = useCallback(async (page?: number, size?: number, sortOrder?: string, sortBy?: string) => {
     setLoading(true);
     try {
-      const resp = await api("api/farmer/inventory", {
-        pageNumber: page ?? pagination.page,
-        size: size ?? pagination.size,
-        sortOrder: sortOrder ?? pagination.sortOrder,
-        sortBy: sortBy ?? pagination.sortBy,
-      }).post() as ApiResponsePayload<{ items: InventoryApiItem[], pagination: Pagination }>;
+      const pageNumber = page ?? pagination.page;
+      const pageSize = size ?? pagination.size;
+      const farmId = await currentFarmId();
+      const resp = {
+        data: await apiClient.get<Page<InventoryItemDto>>(
+          `/farms/${farmId}/inventory?limit=${pageSize}&offset=${(pageNumber - 1) * pageSize}`,
+        ),
+      };
+      void sortOrder;
+      void sortBy;
 
-      if (!resp.data?.items) {
+      if (!resp?.data?.items) {
         setData([]);
         return;
       }
 
-      const mapped: InventoryItem[] = resp.data.items.map((item: InventoryApiItem) => ({
+      const mapped: InventoryItem[] = resp.data.items.map((item) => ({
         id: String(item.id),
         name: item.name,
         category: item.location || "General",
         quantity: item.quantity,
         unit: "units",
-        status: item.status,
-        createdAt: new Date(item.createdAt * 1000),
+        status: STATUS.ACTIVE.code,
+        createdAt: new Date(item.created_at * 1000),
       }));
 
       setData(mapped);
-      if (resp.data.pagination) {
-        setPagination(prev => prev.clone().updateFromResponse(resp.data.pagination!));
-      }
+      const { total, limit } = resp.data;
+      setPagination(prev => prev.clone().updateFromResponse({
+        page: pageNumber,
+        size: limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      } as Pagination));
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Fetch failed");
     } finally {
@@ -131,13 +147,14 @@ export default function InventoryView() {
 
     setIsSaving(true);
     try {
-      await api("api/farmer/inventory", {
+      const farmId = await currentFarmId();
+      await apiClient.post(`/farms/${farmId}/inventory`, {
         name: formData.name,
         quantity: Number(formData.quantity),
         location: formData.category,
         cost: 0,
-        sellingPrice: 0,
-      }).post();
+        selling_price: 0,
+      });
 
       toast.success("Inventory added");
       setRefreshKey(prev => prev + 1);
@@ -161,10 +178,8 @@ export default function InventoryView() {
 
   const handleDelete = async (id: string) => {
     try {
-      await api("api/farmer/inventory", {
-        id: parseInt(id),
-        status: STATUS.INACTIVE.code,
-      }).post();
+      const farmId = await currentFarmId();
+      await apiClient.delete(`/farms/${farmId}/inventory/${parseInt(id)}`);
 
       toast.success("Deleted");
       setRefreshKey(prev => prev + 1);

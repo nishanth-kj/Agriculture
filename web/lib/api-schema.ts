@@ -333,6 +333,17 @@ export interface ApiResponse_Vec_JobTypeDto {
 
 * success: `{ "status": 1, "data": <payload>, "error": null }`
 * failure: `{ "status": 0, "data": null, "error": { "errorCode", "errorMessage", "field" } }` */
+export interface ApiResponse_Vec_MarketPriceDto {
+  data?: Array<{ "arrival_date": string; "commodity": string; "market": string; "state": string; "value": number; "variety": string }>;
+  error?: null | ApiErrorDetail;
+  /** `1` on success, `0` on failure. */
+  status: number;
+}
+
+/** Envelope of every API response.
+
+* success: `{ "status": 1, "data": <payload>, "error": null }`
+* failure: `{ "status": 0, "data": null, "error": { "errorCode", "errorMessage", "field" } }` */
 export interface ApiResponse_Vec_MemberDto {
   data?: Array<{ "joined_at": string; "name": string; "role": FarmRole; "user_id": number; "username": string }>;
   error?: null | ApiErrorDetail;
@@ -537,6 +548,18 @@ export interface LoginRequest {
   username?: string | null;
 }
 
+/** Latest mandi (wholesale market) price of a commodity, from data.gov.in. */
+export interface MarketPriceDto {
+  /** As published, e.g. `05/12/2026`. */
+  arrival_date: string;
+  commodity: string;
+  market: string;
+  state: string;
+  /** Modal price in ₹ per quintal (falls back to the minimum price). */
+  value: number;
+  variety: string;
+}
+
 export interface MeDto {
   email?: string | null;
   farms: Array<FarmMembershipSummary>;
@@ -696,5 +719,6 @@ export type Operation =
   | "POST /api/v1/me/notifications/{id}/read"
   | "POST /api/v1/me/password"
   | "GET /api/v1/reference/crops"
+  | "GET /api/v1/reference/market-prices"
   | "GET /health/live"
   | "GET /health/ready";

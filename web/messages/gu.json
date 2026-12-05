@@ -126,12 +126,30 @@
     "readDocs": "દસ્તાવેજો વાંચો",
     "gettingStarted": "શરૂઆત",
     "steps": {
-      "fork": { "title": "રિપોઝિટરી Fork કરો", "body": "તમારી પોતાની નકલ બનાવવા GitHub પર <code>Fork</code> ક્લિક કરો." },
-      "clone": { "title": "તમારો fork Clone કરો", "body": "<code>git clone</code> થી તમારા કમ્પ્યુટર પર કોપી કરો." },
-      "branch": { "title": "બ્રાન્ચ બનાવો", "body": "સમસ્યાના નામ પર રાખો, ઉદા. <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "ફેરફારો કરો", "body": "પ્રોજેક્ટના નિયમોનું પાલન કરો અને જ્યાં લાગુ પડે ત્યાં ટેસ્ટ ઉમેરો." },
-      "commit": { "title": "Commit અને push કરો", "body": "સ્પષ્ટ commit સંદેશા લખો અને તમારા fork પર push કરો." },
-      "pr": { "title": "Pull request ખોલો", "body": "વર્તમાન વર્ઝન બ્રાન્ચ (ઉદા. <code>AGRI-v0.2.0</code>) ને લક્ષ્ય બનાવો અને તમારો ફેરફાર સમજાવો." }
+      "fork": {
+        "title": "રિપોઝિટરી Fork કરો",
+        "body": "તમારી પોતાની નકલ બનાવવા GitHub પર <code>Fork</code> ક્લિક કરો."
+      },
+      "clone": {
+        "title": "તમારો fork Clone કરો",
+        "body": "<code>git clone</code> થી તમારા કમ્પ્યુટર પર કોપી કરો."
+      },
+      "branch": {
+        "title": "બ્રાન્ચ બનાવો",
+        "body": "સમસ્યાના નામ પર રાખો, ઉદા. <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "ફેરફારો કરો",
+        "body": "પ્રોજેક્ટના નિયમોનું પાલન કરો અને જ્યાં લાગુ પડે ત્યાં ટેસ્ટ ઉમેરો."
+      },
+      "commit": {
+        "title": "Commit અને push કરો",
+        "body": "સ્પષ્ટ commit સંદેશા લખો અને તમારા fork પર push કરો."
+      },
+      "pr": {
+        "title": "Pull request ખોલો",
+        "body": "વર્તમાન વર્ઝન બ્રાન્ચ (ઉદા. <code>AGRI-v0.2.0</code>) ને લક્ષ્ય બનાવો અને તમારો ફેરફાર સમજાવો."
+      }
     },
     "standards": {
       "title": "કોડ ધોરણો",
@@ -189,16 +207,12 @@
     "title": "લોગિન",
     "email": "ઇમેઇલ",
     "username": "યુઝરનેમ",
-    "usernamePlaceholder": "યુઝરનેમ",
     "password": "પાસવર્ડ",
-    "workerLogin": "કામદાર તરીકે લોગિન કરો (યુઝરનેમ)",
     "submit": "લોગિન",
     "submitting": "લોગિન થઈ રહ્યું છે…",
     "noAccount": "ખાતું નથી?",
     "signupLink": "સાઇન અપ કરો",
     "fillAll": "કૃપા કરીને બધા ખાના ભરો",
-    "invalidUsername": "કૃપા કરીને માન્ય કામદાર યુઝરનેમ દાખલ કરો",
-    "invalidEmail": "કૃપા કરીને માન્ય ઇમેઇલ સરનામું દાખલ કરો",
     "success": "લોગિન થઈ ગયું",
     "invalidCredentials": "ખોટી વિગતો"
   },
@@ -296,9 +310,18 @@
     "viewMore": "વધુ જુઓ",
     "servicesTitle": "ખેતી સાધનો",
     "services": {
-      "soil": { "name": "માટી આરોગ્ય", "description": "માટી પરીક્ષણથી તમારી માટીની ફળદ્રુપતા તપાસો." },
-      "crop": { "name": "પાક ઉત્પાદન", "description": "પાક, સિઝન અને વિસ્તાર માટે ઉત્પાદનનો અંદાજ લગાવો." },
-      "pest": { "name": "જીવાત મદદ", "description": "લક્ષણો પરથી જીવાત ઓળખો અને ઉપચારના પગલાં મેળવો." }
+      "soil": {
+        "name": "માટી આરોગ્ય",
+        "description": "માટી પરીક્ષણથી તમારી માટીની ફળદ્રુપતા તપાસો."
+      },
+      "crop": {
+        "name": "પાક ઉત્પાદન",
+        "description": "પાક, સિઝન અને વિસ્તાર માટે ઉત્પાદનનો અંદાજ લગાવો."
+      },
+      "pest": {
+        "name": "જીવાત મદદ",
+        "description": "લક્ષણો પરથી જીવાત ઓળખો અને ઉપચારના પગલાં મેળવો."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 નમસ્તે {name}, હું AgriBot છું, તમારો ખેતી સહાયક. પાક, માટી કે ખેતી વિશે પૂછો.",
     "open": "AgriBot ચેટ",
     "close": "ચેટ બંધ કરો",
     "placeholder": "પાક, માટી, હવામાન વિશે પૂછો…",

@@ -126,12 +126,30 @@
     "readDocs": "दस्तावेज पढ़ू",
     "gettingStarted": "शुरुआत",
     "steps": {
-      "fork": { "title": "रिपॉजिटरी Fork करू", "body": "अपन प्रति बनाबय लेल GitHub पर <code>Fork</code> क्लिक करू।" },
-      "clone": { "title": "अपन fork Clone करू", "body": "<code>git clone</code> सँ अपन कंप्यूटर पर कॉपी करू।" },
-      "branch": { "title": "एकटा ब्रांच बनाऊ", "body": "समस्या केर नाम पर राखू, जेना <code>AGRI-43-web-typed-api-contract</code>।" },
-      "change": { "title": "बदलाव करू", "body": "प्रोजेक्टक नियमक पालन करू आ जतय जरूरी होय टेस्ट जोड़ू।" },
-      "commit": { "title": "Commit आ push करू", "body": "स्पष्ट commit संदेश लिखू आ अपन fork पर push करू।" },
-      "pr": { "title": "Pull request खोलू", "body": "वर्तमान संस्करण ब्रांच (जेना <code>AGRI-v0.2.0</code>) केँ लक्ष्य बनाऊ आ अपन बदलाव लिखू।" }
+      "fork": {
+        "title": "रिपॉजिटरी Fork करू",
+        "body": "अपन प्रति बनाबय लेल GitHub पर <code>Fork</code> क्लिक करू।"
+      },
+      "clone": {
+        "title": "अपन fork Clone करू",
+        "body": "<code>git clone</code> सँ अपन कंप्यूटर पर कॉपी करू।"
+      },
+      "branch": {
+        "title": "एकटा ब्रांच बनाऊ",
+        "body": "समस्या केर नाम पर राखू, जेना <code>AGRI-43-web-typed-api-contract</code>।"
+      },
+      "change": {
+        "title": "बदलाव करू",
+        "body": "प्रोजेक्टक नियमक पालन करू आ जतय जरूरी होय टेस्ट जोड़ू।"
+      },
+      "commit": {
+        "title": "Commit आ push करू",
+        "body": "स्पष्ट commit संदेश लिखू आ अपन fork पर push करू।"
+      },
+      "pr": {
+        "title": "Pull request खोलू",
+        "body": "वर्तमान संस्करण ब्रांच (जेना <code>AGRI-v0.2.0</code>) केँ लक्ष्य बनाऊ आ अपन बदलाव लिखू।"
+      }
     },
     "standards": {
       "title": "कोड मानक",
@@ -189,16 +207,12 @@
     "title": "लॉगिन",
     "email": "ईमेल",
     "username": "यूजरनेम",
-    "usernamePlaceholder": "यूजरनेम",
     "password": "पासवर्ड",
-    "workerLogin": "मजदूरक रूप मे लॉगिन करू (यूजरनेम)",
     "submit": "लॉगिन",
     "submitting": "लॉगिन भ रहल अछि…",
     "noAccount": "खाता नहि अछि?",
     "signupLink": "साइन अप करू",
     "fillAll": "कृपया सभ घर भरू",
-    "invalidUsername": "कृपया वैध मजदूर यूजरनेम लिखू",
-    "invalidEmail": "कृपया वैध ईमेल पता लिखू",
     "success": "लॉगिन भ गेल",
     "invalidCredentials": "गलत विवरण"
   },
@@ -296,9 +310,18 @@
     "viewMore": "अधिक देखू",
     "servicesTitle": "खेती उपकरण",
     "services": {
-      "soil": { "name": "माटिक स्वास्थ्य", "description": "माटि जाँच सँ अपन माटिक उर्वराशक्ति देखू।" },
-      "crop": { "name": "फसल उपज", "description": "फसल, मौसम आ क्षेत्रफलक लेल उपजक अनुमान लगाऊ।" },
-      "pest": { "name": "कीड़ा सहायता", "description": "लक्षण सँ कीड़ा पहचानू आ इलाज केर चरण पाऊ।" }
+      "soil": {
+        "name": "माटिक स्वास्थ्य",
+        "description": "माटि जाँच सँ अपन माटिक उर्वराशक्ति देखू।"
+      },
+      "crop": {
+        "name": "फसल उपज",
+        "description": "फसल, मौसम आ क्षेत्रफलक लेल उपजक अनुमान लगाऊ।"
+      },
+      "pest": {
+        "name": "कीड़ा सहायता",
+        "description": "लक्षण सँ कीड़ा पहचानू आ इलाज केर चरण पाऊ।"
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 प्रणाम {name}, हम AgriBot छी, अहाँक खेती सहायक। फसल, माटि वा खेतीक बारेमे पुछू।",
     "open": "AgriBot चैट",
     "close": "चैट बंद करू",
     "placeholder": "फसल, माटि, मौसमक बारे मे पूछू…",

@@ -126,12 +126,30 @@
     "readDocs": "อ่านเอกสาร",
     "gettingStarted": "เริ่มต้น",
     "steps": {
-      "fork": { "title": "Fork คลังโค้ด", "body": "คลิก <code>Fork</code> บน GitHub เพื่อสร้างสำเนาของคุณเอง" },
-      "clone": { "title": "Clone fork ของคุณ", "body": "คัดลอกลงเครื่องด้วย <code>git clone</code>" },
-      "branch": { "title": "สร้าง branch", "body": "ตั้งชื่อตาม issue เช่น <code>AGRI-43-web-typed-api-contract</code>" },
-      "change": { "title": "แก้ไขโค้ด", "body": "ปฏิบัติตามแนวทางของโปรเจกต์และเพิ่มการทดสอบเมื่อเหมาะสม" },
-      "commit": { "title": "Commit และ push", "body": "เขียนข้อความ commit ให้ชัดเจนแล้ว push ไปยัง fork ของคุณ" },
-      "pr": { "title": "เปิด pull request", "body": "ชี้ไปยัง branch เวอร์ชันปัจจุบัน เช่น <code>AGRI-v0.2.0</code> และอธิบายการเปลี่ยนแปลง" }
+      "fork": {
+        "title": "Fork คลังโค้ด",
+        "body": "คลิก <code>Fork</code> บน GitHub เพื่อสร้างสำเนาของคุณเอง"
+      },
+      "clone": {
+        "title": "Clone fork ของคุณ",
+        "body": "คัดลอกลงเครื่องด้วย <code>git clone</code>"
+      },
+      "branch": {
+        "title": "สร้าง branch",
+        "body": "ตั้งชื่อตาม issue เช่น <code>AGRI-43-web-typed-api-contract</code>"
+      },
+      "change": {
+        "title": "แก้ไขโค้ด",
+        "body": "ปฏิบัติตามแนวทางของโปรเจกต์และเพิ่มการทดสอบเมื่อเหมาะสม"
+      },
+      "commit": {
+        "title": "Commit และ push",
+        "body": "เขียนข้อความ commit ให้ชัดเจนแล้ว push ไปยัง fork ของคุณ"
+      },
+      "pr": {
+        "title": "เปิด pull request",
+        "body": "ชี้ไปยัง branch เวอร์ชันปัจจุบัน เช่น <code>AGRI-v0.2.0</code> และอธิบายการเปลี่ยนแปลง"
+      }
     },
     "standards": {
       "title": "มาตรฐานโค้ด",
@@ -189,16 +207,12 @@
     "title": "เข้าสู่ระบบ",
     "email": "อีเมล",
     "username": "ชื่อผู้ใช้",
-    "usernamePlaceholder": "ชื่อผู้ใช้",
     "password": "รหัสผ่าน",
-    "workerLogin": "เข้าสู่ระบบในฐานะคนงาน (ชื่อผู้ใช้)",
     "submit": "เข้าสู่ระบบ",
     "submitting": "กำลังเข้าสู่ระบบ…",
     "noAccount": "ยังไม่มีบัญชี?",
     "signupLink": "สมัครสมาชิก",
     "fillAll": "กรุณากรอกข้อมูลให้ครบทุกช่อง",
-    "invalidUsername": "กรุณากรอกชื่อผู้ใช้คนงานที่ถูกต้อง",
-    "invalidEmail": "กรุณากรอกอีเมลที่ถูกต้อง",
     "success": "เข้าสู่ระบบแล้ว",
     "invalidCredentials": "ข้อมูลเข้าสู่ระบบไม่ถูกต้อง"
   },
@@ -296,9 +310,18 @@
     "viewMore": "ดูเพิ่มเติม",
     "servicesTitle": "เครื่องมือฟาร์ม",
     "services": {
-      "soil": { "name": "สุขภาพดิน", "description": "ตรวจสอบความอุดมสมบูรณ์ของดินจากผลตรวจดิน" },
-      "crop": { "name": "ผลผลิตพืช", "description": "คาดการณ์ผลผลิตตามพืช ฤดูกาล และพื้นที่" },
-      "pest": { "name": "ช่วยเหลือศัตรูพืช", "description": "ระบุศัตรูพืชจากอาการและรับขั้นตอนการรักษา" }
+      "soil": {
+        "name": "สุขภาพดิน",
+        "description": "ตรวจสอบความอุดมสมบูรณ์ของดินจากผลตรวจดิน"
+      },
+      "crop": {
+        "name": "ผลผลิตพืช",
+        "description": "คาดการณ์ผลผลิตตามพืช ฤดูกาล และพื้นที่"
+      },
+      "pest": {
+        "name": "ช่วยเหลือศัตรูพืช",
+        "description": "ระบุศัตรูพืชจากอาการและรับขั้นตอนการรักษา"
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 สวัสดี {name} ฉันคือ AgriBot ผู้ช่วยด้านการเกษตรของคุณ ถามเรื่องพืช ดิน หรือการทำเกษตรได้เลย",
     "open": "แชท AgriBot",
     "close": "ปิดแชท",
     "placeholder": "ถามเกี่ยวกับพืช ดิน อากาศ…",

@@ -126,12 +126,30 @@
     "readDocs": "Baca dokumen",
     "gettingStarted": "Memulai",
     "steps": {
-      "fork": { "title": "Fork repositori", "body": "Klik <code>Fork</code> di GitHub untuk membuat salinan Anda sendiri." },
-      "clone": { "title": "Clone fork Anda", "body": "Salin ke komputer Anda dengan <code>git clone</code>." },
-      "branch": { "title": "Buat branch", "body": "Beri nama sesuai issue, misalnya <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "Lakukan perubahan", "body": "Ikuti konvensi proyek dan tambahkan tes jika diperlukan." },
-      "commit": { "title": "Commit dan push", "body": "Tulis pesan commit yang jelas dan push ke fork Anda." },
-      "pr": { "title": "Buka pull request", "body": "Arahkan ke branch versi saat ini, misalnya <code>AGRI-v0.2.0</code>, lalu jelaskan perubahan Anda." }
+      "fork": {
+        "title": "Fork repositori",
+        "body": "Klik <code>Fork</code> di GitHub untuk membuat salinan Anda sendiri."
+      },
+      "clone": {
+        "title": "Clone fork Anda",
+        "body": "Salin ke komputer Anda dengan <code>git clone</code>."
+      },
+      "branch": {
+        "title": "Buat branch",
+        "body": "Beri nama sesuai issue, misalnya <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "Lakukan perubahan",
+        "body": "Ikuti konvensi proyek dan tambahkan tes jika diperlukan."
+      },
+      "commit": {
+        "title": "Commit dan push",
+        "body": "Tulis pesan commit yang jelas dan push ke fork Anda."
+      },
+      "pr": {
+        "title": "Buka pull request",
+        "body": "Arahkan ke branch versi saat ini, misalnya <code>AGRI-v0.2.0</code>, lalu jelaskan perubahan Anda."
+      }
     },
     "standards": {
       "title": "Standar Kode",
@@ -189,16 +207,12 @@
     "title": "Masuk",
     "email": "Email",
     "username": "Nama pengguna",
-    "usernamePlaceholder": "nama pengguna",
     "password": "Kata sandi",
-    "workerLogin": "Masuk sebagai pekerja (nama pengguna)",
     "submit": "Masuk",
     "submitting": "Sedang masuk…",
     "noAccount": "Belum punya akun?",
     "signupLink": "Daftar",
     "fillAll": "Harap isi semua kolom",
-    "invalidUsername": "Harap masukkan nama pengguna pekerja yang valid",
-    "invalidEmail": "Harap masukkan alamat email yang valid",
     "success": "Berhasil masuk",
     "invalidCredentials": "Kredensial tidak valid"
   },
@@ -296,9 +310,18 @@
     "viewMore": "Lihat lainnya",
     "servicesTitle": "Alat Kebun",
     "services": {
-      "soil": { "name": "Kesehatan Tanah", "description": "Periksa kesuburan tanah dari hasil uji tanah." },
-      "crop": { "name": "Hasil Panen", "description": "Perkirakan hasil panen untuk tanaman, musim, dan luas." },
-      "pest": { "name": "Bantuan Hama", "description": "Identifikasi hama dari gejala dan dapatkan langkah penanganan." }
+      "soil": {
+        "name": "Kesehatan Tanah",
+        "description": "Periksa kesuburan tanah dari hasil uji tanah."
+      },
+      "crop": {
+        "name": "Hasil Panen",
+        "description": "Perkirakan hasil panen untuk tanaman, musim, dan luas."
+      },
+      "pest": {
+        "name": "Bantuan Hama",
+        "description": "Identifikasi hama dari gejala dan dapatkan langkah penanganan."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 Halo {name}, saya AgriBot, asisten pertanian Anda. Tanyakan tentang tanaman, tanah, atau pertanian.",
     "open": "Obrolan AgriBot",
     "close": "Tutup obrolan",
     "placeholder": "Tanya tentang tanaman, tanah, cuaca…",

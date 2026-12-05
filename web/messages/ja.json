@@ -126,12 +126,30 @@
     "readDocs": "ドキュメントを読む",
     "gettingStarted": "はじめ方",
     "steps": {
-      "fork": { "title": "リポジトリをフォーク", "body": "GitHub で <code>Fork</code> をクリックして自分のコピーを作成します。" },
-      "clone": { "title": "フォークをクローン", "body": "<code>git clone</code> でローカルにコピーします。" },
-      "branch": { "title": "ブランチを作成", "body": "Issue に合わせた名前を付けます（例: <code>AGRI-43-web-typed-api-contract</code>）。" },
-      "change": { "title": "変更を加える", "body": "プロジェクト規約に従い、必要に応じてテストを追加します。" },
-      "commit": { "title": "コミットしてプッシュ", "body": "分かりやすいコミットメッセージを書いてフォークにプッシュします。" },
-      "pr": { "title": "Pull Request を作成", "body": "現在のバージョンブランチ（例: <code>AGRI-v0.2.0</code>）に向けて変更内容を説明します。" }
+      "fork": {
+        "title": "リポジトリをフォーク",
+        "body": "GitHub で <code>Fork</code> をクリックして自分のコピーを作成します。"
+      },
+      "clone": {
+        "title": "フォークをクローン",
+        "body": "<code>git clone</code> でローカルにコピーします。"
+      },
+      "branch": {
+        "title": "ブランチを作成",
+        "body": "Issue に合わせた名前を付けます（例: <code>AGRI-43-web-typed-api-contract</code>）。"
+      },
+      "change": {
+        "title": "変更を加える",
+        "body": "プロジェクト規約に従い、必要に応じてテストを追加します。"
+      },
+      "commit": {
+        "title": "コミットしてプッシュ",
+        "body": "分かりやすいコミットメッセージを書いてフォークにプッシュします。"
+      },
+      "pr": {
+        "title": "Pull Request を作成",
+        "body": "現在のバージョンブランチ（例: <code>AGRI-v0.2.0</code>）に向けて変更内容を説明します。"
+      }
     },
     "standards": {
       "title": "コーディング規約",
@@ -189,16 +207,12 @@
     "title": "ログイン",
     "email": "メールアドレス",
     "username": "ユーザー名",
-    "usernamePlaceholder": "ユーザー名",
     "password": "パスワード",
-    "workerLogin": "作業員としてログイン（ユーザー名）",
     "submit": "ログイン",
     "submitting": "ログイン中…",
     "noAccount": "アカウントをお持ちでないですか？",
     "signupLink": "新規登録",
     "fillAll": "すべての項目を入力してください",
-    "invalidUsername": "有効な作業員ユーザー名を入力してください",
-    "invalidEmail": "有効なメールアドレスを入力してください",
     "success": "ログインしました",
     "invalidCredentials": "認証情報が正しくありません"
   },
@@ -296,9 +310,18 @@
     "viewMore": "もっと見る",
     "servicesTitle": "農業ツール",
     "services": {
-      "soil": { "name": "土壌の健康", "description": "土壌検査から土壌の肥沃度を確認します。" },
-      "crop": { "name": "収穫予測", "description": "作物・季節・面積から収穫量を推定します。" },
-      "pest": { "name": "病害虫サポート", "description": "症状から病害虫を特定し対処法を得ます。" }
+      "soil": {
+        "name": "土壌の健康",
+        "description": "土壌検査から土壌の肥沃度を確認します。"
+      },
+      "crop": {
+        "name": "収穫予測",
+        "description": "作物・季節・面積から収穫量を推定します。"
+      },
+      "pest": {
+        "name": "病害虫サポート",
+        "description": "症状から病害虫を特定し対処法を得ます。"
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 こんにちは、{name}さん。農業アシスタントの AgriBot です。作物、土壌、農業について質問してください。",
     "open": "AgriBot チャット",
     "close": "チャットを閉じる",
     "placeholder": "作物・土壌・天気について質問…",

@@ -126,12 +126,30 @@
     "readDocs": "Belgeleri oku",
     "gettingStarted": "Başlarken",
     "steps": {
-      "fork": { "title": "Depoyu Fork'layın", "body": "Kendi kopyanızı oluşturmak için GitHub'da <code>Fork</code>'a tıklayın." },
-      "clone": { "title": "Fork'unuzu Klonlayın", "body": "<code>git clone</code> ile bilgisayarınıza kopyalayın." },
-      "branch": { "title": "Bir dal oluşturun", "body": "Issue adına göre adlandırın, örn. <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "Değişikliklerinizi yapın", "body": "Proje kurallarına uyun ve gereken yerlerde test ekleyin." },
-      "commit": { "title": "Commit ve push yapın", "body": "Açık commit mesajları yazın ve fork'unuza push'layın." },
-      "pr": { "title": "Pull request açın", "body": "Mevcut sürüm dalını (örn. <code>AGRI-v0.2.0</code>) hedefleyin ve değişikliğinizi açıklayın." }
+      "fork": {
+        "title": "Depoyu Fork'layın",
+        "body": "Kendi kopyanızı oluşturmak için GitHub'da <code>Fork</code>'a tıklayın."
+      },
+      "clone": {
+        "title": "Fork'unuzu Klonlayın",
+        "body": "<code>git clone</code> ile bilgisayarınıza kopyalayın."
+      },
+      "branch": {
+        "title": "Bir dal oluşturun",
+        "body": "Issue adına göre adlandırın, örn. <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "Değişikliklerinizi yapın",
+        "body": "Proje kurallarına uyun ve gereken yerlerde test ekleyin."
+      },
+      "commit": {
+        "title": "Commit ve push yapın",
+        "body": "Açık commit mesajları yazın ve fork'unuza push'layın."
+      },
+      "pr": {
+        "title": "Pull request açın",
+        "body": "Mevcut sürüm dalını (örn. <code>AGRI-v0.2.0</code>) hedefleyin ve değişikliğinizi açıklayın."
+      }
     },
     "standards": {
       "title": "Kod Standartları",
@@ -189,16 +207,12 @@
     "title": "Giriş Yap",
     "email": "E-posta",
     "username": "Kullanıcı adı",
-    "usernamePlaceholder": "kullanıcı adı",
     "password": "Şifre",
-    "workerLogin": "Çalışan olarak giriş yap (kullanıcı adı)",
     "submit": "Giriş Yap",
     "submitting": "Giriş yapılıyor…",
     "noAccount": "Hesabınız yok mu?",
     "signupLink": "Kayıt Ol",
     "fillAll": "Lütfen tüm alanları doldurun",
-    "invalidUsername": "Lütfen geçerli bir çalışan kullanıcı adı girin",
-    "invalidEmail": "Lütfen geçerli bir e-posta adresi girin",
     "success": "Giriş yapıldı",
     "invalidCredentials": "Geçersiz bilgiler"
   },
@@ -296,9 +310,18 @@
     "viewMore": "Daha fazla gör",
     "servicesTitle": "Çiftlik Araçları",
     "services": {
-      "soil": { "name": "Toprak Sağlığı", "description": "Toprak testinden toprağınızın verimliliğini kontrol edin." },
-      "crop": { "name": "Ürün Verimi", "description": "Ürün, sezon ve alan için verimi tahmin edin." },
-      "pest": { "name": "Zararlı Yardımı", "description": "Belirtilerden zararlıları belirleyin ve tedavi adımlarını alın." }
+      "soil": {
+        "name": "Toprak Sağlığı",
+        "description": "Toprak testinden toprağınızın verimliliğini kontrol edin."
+      },
+      "crop": {
+        "name": "Ürün Verimi",
+        "description": "Ürün, sezon ve alan için verimi tahmin edin."
+      },
+      "pest": {
+        "name": "Zararlı Yardımı",
+        "description": "Belirtilerden zararlıları belirleyin ve tedavi adımlarını alın."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 Merhaba {name}, ben AgriBot, tarım asistanınız. Ürünler, toprak veya tarım hakkında soru sorun.",
     "open": "AgriBot sohbeti",
     "close": "Sohbeti kapat",
     "placeholder": "Ürünler, toprak, hava hakkında sorun…",

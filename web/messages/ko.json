@@ -126,12 +126,30 @@
     "readDocs": "문서 읽기",
     "gettingStarted": "시작하기",
     "steps": {
-      "fork": { "title": "저장소 포크", "body": "GitHub에서 <code>Fork</code>를 클릭해 나만의 사본을 만듭니다." },
-      "clone": { "title": "포크 클론", "body": "<code>git clone</code>으로 컴퓨터에 복사합니다." },
-      "branch": { "title": "브랜치 생성", "body": "이슈 이름으로 만듭니다. 예: <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "변경 사항 작성", "body": "프로젝트 규칙을 따르고 필요한 곳에 테스트를 추가합니다." },
-      "commit": { "title": "커밋 및 푸시", "body": "명확한 커밋 메시지를 작성해 포크로 푸시합니다." },
-      "pr": { "title": "Pull Request 열기", "body": "현재 버전 브랜치(예: <code>AGRI-v0.2.0</code>)를 대상으로 변경 내용을 설명합니다." }
+      "fork": {
+        "title": "저장소 포크",
+        "body": "GitHub에서 <code>Fork</code>를 클릭해 나만의 사본을 만듭니다."
+      },
+      "clone": {
+        "title": "포크 클론",
+        "body": "<code>git clone</code>으로 컴퓨터에 복사합니다."
+      },
+      "branch": {
+        "title": "브랜치 생성",
+        "body": "이슈 이름으로 만듭니다. 예: <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "변경 사항 작성",
+        "body": "프로젝트 규칙을 따르고 필요한 곳에 테스트를 추가합니다."
+      },
+      "commit": {
+        "title": "커밋 및 푸시",
+        "body": "명확한 커밋 메시지를 작성해 포크로 푸시합니다."
+      },
+      "pr": {
+        "title": "Pull Request 열기",
+        "body": "현재 버전 브랜치(예: <code>AGRI-v0.2.0</code>)를 대상으로 변경 내용을 설명합니다."
+      }
     },
     "standards": {
       "title": "코드 표준",
@@ -189,16 +207,12 @@
     "title": "로그인",
     "email": "이메일",
     "username": "사용자 이름",
-    "usernamePlaceholder": "사용자 이름",
     "password": "비밀번호",
-    "workerLogin": "작업자로 로그인 (사용자 이름)",
     "submit": "로그인",
     "submitting": "로그인 중…",
     "noAccount": "계정이 없으신가요?",
     "signupLink": "회원가입",
     "fillAll": "모든 항목을 입력해 주세요",
-    "invalidUsername": "유효한 작업자 사용자 이름을 입력해 주세요",
-    "invalidEmail": "유효한 이메일 주소를 입력해 주세요",
     "success": "로그인되었습니다",
     "invalidCredentials": "로그인 정보가 올바르지 않습니다"
   },
@@ -296,9 +310,18 @@
     "viewMore": "더 보기",
     "servicesTitle": "농장 도구",
     "services": {
-      "soil": { "name": "토양 건강", "description": "토양 검사로 토양 비옥도를 확인하세요." },
-      "crop": { "name": "수확량 예측", "description": "작물, 계절 및 면적에 따른 수확량을 추정하세요." },
-      "pest": { "name": "병해충 지원", "description": "증상으로 병해충을 파악하고 치료법을 확인하세요." }
+      "soil": {
+        "name": "토양 건강",
+        "description": "토양 검사로 토양 비옥도를 확인하세요."
+      },
+      "crop": {
+        "name": "수확량 예측",
+        "description": "작물, 계절 및 면적에 따른 수확량을 추정하세요."
+      },
+      "pest": {
+        "name": "병해충 지원",
+        "description": "증상으로 병해충을 파악하고 치료법을 확인하세요."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 안녕하세요 {name}님, 저는 농업 도우미 AgriBot입니다. 작물, 토양, 농사에 대해 물어보세요.",
     "open": "AgriBot 채팅",
     "close": "채팅 닫기",
     "placeholder": "작물, 토양, 날씨에 대해 물어보세요…",

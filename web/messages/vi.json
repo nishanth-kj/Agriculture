@@ -126,12 +126,30 @@
     "readDocs": "Đọc tài liệu",
     "gettingStarted": "Bắt đầu",
     "steps": {
-      "fork": { "title": "Fork kho mã", "body": "Nhấn <code>Fork</code> trên GitHub để tạo bản sao của riêng bạn." },
-      "clone": { "title": "Clone bản fork", "body": "Sao chép về máy tính bằng <code>git clone</code>." },
-      "branch": { "title": "Tạo nhánh", "body": "Đặt tên theo issue, ví dụ <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "Thực hiện thay đổi", "body": "Tuân theo quy ước của dự án và thêm kiểm thử khi phù hợp." },
-      "commit": { "title": "Commit và push", "body": "Viết thông điệp commit rõ ràng và đẩy lên bản fork của bạn." },
-      "pr": { "title": "Mở pull request", "body": "Nhắm tới nhánh phiên bản hiện tại, ví dụ <code>AGRI-v0.2.0</code>, và mô tả thay đổi." }
+      "fork": {
+        "title": "Fork kho mã",
+        "body": "Nhấn <code>Fork</code> trên GitHub để tạo bản sao của riêng bạn."
+      },
+      "clone": {
+        "title": "Clone bản fork",
+        "body": "Sao chép về máy tính bằng <code>git clone</code>."
+      },
+      "branch": {
+        "title": "Tạo nhánh",
+        "body": "Đặt tên theo issue, ví dụ <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "Thực hiện thay đổi",
+        "body": "Tuân theo quy ước của dự án và thêm kiểm thử khi phù hợp."
+      },
+      "commit": {
+        "title": "Commit và push",
+        "body": "Viết thông điệp commit rõ ràng và đẩy lên bản fork của bạn."
+      },
+      "pr": {
+        "title": "Mở pull request",
+        "body": "Nhắm tới nhánh phiên bản hiện tại, ví dụ <code>AGRI-v0.2.0</code>, và mô tả thay đổi."
+      }
     },
     "standards": {
       "title": "Tiêu chuẩn mã nguồn",
@@ -189,16 +207,12 @@
     "title": "Đăng nhập",
     "email": "Email",
     "username": "Tên người dùng",
-    "usernamePlaceholder": "tên người dùng",
     "password": "Mật khẩu",
-    "workerLogin": "Đăng nhập với tư cách nhân công (tên người dùng)",
     "submit": "Đăng nhập",
     "submitting": "Đang đăng nhập…",
     "noAccount": "Chưa có tài khoản?",
     "signupLink": "Đăng ký",
     "fillAll": "Vui lòng điền đầy đủ các trường",
-    "invalidUsername": "Vui lòng nhập tên người dùng nhân công hợp lệ",
-    "invalidEmail": "Vui lòng nhập địa chỉ email hợp lệ",
     "success": "Đã đăng nhập",
     "invalidCredentials": "Thông tin đăng nhập không hợp lệ"
   },
@@ -296,9 +310,18 @@
     "viewMore": "Xem thêm",
     "servicesTitle": "Công cụ nông trại",
     "services": {
-      "soil": { "name": "Sức khỏe đất", "description": "Kiểm tra độ phì nhiêu của đất từ kết quả xét nghiệm." },
-      "crop": { "name": "Năng suất", "description": "Ước tính năng suất cho cây trồng, mùa vụ và diện tích." },
-      "pest": { "name": "Hỗ trợ sâu bệnh", "description": "Xác định sâu bệnh qua triệu chứng và nhận hướng dẫn xử lý." }
+      "soil": {
+        "name": "Sức khỏe đất",
+        "description": "Kiểm tra độ phì nhiêu của đất từ kết quả xét nghiệm."
+      },
+      "crop": {
+        "name": "Năng suất",
+        "description": "Ước tính năng suất cho cây trồng, mùa vụ và diện tích."
+      },
+      "pest": {
+        "name": "Hỗ trợ sâu bệnh",
+        "description": "Xác định sâu bệnh qua triệu chứng và nhận hướng dẫn xử lý."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 Xin chào {name}, tôi là AgriBot, trợ lý nông nghiệp của bạn. Hãy hỏi về cây trồng, đất hoặc canh tác.",
     "open": "Trò chuyện AgriBot",
     "close": "Đóng trò chuyện",
     "placeholder": "Hỏi về cây trồng, đất, thời tiết…",

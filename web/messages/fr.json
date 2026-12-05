@@ -126,12 +126,30 @@
     "readDocs": "Lire la documentation",
     "gettingStarted": "Pour commencer",
     "steps": {
-      "fork": { "title": "Forker le dépôt", "body": "Cliquez sur <code>Fork</code> sur GitHub pour créer votre propre copie." },
-      "clone": { "title": "Cloner votre fork", "body": "Copiez-le sur votre ordinateur avec <code>git clone</code>." },
-      "branch": { "title": "Créer une branche", "body": "Nommez-la d'après l'issue, par exemple <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "Apporter vos modifications", "body": "Suivez les conventions du projet et ajoutez des tests si nécessaire." },
-      "commit": { "title": "Commit et push", "body": "Rédigez des messages de commit clairs et poussez vers votre fork." },
-      "pr": { "title": "Ouvrir une pull request", "body": "Ciblez la branche de version actuelle, par exemple <code>AGRI-v0.2.0</code>, et décrivez votre changement." }
+      "fork": {
+        "title": "Forker le dépôt",
+        "body": "Cliquez sur <code>Fork</code> sur GitHub pour créer votre propre copie."
+      },
+      "clone": {
+        "title": "Cloner votre fork",
+        "body": "Copiez-le sur votre ordinateur avec <code>git clone</code>."
+      },
+      "branch": {
+        "title": "Créer une branche",
+        "body": "Nommez-la d'après l'issue, par exemple <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "Apporter vos modifications",
+        "body": "Suivez les conventions du projet et ajoutez des tests si nécessaire."
+      },
+      "commit": {
+        "title": "Commit et push",
+        "body": "Rédigez des messages de commit clairs et poussez vers votre fork."
+      },
+      "pr": {
+        "title": "Ouvrir une pull request",
+        "body": "Ciblez la branche de version actuelle, par exemple <code>AGRI-v0.2.0</code>, et décrivez votre changement."
+      }
     },
     "standards": {
       "title": "Normes de code",
@@ -189,16 +207,12 @@
     "title": "Connexion",
     "email": "E-mail",
     "username": "Nom d'utilisateur",
-    "usernamePlaceholder": "nom d'utilisateur",
     "password": "Mot de passe",
-    "workerLogin": "Se connecter en tant que travailleur (nom d'utilisateur)",
     "submit": "Connexion",
     "submitting": "Connexion…",
     "noAccount": "Pas encore de compte ?",
     "signupLink": "S'inscrire",
     "fillAll": "Veuillez remplir tous les champs",
-    "invalidUsername": "Veuillez saisir un nom d'utilisateur travailleur valide",
-    "invalidEmail": "Veuillez saisir une adresse e-mail valide",
     "success": "Connecté",
     "invalidCredentials": "Identifiants invalides"
   },
@@ -296,9 +310,18 @@
     "viewMore": "Voir plus",
     "servicesTitle": "Outils agricoles",
     "services": {
-      "soil": { "name": "Santé du sol", "description": "Vérifiez la fertilité de votre sol à partir d'une analyse." },
-      "crop": { "name": "Rendement", "description": "Estimez le rendement pour une culture, une saison et une surface." },
-      "pest": { "name": "Aide ravageurs", "description": "Identifiez les ravageurs d'après les symptômes et obtenez un traitement." }
+      "soil": {
+        "name": "Santé du sol",
+        "description": "Vérifiez la fertilité de votre sol à partir d'une analyse."
+      },
+      "crop": {
+        "name": "Rendement",
+        "description": "Estimez le rendement pour une culture, une saison et une surface."
+      },
+      "pest": {
+        "name": "Aide ravageurs",
+        "description": "Identifiez les ravageurs d'après les symptômes et obtenez un traitement."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 Bonjour {name}, je suis AgriBot, votre assistant agricole. Posez-moi vos questions sur les cultures, le sol ou l’agriculture.",
     "open": "Chat AgriBot",
     "close": "Fermer le chat",
     "placeholder": "Posez une question sur les cultures, le sol, la météo…",

@@ -30,52 +30,36 @@ export default function ChatBotWidget() {
   const [input, setInput] = useState('')
   const [soilData, setSoilData] = useState<Record<string, number> | null>(null)
   const [isTyping, setIsTyping] = useState(false)
+  const [openedAt] = useState(() => new Date())
   const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  // The opening line depends only on who is signed in, so it is derived, not stored.
+  const intro: Message | null = loading
+    ? null
+    : { sender: 'bot', text: user ? t('greeting', { name: user.name }) : t('loginPrompt'), timestamp: openedAt }
+  const shown = intro ? [intro, ...messages] : messages
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
   useEffect(() => {
-    if (loading) return;
+    // Visitors get the login prompt; nothing is requested from the API.
+    if (loading || !user) return
 
-    const fetchData = async () => {
+    // The latest soil test gives the assistant context; having none yet is normal.
+    const loadSoil = async () => {
       try {
-        if (user) {
-          setMessages(prev => {
-            if (prev.some(m => m.text.includes(user.name))) return prev;
-            return [
-              ...prev,
-              {
-                sender: 'bot',
-                text: `🌿 Hi ${user.name}, I&apos;m AgriBot — your agriculture assistant! Ask me anything about crops, soil, or farming.`,
-                timestamp: new Date()
-              }
-            ];
-          })
-        } else {
-          setMessages([
-            {
-              sender: 'bot',
-              text: t('loginPrompt'),
-              timestamp: new Date()
-            }
-          ])
-        }
-
         const farmId = await currentFarmId()
         const soil = await apiClient.get<Page<SoilTestDto>>(`/farms/${farmId}/soil-tests?limit=1`)
         const latest = soil.items[0]
-        if (latest) {
-          setSoilData(latest.parameters as unknown as Record<string, number>)
-        }
-      } catch (err) {
-        console.error('Error fetching data:', err)
+        if (latest) setSoilData(latest.parameters as unknown as Record<string, number>)
+      } catch {
+        setSoilData(null)
       }
     }
-
-    fetchData()
-  }, [user, loading, t])
+    loadSoil()
+  }, [user, loading])
 
   const handleSend = async () => {
     if (!input.trim()) return
@@ -148,7 +132,7 @@ ${input}`
         aria-label={t('open')}
       >
         <Bot className="w-6 h-6" />
-        {messages.length > 0 && !isOpen && (
+        {shown.length > 0 && !isOpen && (
           <span className="absolute -top-1 -right-1 flex h-4 w-4">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-4 w-4 bg-green-500"></span>
@@ -188,7 +172,7 @@ ${input}`
             </div>
 
             <div className="flex-1 p-3 overflow-y-auto bg-gray-50 dark:bg-gray-700">
-              {messages.map((msg, i) => (
+              {shown.map((msg, i) => (
                 <motion.div
                   key={i}
                   initial={{ opacity: 0, y: 10 }}

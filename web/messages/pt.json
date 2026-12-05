@@ -126,12 +126,30 @@
     "readDocs": "Ler a documentação",
     "gettingStarted": "Primeiros passos",
     "steps": {
-      "fork": { "title": "Faça um fork do repositório", "body": "Clique em <code>Fork</code> no GitHub para criar sua própria cópia." },
-      "clone": { "title": "Clone seu fork", "body": "Copie para o seu computador com <code>git clone</code>." },
-      "branch": { "title": "Crie uma branch", "body": "Nomeie conforme a issue, por exemplo <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "Faça suas alterações", "body": "Siga as convenções do projeto e adicione testes quando aplicável." },
-      "commit": { "title": "Faça commit e push", "body": "Escreva mensagens de commit claras e envie para o seu fork." },
-      "pr": { "title": "Abra um pull request", "body": "Aponte para a branch da versão atual, como <code>AGRI-v0.2.0</code>, e descreva sua mudança." }
+      "fork": {
+        "title": "Faça um fork do repositório",
+        "body": "Clique em <code>Fork</code> no GitHub para criar sua própria cópia."
+      },
+      "clone": {
+        "title": "Clone seu fork",
+        "body": "Copie para o seu computador com <code>git clone</code>."
+      },
+      "branch": {
+        "title": "Crie uma branch",
+        "body": "Nomeie conforme a issue, por exemplo <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "Faça suas alterações",
+        "body": "Siga as convenções do projeto e adicione testes quando aplicável."
+      },
+      "commit": {
+        "title": "Faça commit e push",
+        "body": "Escreva mensagens de commit claras e envie para o seu fork."
+      },
+      "pr": {
+        "title": "Abra um pull request",
+        "body": "Aponte para a branch da versão atual, como <code>AGRI-v0.2.0</code>, e descreva sua mudança."
+      }
     },
     "standards": {
       "title": "Padrões de código",
@@ -189,16 +207,12 @@
     "title": "Entrar",
     "email": "E-mail",
     "username": "Usuário",
-    "usernamePlaceholder": "usuário",
     "password": "Senha",
-    "workerLogin": "Entrar como trabalhador (usuário)",
     "submit": "Entrar",
     "submitting": "Entrando…",
     "noAccount": "Não tem uma conta?",
     "signupLink": "Cadastre-se",
     "fillAll": "Por favor preencha todos os campos",
-    "invalidUsername": "Por favor informe um usuário de trabalhador válido",
-    "invalidEmail": "Por favor informe um e-mail válido",
     "success": "Conectado",
     "invalidCredentials": "Credenciais inválidas"
   },
@@ -296,9 +310,18 @@
     "viewMore": "Ver mais",
     "servicesTitle": "Ferramentas agrícolas",
     "services": {
-      "soil": { "name": "Saúde do solo", "description": "Verifique a fertilidade do seu solo a partir de uma análise." },
-      "crop": { "name": "Produtividade", "description": "Estime a produtividade para uma cultura, safra e área." },
-      "pest": { "name": "Ajuda de pragas", "description": "Identifique pragas pelos sintomas e obtenha etapas de tratamento." }
+      "soil": {
+        "name": "Saúde do solo",
+        "description": "Verifique a fertilidade do seu solo a partir de uma análise."
+      },
+      "crop": {
+        "name": "Produtividade",
+        "description": "Estime a produtividade para uma cultura, safra e área."
+      },
+      "pest": {
+        "name": "Ajuda de pragas",
+        "description": "Identifique pragas pelos sintomas e obtenha etapas de tratamento."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 Olá {name}, sou o AgriBot, seu assistente agrícola. Pergunte sobre culturas, solo ou agricultura.",
     "open": "Chat AgriBot",
     "close": "Fechar chat",
     "placeholder": "Pergunte sobre culturas, solo, clima…",

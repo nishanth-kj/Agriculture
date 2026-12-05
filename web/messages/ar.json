@@ -126,12 +126,30 @@
     "readDocs": "اقرأ التوثيق",
     "gettingStarted": "البدء",
     "steps": {
-      "fork": { "title": "انسخ المستودع (Fork)", "body": "انقر على <code>Fork</code> في GitHub لإنشاء نسختك الخاصة." },
-      "clone": { "title": "استنسخ نسختك (Clone)", "body": "انسخه إلى جهازك باستخدام <code>git clone</code>." },
-      "branch": { "title": "أنشئ فرعاً", "body": "سمّه باسم المشكلة، مثل <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "أجرِ تغييراتك", "body": "اتبع اصطلاحات المشروع وأضف الاختبارات حيثما يلزم." },
-      "commit": { "title": "Commit و push", "body": "اكتب رسائل commit واضحة وادفعها إلى نسختك." },
-      "pr": { "title": "افتح طلب سحب (PR)", "body": "استهدف فرع الإصدار الحالي، مثل <code>AGRI-v0.2.0</code>، وصف تغييرك." }
+      "fork": {
+        "title": "انسخ المستودع (Fork)",
+        "body": "انقر على <code>Fork</code> في GitHub لإنشاء نسختك الخاصة."
+      },
+      "clone": {
+        "title": "استنسخ نسختك (Clone)",
+        "body": "انسخه إلى جهازك باستخدام <code>git clone</code>."
+      },
+      "branch": {
+        "title": "أنشئ فرعاً",
+        "body": "سمّه باسم المشكلة، مثل <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "أجرِ تغييراتك",
+        "body": "اتبع اصطلاحات المشروع وأضف الاختبارات حيثما يلزم."
+      },
+      "commit": {
+        "title": "Commit و push",
+        "body": "اكتب رسائل commit واضحة وادفعها إلى نسختك."
+      },
+      "pr": {
+        "title": "افتح طلب سحب (PR)",
+        "body": "استهدف فرع الإصدار الحالي، مثل <code>AGRI-v0.2.0</code>، وصف تغييرك."
+      }
     },
     "standards": {
       "title": "معايير الكود",
@@ -189,16 +207,12 @@
     "title": "تسجيل الدخول",
     "email": "البريد الإلكتروني",
     "username": "اسم المستخدم",
-    "usernamePlaceholder": "اسم المستخدم",
     "password": "كلمة المرور",
-    "workerLogin": "تسجيل الدخول كعامل (اسم المستخدم)",
     "submit": "تسجيل الدخول",
     "submitting": "جاري تسجيل الدخول…",
     "noAccount": "ليس لديك حساب؟",
     "signupLink": "أنشئ حساباً",
     "fillAll": "يرجى ملء جميع الحقول",
-    "invalidUsername": "يرجى إدخال اسم مستخدم عامل صالح",
-    "invalidEmail": "يرجى إدخال بريد إلكتروني صالح",
     "success": "تم تسجيل الدخول",
     "invalidCredentials": "بيانات الدخول غير صحيحة"
   },
@@ -296,9 +310,18 @@
     "viewMore": "عرض المزيد",
     "servicesTitle": "أدوات المزرعة",
     "services": {
-      "soil": { "name": "صحة التربة", "description": "تحقق من خصوبة تربتك من فحص التربة." },
-      "crop": { "name": "إنتاج المحاصيل", "description": "توقّع الإنتاج حسب المحصول والموسم والمساحة." },
-      "pest": { "name": "مساعدة الآفات", "description": "حدّد الآفات من الأعراض واحصل على خطوات العلاج." }
+      "soil": {
+        "name": "صحة التربة",
+        "description": "تحقق من خصوبة تربتك من فحص التربة."
+      },
+      "crop": {
+        "name": "إنتاج المحاصيل",
+        "description": "توقّع الإنتاج حسب المحصول والموسم والمساحة."
+      },
+      "pest": {
+        "name": "مساعدة الآفات",
+        "description": "حدّد الآفات من الأعراض واحصل على خطوات العلاج."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 مرحبًا {name}، أنا AgriBot، مساعدك الزراعي. اسألني عن المحاصيل أو التربة أو الزراعة.",
     "open": "محادثة AgriBot",
     "close": "إغلاق المحادثة",
     "placeholder": "اسأل عن المحاصيل والتربة والطقس…",

@@ -126,12 +126,30 @@
     "readDocs": "دستاویزات پڑھیں",
     "gettingStarted": "شروعات",
     "steps": {
-      "fork": { "title": "ریپوزٹری Fork کریں", "body": "اپنی کاپی بنانے کے لیے GitHub پر <code>Fork</code> پر کلک کریں۔" },
-      "clone": { "title": "اپنا fork Clone کریں", "body": "<code>git clone</code> کے ذریعے اپنے کمپیوٹر پر کاپی کریں۔" },
-      "branch": { "title": "ایک برانچ بنائیں", "body": "مسئلے کے نام پر رکھیں، مثلاً <code>AGRI-43-web-typed-api-contract</code>۔" },
-      "change": { "title": "اپنی تبدیلیاں کریں", "body": "پروجیکٹ کے اصولوں پر عمل کریں اور جہاں ضروری ہو ٹیسٹ شامل کریں۔" },
-      "commit": { "title": "Commit اور push کریں", "body": "واضح commit پیغامات لکھیں اور اپنے fork پر push کریں۔" },
-      "pr": { "title": "Pull request کھولیں", "body": "موجودہ ورژن برانچ (مثلاً <code>AGRI-v0.2.0</code>) کو ہدف بنائیں اور اپنی تبدیلی بیان کریں۔" }
+      "fork": {
+        "title": "ریپوزٹری Fork کریں",
+        "body": "اپنی کاپی بنانے کے لیے GitHub پر <code>Fork</code> پر کلک کریں۔"
+      },
+      "clone": {
+        "title": "اپنا fork Clone کریں",
+        "body": "<code>git clone</code> کے ذریعے اپنے کمپیوٹر پر کاپی کریں۔"
+      },
+      "branch": {
+        "title": "ایک برانچ بنائیں",
+        "body": "مسئلے کے نام پر رکھیں، مثلاً <code>AGRI-43-web-typed-api-contract</code>۔"
+      },
+      "change": {
+        "title": "اپنی تبدیلیاں کریں",
+        "body": "پروجیکٹ کے اصولوں پر عمل کریں اور جہاں ضروری ہو ٹیسٹ شامل کریں۔"
+      },
+      "commit": {
+        "title": "Commit اور push کریں",
+        "body": "واضح commit پیغامات لکھیں اور اپنے fork پر push کریں۔"
+      },
+      "pr": {
+        "title": "Pull request کھولیں",
+        "body": "موجودہ ورژن برانچ (مثلاً <code>AGRI-v0.2.0</code>) کو ہدف بنائیں اور اپنی تبدیلی بیان کریں۔"
+      }
     },
     "standards": {
       "title": "کوڈ کے معیارات",
@@ -189,16 +207,12 @@
     "title": "لاگ ان",
     "email": "ای میل",
     "username": "صارف نام",
-    "usernamePlaceholder": "صارف نام",
     "password": "پاس ورڈ",
-    "workerLogin": "مزدور کے طور پر لاگ ان کریں (صارف نام)",
     "submit": "لاگ ان",
     "submitting": "لاگ ان ہو رہا ہے…",
     "noAccount": "اکاؤنٹ نہیں ہے؟",
     "signupLink": "سائن اپ کریں",
     "fillAll": "براہ کرم تمام خانے پُر کریں",
-    "invalidUsername": "براہ کرم درست مزدور صارف نام درج کریں",
-    "invalidEmail": "براہ کرم درست ای میل پتہ درج کریں",
     "success": "لاگ ان ہو گیا",
     "invalidCredentials": "غلط تفصیلات"
   },
@@ -296,9 +310,18 @@
     "viewMore": "مزید دیکھیں",
     "servicesTitle": "کھیتی کے اوزار",
     "services": {
-      "soil": { "name": "مٹی کی صحت", "description": "مٹی کے ٹیسٹ سے اپنی مٹی کی زرخیزی جانچیں۔" },
-      "crop": { "name": "فصل کی پیداوار", "description": "فصل، موسم اور رقبے کے لیے پیداوار کا اندازہ لگائیں۔" },
-      "pest": { "name": "کیڑوں میں مدد", "description": "علامات سے کیڑوں کی شناخت کریں اور علاج کے مراحل حاصل کریں۔" }
+      "soil": {
+        "name": "مٹی کی صحت",
+        "description": "مٹی کے ٹیسٹ سے اپنی مٹی کی زرخیزی جانچیں۔"
+      },
+      "crop": {
+        "name": "فصل کی پیداوار",
+        "description": "فصل، موسم اور رقبے کے لیے پیداوار کا اندازہ لگائیں۔"
+      },
+      "pest": {
+        "name": "کیڑوں میں مدد",
+        "description": "علامات سے کیڑوں کی شناخت کریں اور علاج کے مراحل حاصل کریں۔"
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 السلام علیکم {name}، میں AgriBot ہوں، آپ کا زرعی معاون۔ فصل، مٹی یا کھیتی کے بارے میں پوچھیں۔",
     "open": "AgriBot چیٹ",
     "close": "چیٹ بند کریں",
     "placeholder": "فصلوں، مٹی، موسم کے بارے میں پوچھیں…",

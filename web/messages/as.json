@@ -126,12 +126,30 @@
     "readDocs": "নথিপত্ৰ পঢ়ক",
     "gettingStarted": "আৰম্ভণি",
     "steps": {
-      "fork": { "title": "ৰিপ'জিটৰী Fork কৰক", "body": "নিজৰ প্ৰতিলিপি বনাবলৈ GitHub-ত <code>Fork</code> ক্লিক কৰক।" },
-      "clone": { "title": "আপোনাৰ fork Clone কৰক", "body": "<code>git clone</code>-ৰ সহায়ত কম্পিউটাৰত কপি কৰক।" },
-      "branch": { "title": "এটা ব্ৰাঞ্চ বনাওক", "body": "সমস্যাৰ নামেৰে নাম দিয়ক, যেনে <code>AGRI-43-web-typed-api-contract</code>।" },
-      "change": { "title": "সলনি কৰক", "body": "প্ৰকল্পৰ নিয়ম মানি চলক আৰু প্ৰয়োজনীয় ঠাইত টেষ্ট যোগ কৰক।" },
-      "commit": { "title": "Commit আৰু push কৰক", "body": "স্পষ্ট commit বাৰ্তা লিখক আৰু আপোনাৰ fork-লৈ push কৰক।" },
-      "pr": { "title": "Pull request খোলক", "body": "বৰ্তমানৰ সংস্কৰণ ব্ৰাঞ্চক (যেনে <code>AGRI-v0.2.0</code>) লক্ষ্য কৰি আপোনাৰ সলনি বৰ্ণনা কৰক।" }
+      "fork": {
+        "title": "ৰিপ'জিটৰী Fork কৰক",
+        "body": "নিজৰ প্ৰতিলিপি বনাবলৈ GitHub-ত <code>Fork</code> ক্লিক কৰক।"
+      },
+      "clone": {
+        "title": "আপোনাৰ fork Clone কৰক",
+        "body": "<code>git clone</code>-ৰ সহায়ত কম্পিউটাৰত কপি কৰক।"
+      },
+      "branch": {
+        "title": "এটা ব্ৰাঞ্চ বনাওক",
+        "body": "সমস্যাৰ নামেৰে নাম দিয়ক, যেনে <code>AGRI-43-web-typed-api-contract</code>।"
+      },
+      "change": {
+        "title": "সলনি কৰক",
+        "body": "প্ৰকল্পৰ নিয়ম মানি চলক আৰু প্ৰয়োজনীয় ঠাইত টেষ্ট যোগ কৰক।"
+      },
+      "commit": {
+        "title": "Commit আৰু push কৰক",
+        "body": "স্পষ্ট commit বাৰ্তা লিখক আৰু আপোনাৰ fork-লৈ push কৰক।"
+      },
+      "pr": {
+        "title": "Pull request খোলক",
+        "body": "বৰ্তমানৰ সংস্কৰণ ব্ৰাঞ্চক (যেনে <code>AGRI-v0.2.0</code>) লক্ষ্য কৰি আপোনাৰ সলনি বৰ্ণনা কৰক।"
+      }
     },
     "standards": {
       "title": "ক'ড মানদণ্ড",
@@ -189,16 +207,12 @@
     "title": "লগইন",
     "email": "ইমেইল",
     "username": "ইউজাৰনেম",
-    "usernamePlaceholder": "ইউজাৰনেম",
     "password": "পাছৱৰ্ড",
-    "workerLogin": "শ্ৰমিক হিচাপে লগইন কৰক (ইউজাৰনেম)",
     "submit": "লগইন",
     "submitting": "লগইন হৈ আছে…",
     "noAccount": "একাউণ্ট নাই নেকি?",
     "signupLink": "ছাইন আপ কৰক",
     "fillAll": "অনুগ্ৰহ কৰি সকলো ঘৰ পূৰণ কৰক",
-    "invalidUsername": "অনুগ্ৰহ কৰি এটা বৈধ শ্ৰমিক ইউজাৰনেম দিয়ক",
-    "invalidEmail": "অনুগ্ৰহ কৰি এটা বৈধ ইমেইল ঠিকনা দিয়ক",
     "success": "লগইন হ'ল",
     "invalidCredentials": "ভুল তথ্য"
   },
@@ -296,9 +310,18 @@
     "viewMore": "অধিক চাওক",
     "servicesTitle": "খেতিৰ সঁজুলি",
     "services": {
-      "soil": { "name": "মাটিৰ স্বাস্থ্য", "description": "মাটি পৰীক্ষাৰ পৰা আপোনাৰ মাটিৰ উৰ্বৰতা পৰীক্ষা কৰক।" },
-      "crop": { "name": "শস্য উৎপাদন", "description": "শস্য, ঋতু আৰু এলেকাৰ বাবে উৎপাদন অনুমান কৰক।" },
-      "pest": { "name": "পোক সহায়", "description": "লক্ষণৰ পৰা পোক চিনাক্ত কৰক আৰু চিকিৎসাৰ পদক্ষেপ পাওক।" }
+      "soil": {
+        "name": "মাটিৰ স্বাস্থ্য",
+        "description": "মাটি পৰীক্ষাৰ পৰা আপোনাৰ মাটিৰ উৰ্বৰতা পৰীক্ষা কৰক।"
+      },
+      "crop": {
+        "name": "শস্য উৎপাদন",
+        "description": "শস্য, ঋতু আৰু এলেকাৰ বাবে উৎপাদন অনুমান কৰক।"
+      },
+      "pest": {
+        "name": "পোক সহায়",
+        "description": "লক্ষণৰ পৰা পোক চিনাক্ত কৰক আৰু চিকিৎসাৰ পদক্ষেপ পাওক।"
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 নমস্কাৰ {name}, মই AgriBot, আপোনাৰ কৃষি সহায়ক। শস্য, মাটি বা খেতি সম্পৰ্কে সোধক।",
     "open": "AgriBot চেট",
     "close": "চেট বন্ধ কৰক",
     "placeholder": "শস্য, মাটি, বতৰৰ বিষয়ে সোধক…",

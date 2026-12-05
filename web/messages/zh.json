@@ -126,12 +126,30 @@
     "readDocs": "阅读文档",
     "gettingStarted": "快速开始",
     "steps": {
-      "fork": { "title": "Fork 仓库", "body": "在 GitHub 上点击 <code>Fork</code> 创建您自己的副本。" },
-      "clone": { "title": "克隆您的 Fork", "body": "使用 <code>git clone</code> 复制到本地电脑。" },
-      "branch": { "title": "创建分支", "body": "按 Issue 命名，例如 <code>AGRI-43-web-typed-api-contract</code>。" },
-      "change": { "title": "进行修改", "body": "遵循项目规范，并在适用处添加测试。" },
-      "commit": { "title": "提交并推送", "body": "编写清晰的提交信息并推送到您的 Fork。" },
-      "pr": { "title": "发起 Pull Request", "body": "目标指向当前版本分支（如 <code>AGRI-v0.2.0</code>），并说明您的改动。" }
+      "fork": {
+        "title": "Fork 仓库",
+        "body": "在 GitHub 上点击 <code>Fork</code> 创建您自己的副本。"
+      },
+      "clone": {
+        "title": "克隆您的 Fork",
+        "body": "使用 <code>git clone</code> 复制到本地电脑。"
+      },
+      "branch": {
+        "title": "创建分支",
+        "body": "按 Issue 命名，例如 <code>AGRI-43-web-typed-api-contract</code>。"
+      },
+      "change": {
+        "title": "进行修改",
+        "body": "遵循项目规范，并在适用处添加测试。"
+      },
+      "commit": {
+        "title": "提交并推送",
+        "body": "编写清晰的提交信息并推送到您的 Fork。"
+      },
+      "pr": {
+        "title": "发起 Pull Request",
+        "body": "目标指向当前版本分支（如 <code>AGRI-v0.2.0</code>），并说明您的改动。"
+      }
     },
     "standards": {
       "title": "代码规范",
@@ -189,16 +207,12 @@
     "title": "登录",
     "email": "邮箱",
     "username": "用户名",
-    "usernamePlaceholder": "用户名",
     "password": "密码",
-    "workerLogin": "以工人身份登录（用户名）",
     "submit": "登录",
     "submitting": "正在登录…",
     "noAccount": "还没有账户？",
     "signupLink": "立即注册",
     "fillAll": "请填写所有字段",
-    "invalidUsername": "请输入有效的工人用户名",
-    "invalidEmail": "请输入有效的邮箱地址",
     "success": "登录成功",
     "invalidCredentials": "凭据无效"
   },
@@ -296,9 +310,18 @@
     "viewMore": "查看更多",
     "servicesTitle": "农场工具",
     "services": {
-      "soil": { "name": "土壤健康", "description": "通过土壤检测评估土壤肥力。" },
-      "crop": { "name": "产量预测", "description": "根据作物、季节和面积估算产量。" },
-      "pest": { "name": "病虫害帮助", "description": "根据症状识别病虫害并获取防治步骤。" }
+      "soil": {
+        "name": "土壤健康",
+        "description": "通过土壤检测评估土壤肥力。"
+      },
+      "crop": {
+        "name": "产量预测",
+        "description": "根据作物、季节和面积估算产量。"
+      },
+      "pest": {
+        "name": "病虫害帮助",
+        "description": "根据症状识别病虫害并获取防治步骤。"
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 你好，{name}，我是 AgriBot，你的农业助手。欢迎询问作物、土壤或农业问题。",
     "open": "AgriBot 聊天",
     "close": "关闭聊天",
     "placeholder": "咨询作物、土壤、天气…",

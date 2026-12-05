@@ -126,12 +126,30 @@
     "readDocs": "Read the docs",
     "gettingStarted": "Getting Started",
     "steps": {
-      "fork": { "title": "Fork the repository", "body": "Click <code>Fork</code> on GitHub to create your own copy." },
-      "clone": { "title": "Clone your fork", "body": "Copy it to your computer with <code>git clone</code>." },
-      "branch": { "title": "Create a branch", "body": "Name it after the issue, for example <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "Make your changes", "body": "Follow the project's conventions and add tests where they apply." },
-      "commit": { "title": "Commit and push", "body": "Write clear commit messages and push to your fork." },
-      "pr": { "title": "Open a pull request", "body": "Target the current version branch, for example <code>AGRI-v0.2.0</code>, and describe your change." }
+      "fork": {
+        "title": "Fork the repository",
+        "body": "Click <code>Fork</code> on GitHub to create your own copy."
+      },
+      "clone": {
+        "title": "Clone your fork",
+        "body": "Copy it to your computer with <code>git clone</code>."
+      },
+      "branch": {
+        "title": "Create a branch",
+        "body": "Name it after the issue, for example <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "Make your changes",
+        "body": "Follow the project's conventions and add tests where they apply."
+      },
+      "commit": {
+        "title": "Commit and push",
+        "body": "Write clear commit messages and push to your fork."
+      },
+      "pr": {
+        "title": "Open a pull request",
+        "body": "Target the current version branch, for example <code>AGRI-v0.2.0</code>, and describe your change."
+      }
     },
     "standards": {
       "title": "Code Standards",
@@ -189,16 +207,12 @@
     "title": "Login",
     "email": "Email",
     "username": "Username",
-    "usernamePlaceholder": "username",
     "password": "Password",
-    "workerLogin": "Log in as a worker (username)",
     "submit": "Login",
     "submitting": "Logging in…",
     "noAccount": "Don't have an account?",
     "signupLink": "Sign up",
     "fillAll": "Please fill in all fields",
-    "invalidUsername": "Please enter a valid worker username",
-    "invalidEmail": "Please enter a valid email address",
     "success": "Logged in",
     "invalidCredentials": "Invalid credentials"
   },
@@ -296,9 +310,18 @@
     "viewMore": "View more",
     "servicesTitle": "Farm Tools",
     "services": {
-      "soil": { "name": "Soil Health", "description": "Check your soil's fertility from a soil test." },
-      "crop": { "name": "Crop Yield", "description": "Estimate the yield for a crop, season and area." },
-      "pest": { "name": "Pest Help", "description": "Identify pests from symptoms and get treatment steps." }
+      "soil": {
+        "name": "Soil Health",
+        "description": "Check your soil's fertility from a soil test."
+      },
+      "crop": {
+        "name": "Crop Yield",
+        "description": "Estimate the yield for a crop, season and area."
+      },
+      "pest": {
+        "name": "Pest Help",
+        "description": "Identify pests from symptoms and get treatment steps."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 Hi {name}, I am AgriBot, your farming assistant. Ask me about crops, soil or farming.",
     "open": "AgriBot chat",
     "close": "Close chat",
     "placeholder": "Ask about crops, soil, weather…",

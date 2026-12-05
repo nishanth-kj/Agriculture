@@ -32,10 +32,11 @@ export default function LanguageSwitcher({ className, full = false }: { classNam
                     className,
                 )}
             >
-                <span className="flex items-center gap-2">
+                {/* A div, not a span: the trigger line-clamps span children, which breaks the row. */}
+                <div className="flex items-center gap-2">
                     <Globe className="h-4 w-4 shrink-0" aria-hidden />
-                    {full ? LOCALE_NAMES[locale] : <span className="uppercase">{locale}</span>}
-                </span>
+                    <div className={full ? "" : "uppercase"}>{full ? LOCALE_NAMES[locale] : locale}</div>
+                </div>
             </SelectTrigger>
             <SelectContent align="end" className="max-h-80">
                 {routing.locales.map((l) => (

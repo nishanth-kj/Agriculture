@@ -126,12 +126,30 @@
     "readDocs": "दस्तऐवज वाचा",
     "gettingStarted": "सुरुवात",
     "steps": {
-      "fork": { "title": "रिपॉझिटरी Fork करा", "body": "तुमची स्वतःची प्रत तयार करण्यासाठी GitHub वर <code>Fork</code> क्लिक करा." },
-      "clone": { "title": "तुमचा fork Clone करा", "body": "<code>git clone</code> वापरून तुमच्या संगणकावर कॉपी करा." },
-      "branch": { "title": "नवीन शाखा तयार करा", "body": "समस्येवरून नाव द्या, उदा. <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "बदल करा", "body": "प्रकल्पाचे नियम पाळा आणि योग्य तिथे चाचण्या जोडा." },
-      "commit": { "title": "Commit आणि push करा", "body": "स्पष्ट commit संदेश लिहा आणि तुमच्या fork वर push करा." },
-      "pr": { "title": "Pull request उघडा", "body": "सध्याच्या आवृत्तीच्या शाखेवर (उदा. <code>AGRI-v0.2.0</code>) लक्ष्य ठेवा आणि तुमच्या बदलाचे वर्णन करा." }
+      "fork": {
+        "title": "रिपॉझिटरी Fork करा",
+        "body": "तुमची स्वतःची प्रत तयार करण्यासाठी GitHub वर <code>Fork</code> क्लिक करा."
+      },
+      "clone": {
+        "title": "तुमचा fork Clone करा",
+        "body": "<code>git clone</code> वापरून तुमच्या संगणकावर कॉपी करा."
+      },
+      "branch": {
+        "title": "नवीन शाखा तयार करा",
+        "body": "समस्येवरून नाव द्या, उदा. <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "बदल करा",
+        "body": "प्रकल्पाचे नियम पाळा आणि योग्य तिथे चाचण्या जोडा."
+      },
+      "commit": {
+        "title": "Commit आणि push करा",
+        "body": "स्पष्ट commit संदेश लिहा आणि तुमच्या fork वर push करा."
+      },
+      "pr": {
+        "title": "Pull request उघडा",
+        "body": "सध्याच्या आवृत्तीच्या शाखेवर (उदा. <code>AGRI-v0.2.0</code>) लक्ष्य ठेवा आणि तुमच्या बदलाचे वर्णन करा."
+      }
     },
     "standards": {
       "title": "कोड मानके",
@@ -189,16 +207,12 @@
     "title": "लॉगिन",
     "email": "ईमेल",
     "username": "वापरकर्तानाव",
-    "usernamePlaceholder": "वापरकर्तानाव",
     "password": "पासवर्ड",
-    "workerLogin": "कामगार म्हणून लॉगिन करा (वापरकर्तानाव)",
     "submit": "लॉगिन",
     "submitting": "लॉगिन होत आहे…",
     "noAccount": "खाते नाही का?",
     "signupLink": "साइन अप करा",
     "fillAll": "कृपया सर्व रकाने भरा",
-    "invalidUsername": "कृपया वैध कामगार वापरकर्तानाव प्रविष्ट करा",
-    "invalidEmail": "कृपया वैध ईमेल पत्ता प्रविष्ट करा",
     "success": "लॉगिन झाले",
     "invalidCredentials": "चुकीची माहिती"
   },
@@ -296,9 +310,18 @@
     "viewMore": "अधिक पहा",
     "servicesTitle": "शेतीची साधने",
     "services": {
-      "soil": { "name": "मातीचे आरोग्य", "description": "माती चाचणीवरून तुमच्या मातीची सुपीकता तपासा." },
-      "crop": { "name": "पीक उत्पादन", "description": "पीक, हंगाम आणि क्षेत्रफळानुसार उत्पादनाचा अंदाज लावा." },
-      "pest": { "name": "कीड मदत", "description": "लक्षणांवरून कीड ओळखा आणि उपचारांचे टप्पे मिळवा." }
+      "soil": {
+        "name": "मातीचे आरोग्य",
+        "description": "माती चाचणीवरून तुमच्या मातीची सुपीकता तपासा."
+      },
+      "crop": {
+        "name": "पीक उत्पादन",
+        "description": "पीक, हंगाम आणि क्षेत्रफळानुसार उत्पादनाचा अंदाज लावा."
+      },
+      "pest": {
+        "name": "कीड मदत",
+        "description": "लक्षणांवरून कीड ओळखा आणि उपचारांचे टप्पे मिळवा."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 नमस्कार {name}, मी AgriBot, तुमचा शेती सहाय्यक. पिके, माती किंवा शेतीबद्दल विचारा.",
     "open": "AgriBot चॅट",
     "close": "चॅट बंद करा",
     "placeholder": "पिके, माती, हवामानाबद्दल विचारा…",

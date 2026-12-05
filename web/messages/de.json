@@ -126,12 +126,30 @@
     "readDocs": "Doku lesen",
     "gettingStarted": "Erste Schritte",
     "steps": {
-      "fork": { "title": "Repository forken", "body": "Klicken Sie auf GitHub auf <code>Fork</code>, um eine eigene Kopie zu erstellen." },
-      "clone": { "title": "Fork klonen", "body": "Mit <code>git clone</code> auf Ihren Computer kopieren." },
-      "branch": { "title": "Branch erstellen", "body": "Benennen Sie ihn nach dem Issue, z. B. <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "Änderungen vornehmen", "body": "Folgen Sie den Konventionen und fügen Sie passende Tests hinzu." },
-      "commit": { "title": "Commit und Push", "body": "Schreiben Sie klare Commit-Nachrichten und pushen Sie in Ihren Fork." },
-      "pr": { "title": "Pull Request öffnen", "body": "Zielen Sie auf den aktuellen Versions-Branch, z. B. <code>AGRI-v0.2.0</code>, und beschreiben Sie Ihre Änderung." }
+      "fork": {
+        "title": "Repository forken",
+        "body": "Klicken Sie auf GitHub auf <code>Fork</code>, um eine eigene Kopie zu erstellen."
+      },
+      "clone": {
+        "title": "Fork klonen",
+        "body": "Mit <code>git clone</code> auf Ihren Computer kopieren."
+      },
+      "branch": {
+        "title": "Branch erstellen",
+        "body": "Benennen Sie ihn nach dem Issue, z. B. <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "Änderungen vornehmen",
+        "body": "Folgen Sie den Konventionen und fügen Sie passende Tests hinzu."
+      },
+      "commit": {
+        "title": "Commit und Push",
+        "body": "Schreiben Sie klare Commit-Nachrichten und pushen Sie in Ihren Fork."
+      },
+      "pr": {
+        "title": "Pull Request öffnen",
+        "body": "Zielen Sie auf den aktuellen Versions-Branch, z. B. <code>AGRI-v0.2.0</code>, und beschreiben Sie Ihre Änderung."
+      }
     },
     "standards": {
       "title": "Code-Standards",
@@ -189,16 +207,12 @@
     "title": "Anmelden",
     "email": "E-Mail",
     "username": "Benutzername",
-    "usernamePlaceholder": "benutzername",
     "password": "Passwort",
-    "workerLogin": "Als Mitarbeiter anmelden (Benutzername)",
     "submit": "Anmelden",
     "submitting": "Anmeldung…",
     "noAccount": "Noch kein Konto?",
     "signupLink": "Registrieren",
     "fillAll": "Bitte alle Felder ausfüllen",
-    "invalidUsername": "Bitte einen gültigen Mitarbeiter-Benutzernamen eingeben",
-    "invalidEmail": "Bitte eine gültige E-Mail-Adresse eingeben",
     "success": "Angemeldet",
     "invalidCredentials": "Ungültige Anmeldedaten"
   },
@@ -296,9 +310,18 @@
     "viewMore": "Mehr anzeigen",
     "servicesTitle": "Hof-Werkzeuge",
     "services": {
-      "soil": { "name": "Bodengesundheit", "description": "Prüfen Sie die Fruchtbarkeit Ihres Bodens anhand eines Tests." },
-      "crop": { "name": "Ertrag", "description": "Schätzen Sie den Ertrag für Kultur, Saison und Fläche." },
-      "pest": { "name": "Schädlingshilfe", "description": "Erkennen Sie Schädlinge anhand von Symptomen und erhalten Sie Behandlungstipps." }
+      "soil": {
+        "name": "Bodengesundheit",
+        "description": "Prüfen Sie die Fruchtbarkeit Ihres Bodens anhand eines Tests."
+      },
+      "crop": {
+        "name": "Ertrag",
+        "description": "Schätzen Sie den Ertrag für Kultur, Saison und Fläche."
+      },
+      "pest": {
+        "name": "Schädlingshilfe",
+        "description": "Erkennen Sie Schädlinge anhand von Symptomen und erhalten Sie Behandlungstipps."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 Hallo {name}, ich bin AgriBot, Ihr Landwirtschaftsassistent. Fragen Sie mich zu Kulturen, Boden oder Ackerbau.",
     "open": "AgriBot-Chat",
     "close": "Chat schließen",
     "placeholder": "Fragen zu Kulturen, Boden, Wetter…",

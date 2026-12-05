@@ -126,12 +126,30 @@
     "readDocs": "دستاويز پڙهو",
     "gettingStarted": "شروعات",
     "steps": {
-      "fork": { "title": "ريپوزٽري Fork ڪريو", "body": "پنهنجي ڪاپي ٺاهڻ لاءِ GitHub تي <code>Fork</code> تي ڪلڪ ڪريو." },
-      "clone": { "title": "پنهنجو fork Clone ڪريو", "body": "<code>git clone</code> سان پنهنجي ڪمپيوٽر تي ڪاپي ڪريو." },
-      "branch": { "title": "برانچ ٺاهيو", "body": "مسئلي جي نالي تي رکو، مثال طور <code>AGRI-43-web-typed-api-contract</code>." },
-      "change": { "title": "تبديليون ڪريو", "body": "پروجيڪٽ جي اصولن تي عمل ڪريو ۽ جتي لاڳو هجي ٽيسٽ شامل ڪريو." },
-      "commit": { "title": "Commit ۽ push ڪريو", "body": "واضح commit پيغام لکو ۽ پنهنجي fork تي push ڪريو." },
-      "pr": { "title": "Pull request کوليو", "body": "موجوده ورزن برانچ (مثال طور <code>AGRI-v0.2.0</code>) کي هدف بڻايو ۽ پنهنجي تبديلي بيان ڪريو." }
+      "fork": {
+        "title": "ريپوزٽري Fork ڪريو",
+        "body": "پنهنجي ڪاپي ٺاهڻ لاءِ GitHub تي <code>Fork</code> تي ڪلڪ ڪريو."
+      },
+      "clone": {
+        "title": "پنهنجو fork Clone ڪريو",
+        "body": "<code>git clone</code> سان پنهنجي ڪمپيوٽر تي ڪاپي ڪريو."
+      },
+      "branch": {
+        "title": "برانچ ٺاهيو",
+        "body": "مسئلي جي نالي تي رکو، مثال طور <code>AGRI-43-web-typed-api-contract</code>."
+      },
+      "change": {
+        "title": "تبديليون ڪريو",
+        "body": "پروجيڪٽ جي اصولن تي عمل ڪريو ۽ جتي لاڳو هجي ٽيسٽ شامل ڪريو."
+      },
+      "commit": {
+        "title": "Commit ۽ push ڪريو",
+        "body": "واضح commit پيغام لکو ۽ پنهنجي fork تي push ڪريو."
+      },
+      "pr": {
+        "title": "Pull request کوليو",
+        "body": "موجوده ورزن برانچ (مثال طور <code>AGRI-v0.2.0</code>) کي هدف بڻايو ۽ پنهنجي تبديلي بيان ڪريو."
+      }
     },
     "standards": {
       "title": "ڪوڊ جا معيار",
@@ -189,16 +207,12 @@
     "title": "لاگ ان",
     "email": "اي ميل",
     "username": "يوزرنيم",
-    "usernamePlaceholder": "يوزرنيم",
     "password": "پاسورڊ",
-    "workerLogin": "مزور طور لاگ ان ڪريو (يوزرنيم)",
     "submit": "لاگ ان",
     "submitting": "لاگ ان ٿي رهيو آهي…",
     "noAccount": "اڪائونٽ ناهي؟",
     "signupLink": "سائين اپ ڪريو",
     "fillAll": "مهرباني ڪري سڀ خانا ڀريو",
-    "invalidUsername": "مهرباني ڪري صحيح مزور يوزرنيم داخل ڪريو",
-    "invalidEmail": "مهرباني ڪري صحيح اي ميل داخل ڪريو",
     "success": "لاگ ان ٿي ويو",
     "invalidCredentials": "غلط تفصيل"
   },
@@ -296,9 +310,18 @@
     "viewMore": "وڌيڪ ڏسو",
     "servicesTitle": "فارم جا اوزار",
     "services": {
-      "soil": { "name": "مٽيءَ جي صحت", "description": "مٽي ٽيسٽ مان پنهنجي مٽيءَ جي زرخيزي جانچيو." },
-      "crop": { "name": "فصل پيداوار", "description": "فصل، موسم ۽ ايراضيءَ لاءِ پيداوار جو اندازو لڳايو." },
-      "pest": { "name": "جيت مدد", "description": "علامتن مان جيت سڃاڻو ۽ علاج جا قدم حاصل ڪريو." }
+      "soil": {
+        "name": "مٽيءَ جي صحت",
+        "description": "مٽي ٽيسٽ مان پنهنجي مٽيءَ جي زرخيزي جانچيو."
+      },
+      "crop": {
+        "name": "فصل پيداوار",
+        "description": "فصل، موسم ۽ ايراضيءَ لاءِ پيداوار جو اندازو لڳايو."
+      },
+      "pest": {
+        "name": "جيت مدد",
+        "description": "علامتن مان جيت سڃاڻو ۽ علاج جا قدم حاصل ڪريو."
+      }
     }
   },
   "Inventory": {
@@ -511,6 +534,7 @@
   },
   "Chat": {
     "title": "AgriBot",
+    "greeting": "🌿 سلام {name}، مان AgriBot آهيان، توهان جو زرعي مددگار. فصل، مٽي يا زراعت بابت پڇو.",
     "open": "AgriBot چيٽ",
     "close": "چيٽ بند ڪريو",
     "placeholder": "فصلن، مٽي، موسم بابت پڇو…",

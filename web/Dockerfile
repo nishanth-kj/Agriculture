@@ -2,7 +2,7 @@
 
 # Debian Bookworm (glibc) is required by native dependencies such as
 # onnxruntime-node (via @xenova/transformers) and sharp.
-FROM node:22-bookworm-slim AS base
+FROM node:26-trixie-slim AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 

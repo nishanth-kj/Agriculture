@@ -22,7 +22,7 @@ One binary, `agriculture-api`; the first argument picks what it runs.
 
 ```text
 api/
-├── Cargo.toml, build.rs        # build.rs embeds migrations/*.sql; links libpq on Windows (PostgreSQL 16–18)
+├── Cargo.toml, build.rs        # build.rs embeds migrations/*.sql; links libpq on Windows (PostgreSQL 16–19)
 ├── migrations/                 # V0001_init.sql (whole schema); later changes as V0002_<name>.sql …
 ├── tests/                      # HTTP + PostgreSQL integration tests (one throwaway DB per test)
 └── src/

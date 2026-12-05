@@ -1,6 +1,6 @@
 //! One place that reads configuration values from the environment.
 //!
-//! Every `config::*::resolve_*` function goes through [`EnvReader`], so empty values and
+//! All configuration is read through [`EnvReader`], so empty values and
 //! parse errors are handled the same way for every variable.
 
 use std::str::FromStr;

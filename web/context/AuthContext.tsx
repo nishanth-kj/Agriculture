@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { api } from '@/lib/api/apiclient';
+import { apiClient } from '@/lib/api-client';
 import { useRouter } from 'next/navigation';
 import { RegisterPayload } from '@/types';
 import { User, AuthContextType } from '@/types';
@@ -17,10 +17,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
         const initAuth = async () => {
             try {
-                const res = await api('api/auth/me').post();
-                if (res?.data) {
-                    setUser(res.data as User);
-                }
+                setUser(await apiClient.get<User>('/me'));
             } catch {
                 setUser(null);
             } finally {
@@ -32,9 +29,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const login = async (credentials: Record<string, unknown>) => {
         try {
-            const res = await api('api/auth/login', credentials).post();
-            if (res?.data) {
-                const userObj = res.data as User;
+            const res = await apiClient.post<{ user: User }>('/auth/login', credentials);
+            if (res?.user) {
+                const userObj = res.user;
                 setUser(userObj);
                 const rolePath = String(userObj.role || 'dashboard').toLowerCase();
                 router.push(`/dashboard/${rolePath}`);
@@ -46,9 +43,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const register = async (data: RegisterPayload) => {
         try {
-            const res = await api('/api/auth/register', data).post();
-            if (res?.data) {
-                const userObj = res.data as User;
+            const res = await apiClient.post<{ user: User }>('/auth/register', data);
+            if (res?.user) {
+                const userObj = res.user;
                 setUser(userObj);
                 const rolePath = String(userObj.role || 'dashboard').toLowerCase();
                 router.push(`/dashboard/${rolePath}`);
@@ -60,7 +57,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const logout = async () => {
         try {
-            await api('/api/auth/logout').post();
+            await apiClient.post('/auth/logout');
             setUser(null);
             router.push('/login');
         } catch (err) {

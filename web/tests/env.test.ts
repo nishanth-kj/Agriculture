@@ -1,105 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  validateEnv,
-  isEnvValidationSkipped,
-  resetEnvCache,
-  getGeminiApiKey,
-} from '../lib/env.ts';
+import { validateEnv, isEnvValidationSkipped, resetEnvCache } from '../lib/env.ts';
 
-test('validateEnv accepts valid local development configuration', () => {
+test('validateEnv accepts a local development configuration', () => {
   resetEnvCache();
-  const env = validateEnv({
-    NODE_ENV: 'development',
-    DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/agriculture',
-    JWT_SECRET: 'test-dev-' + 'x'.repeat(12),
-    API_URL: 'http://localhost:8000',
-    RUST_API_URL: 'http://localhost:4000',
-  });
-
+  const env = validateEnv({ NODE_ENV: 'development', RUST_API_URL: 'http://localhost:8080' });
   assert.equal(env.NODE_ENV, 'development');
-  assert.equal(env.API_URL, 'http://localhost:8000');
+  assert.equal(env.RUST_API_URL, 'http://localhost:8080');
 });
 
-test('validateEnv fails safely when DATABASE_URL is missing or invalid', () => {
+test('validateEnv requires RUST_API_URL, the only backend', () => {
+  assert.throws(() => validateEnv({ NODE_ENV: 'development' }), /RUST_API_URL/);
   assert.throws(
-    () =>
-      validateEnv({
-        NODE_ENV: 'development',
-        JWT_SECRET: 'test-dev-' + 'x'.repeat(12),
-      }),
-    /DATABASE_URL/
-  );
-
-  assert.throws(
-    () =>
-      validateEnv({
-        NODE_ENV: 'development',
-        DATABASE_URL: 'mysql://localhost/db',
-        JWT_SECRET: 'test-dev-' + 'x'.repeat(12),
-      }),
-    /postgres:\/\//
+    () => validateEnv({ NODE_ENV: 'development', RUST_API_URL: 'api:8080' }),
+    /valid http\(s\) URL/
   );
 });
 
-test('validateEnv rejects weak or placeholder JWT_SECRET in production', () => {
+test('validateEnv rejects a localhost API in production', () => {
   assert.throws(
     () =>
       validateEnv({
         NODE_ENV: 'production',
         APP_ENV: 'production',
-        DATABASE_URL: 'postgresql://user:pass@postgres:5432/agriculture',
-        JWT_SECRET: 'replace_with_a_strong_secret',
-        API_URL: 'http://ai:8000',
+        RUST_API_URL: 'http://localhost:8080',
       }),
-    /placeholder/i
-  );
-
-  assert.throws(
-    () =>
-      validateEnv({
-        NODE_ENV: 'production',
-        APP_ENV: 'staging',
-        DATABASE_URL: 'postgresql://user:pass@postgres:5432/agriculture',
-        JWT_SECRET: 'too-short',
-        API_URL: 'http://ai:8000',
-      }),
-    /at least 32 characters/
+    /localhost/
   );
 });
 
-test('validateEnv accepts strong production configuration', () => {
+test('validateEnv accepts a production configuration', () => {
   const env = validateEnv({
     NODE_ENV: 'production',
     APP_ENV: 'production',
-    DATABASE_URL: 'postgresql://user:pass@postgres:5432/agriculture',
-    JWT_SECRET: 'test-prod-jwt-' + 'x'.repeat(24),
-    API_URL: 'http://ai:8000',
+    RUST_API_URL: 'http://api:8080',
   });
-
   assert.equal(env.APP_ENV, 'production');
+});
+
+test('validateEnv no longer needs DATABASE_URL or JWT_SECRET', () => {
+  const env = validateEnv({ NODE_ENV: 'test', RUST_API_URL: 'http://api:8080' });
+  assert.equal('DATABASE_URL' in env, false);
+  assert.equal('JWT_SECRET' in env, false);
 });
 
 test('isEnvValidationSkipped detects SKIP_ENV_VALIDATION flag', () => {
   assert.equal(isEnvValidationSkipped({ SKIP_ENV_VALIDATION: 'true' }), true);
   assert.equal(isEnvValidationSkipped({ SKIP_ENV_VALIDATION: '1' }), true);
   assert.equal(isEnvValidationSkipped({}), false);
-});
-
-test('getGeminiApiKey rejects missing or placeholder key', () => {
-  const prev = process.env.GEMINI_API_KEY;
-  try {
-    process.env.GEMINI_API_KEY = 'replace_with_gemini_key';
-    assert.throws(() => getGeminiApiKey(), /GEMINI_API_KEY/);
-
-    const sampleKey = 'test-gemini-' + 'x'.repeat(24);
-    process.env.GEMINI_API_KEY = sampleKey;
-    assert.equal(getGeminiApiKey(), sampleKey);
-  } finally {
-    if (prev === undefined) {
-      delete process.env.GEMINI_API_KEY;
-    } else {
-      process.env.GEMINI_API_KEY = prev;
-    }
-  }
 });

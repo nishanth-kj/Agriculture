@@ -40,12 +40,12 @@ import {
 } from "@/components/ui/card";
 
 import { DataTable, Column } from "@/components/common/DataTable/DataTable";
-import { api, STATUS, PaginationModel } from "@/lib";
+import { STATUS, PaginationModel } from "@/lib";
+import { apiClient, type Page } from "@/lib/api-client";
 import { 
   WorkerItem, 
   WorkerApiItem, 
   WorkerFormData, 
-  ApiResponsePayload,
   Pagination 
 } from "@/types";
 import { StatusBadge } from "@/components/common/StatusBadge/StatusBadge";
@@ -74,12 +74,24 @@ export default function WorkersView() {
   const fetchWorkers = useCallback(async (page?: number, size?: number, sortOrder?: string, sortBy?: string) => {
     setLoading(true);
     try {
-      const resp = await api("api/admin/workers", {
-        page: page ?? pagination.page,
-        size: size ?? pagination.size,
-        sortOrder: sortOrder ?? pagination.sortOrder,
-        sortBy: sortBy ?? pagination.sortBy,
-      }).post() as ApiResponsePayload<{ items: WorkerApiItem[], pagination: Pagination }>;
+      const pageNumber = page ?? pagination.page;
+      const pageSize = size ?? pagination.size;
+      void sortOrder;
+      void sortBy;
+      const raw = await apiClient.get<Page<WorkerApiItem>>(
+        `/admin/workers?limit=${pageSize}&offset=${(pageNumber - 1) * pageSize}`,
+      );
+      const resp = {
+        data: {
+          items: raw.items,
+          pagination: {
+            page: pageNumber,
+            size: raw.limit,
+            total: raw.total,
+            totalPages: Math.ceil(raw.total / raw.limit),
+          } as Pagination,
+        },
+      };
 
       if (!resp.data?.items) {
         setData([]);
@@ -128,14 +140,14 @@ export default function WorkersView() {
 
     setIsSaving(true);
     try {
-      await api("api/admin/workers", {
+      await apiClient.post("/admin/workers", {
         name: formData.name,
         email: formData.email || undefined,
         username: formData.username,
         password: formData.password,
         farm: formData.farm,
         role: formData.role || "General Worker",
-      }).post();
+      });
 
       toast.success("Worker deployed");
       setRefreshKey(prev => prev + 1);
@@ -161,10 +173,7 @@ export default function WorkersView() {
 
   const handleDelete = async (id: string) => {
     try {
-      await api("api/admin/workers", {
-        id: parseInt(id),
-        status: STATUS.INACTIVE.code,
-      }).post();
+      await apiClient.delete(`/admin/workers/${parseInt(id)}`);
 
       toast.success("Worker deactivated");
       setRefreshKey(prev => prev + 1);

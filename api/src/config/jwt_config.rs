@@ -22,16 +22,6 @@ pub fn resolve_jwt_secret(env: &EnvReader) -> Result<SecretString, ConfigError> 
     Ok(secret)
 }
 
-/// `JWT_TTL_SECONDS`, default [`JWT_TTL_SECONDS`].
-pub fn resolve_jwt_ttl_seconds(env: &EnvReader) -> Result<i64, ConfigError> {
-    env.parse_or("JWT_TTL_SECONDS", JWT_TTL_SECONDS)
-}
-
-/// `COOKIE_SECURE`, default [`COOKIE_SECURE`].
-pub fn resolve_cookie_secure(env: &EnvReader) -> Result<bool, ConfigError> {
-    env.parse_or("COOKIE_SECURE", COOKIE_SECURE)
-}
-
 /// `PASSWORD_HASH_ALGORITHM` (`argon2id` or `bcrypt`), default [`PASSWORD_HASH_ALGORITHM`].
 pub fn resolve_password_algorithm(env: &EnvReader) -> Result<PasswordAlgorithm, ConfigError> {
     match env.optional("PASSWORD_HASH_ALGORITHM") {
@@ -41,9 +31,4 @@ pub fn resolve_password_algorithm(env: &EnvReader) -> Result<PasswordAlgorithm, 
             value,
         }),
     }
-}
-
-/// `LOGIN_RATE_PER_MINUTE`, default [`LOGIN_RATE_PER_MINUTE`].
-pub fn resolve_login_rate_per_minute(env: &EnvReader) -> Result<u32, ConfigError> {
-    env.parse_or("LOGIN_RATE_PER_MINUTE", LOGIN_RATE_PER_MINUTE)
 }

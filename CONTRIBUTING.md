@@ -15,10 +15,23 @@ AGRI-<issue number>-[<section>-]<what it is>
 
 Examples: `AGRI-43-web-typed-api-contract`, `AGRI-46-ci-docker-backups`, `AGRI-49-farmer-roadmap`.
 
-Issue branches merge into their epic branch (for example `epic/34-platform-modernization`);
-the epic branch merges into `main`.
+Merge flow:
+
+```
+AGRI-<issue>-<section>-<what>  ->  AGRI-v<X.Y.Z>  ->  main
+```
+
+- Issue branches merge into the version branch of the release they ship in (for example
+  `AGRI-v0.2.0`). There are no epic branches; an epic is tracked by its GitHub issue.
+- When the release is ready, the version branch merges into `main` and `vX.Y.Z` is tagged there
+  ([docs/release.md](docs/release.md)).
 
 ## Pull requests
+
+Templates live in [.github/PULL_REQUEST_TEMPLATE](.github/PULL_REQUEST_TEMPLATE):
+`feature.md`, `bugfix.md` and `release.md` (version branch → `main`). Pick one from the
+template menu when opening a PR, or add `?template=feature.md` (or `bugfix.md`,
+`release.md`) to the compare URL.
 
 Start the PR description with the branch's issue key and a closing reference, for example:
 

@@ -8,9 +8,11 @@ pub mod insight_service;
 pub mod inventory_service;
 pub mod job_executor_service;
 pub mod job_service;
+pub mod market_price_service;
 pub mod notification_service;
 pub mod reference_service;
 pub mod schedule_service;
+pub mod seed_service;
 pub mod worker_service;
 
 pub mod r#impl;
@@ -25,9 +27,11 @@ pub use insight_service::*;
 pub use inventory_service::*;
 pub use job_executor_service::*;
 pub use job_service::*;
+pub use market_price_service::*;
 pub use notification_service::*;
 pub use reference_service::*;
 pub use schedule_service::*;
+pub use seed_service::*;
 pub use worker_service::*;
 
 pub use r#impl::*;

@@ -1,18 +1,15 @@
 /**
  * Client-safe Library barrel
- * ⚠️  Do NOT add server-only modules here (drizzle, auth, cors, llm-engine, api/response).
- *     Those live in @/lib/server and are only imported by API routes / services.
+ * Everything here is client-safe: the web app has no server-side data access.
  */
 
-// Client-side API helpers
-export * from "@/lib/api/api";
-export * from "@/lib/api/apiclient";
+// API client (Rust API, /api/v1)
+export * from "@/lib/api-client";
 
 // Shared constants (pure data — no Node.js APIs)
 export * from "@/lib/constants/auth";
 export * from "@/lib/constants/crops";
 export * from "@/lib/constants/crop-suggestions";
-export * from "@/lib/constants/external-api";
 export * from "@/lib/constants/growth-stages";
 export * from "@/lib/constants/http";
 export * from "@/lib/constants/role";

@@ -29,11 +29,12 @@ use agriculture_api::controllers::metrics_controller::count_responses;
 use agriculture_api::controllers::{configure_app, AppStartTime};
 use agriculture_api::services::admin_service::AdminServiceTrait;
 use agriculture_api::services::worker_service::WorkerServiceTrait;
+use agriculture_api::services::SeedServiceTrait;
 use agriculture_api::services::{
     AdminServiceImpl, AiServiceImpl, AuditServiceImpl, AuthServiceImpl, FarmServiceImpl,
     HealthServiceImpl, InsightServiceImpl, InventoryServiceImpl, JobExecutorServiceImpl,
-    JobServiceImpl, NotificationServiceImpl, ReferenceServiceImpl, ScheduleServiceImpl,
-    WorkerServiceImpl,
+    JobServiceImpl, MarketPriceServiceImpl, NotificationServiceImpl, ReferenceServiceImpl,
+    ScheduleServiceImpl, SeedServiceImpl, WorkerServiceImpl,
 };
 use agriculture_api::utils::db::{create_pool, DbPool};
 use agriculture_api::utils::run_migrations;
@@ -42,6 +43,11 @@ use agriculture_api::utils::telemetry::{init_tracing, log_requests};
 use agriculture_api::utils::EnvReader;
 
 fn main() -> ExitCode {
+    // Container healthcheck: needs no configuration or database, only the local port.
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        return healthcheck();
+    }
+
     init_tracing();
 
     let config = match AppConfig::from_env() {
@@ -59,13 +65,34 @@ fn main() -> ExitCode {
         Some("worker") => tokio_runtime().block_on(worker(pool, config)),
         Some("migrate") => migrate(&pool),
         Some("create-admin") => tokio_runtime().block_on(create_admin(pool, config, &args[1..])),
+        Some("seed") => tokio_runtime().block_on(seed(pool, config)),
         Some(other) => {
             error!(
                 command = other,
-                "unknown command (expected: serve, worker, migrate, create-admin)"
+                "unknown command (expected: serve, worker, migrate, seed, create-admin, healthcheck)"
             );
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Exits 0 when `GET /health/live` on this container answers 200 (used by Docker, so the
+/// runtime image needs no curl).
+fn healthcheck() -> ExitCode {
+    let port = std::env::var("PORT").unwrap_or_else(|_| agriculture_api::config::PORT.to_string());
+    let url = format!("http://127.0.0.1:{port}/health/live");
+    let ok = tokio_runtime().block_on(async {
+        reqwest::Client::new()
+            .get(&url)
+            .timeout(std::time::Duration::from_secs(3))
+            .send()
+            .await
+            .is_ok_and(|r| r.status().is_success())
+    });
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 
@@ -113,6 +140,17 @@ async fn serve(pool: DbPool, config: AppConfig) -> ExitCode {
         }
     }
 
+    // Demo data (SEED=true; local development only).
+    if config.seed {
+        if let Err(e) = SeedServiceImpl::new(pool.clone(), config.clone())
+            .run()
+            .await
+        {
+            error!(error = %e, "seeding failed");
+            return ExitCode::FAILURE;
+        }
+    }
+
     // 2. Services
     let executor = Arc::new(JobExecutorServiceImpl::new(Arc::new(AiServiceImpl::new(
         &config.ai_service_url,
@@ -120,6 +158,8 @@ async fn serve(pool: DbPool, config: AppConfig) -> ExitCode {
     ))));
     let health_service = web::Data::new(HealthServiceImpl::new(pool.clone()));
     let reference_service = web::Data::new(ReferenceServiceImpl::new());
+    let market_price_service =
+        web::Data::new(MarketPriceServiceImpl::new(config.data_gov_api_key.clone()));
     let auth_service = web::Data::new(AuthServiceImpl::new(pool.clone(), &config));
     let farm_service = web::Data::new(FarmServiceImpl::new(pool.clone()));
     let inventory_service = web::Data::new(InventoryServiceImpl::new(pool.clone()));
@@ -153,6 +193,7 @@ async fn serve(pool: DbPool, config: AppConfig) -> ExitCode {
             .app_data(config_data.clone())
             .app_data(health_service.clone())
             .app_data(reference_service.clone())
+            .app_data(market_price_service.clone())
             .app_data(auth_service.clone())
             .app_data(farm_service.clone())
             .app_data(inventory_service.clone())
@@ -242,6 +283,20 @@ async fn worker(pool: DbPool, config: AppConfig) -> ExitCode {
     }
     info!("worker stopped");
     ExitCode::SUCCESS
+}
+
+/// `agriculture-api seed`: applies migrations, then creates the SEED_* demo data.
+async fn seed(pool: DbPool, config: AppConfig) -> ExitCode {
+    if migrate(&pool) != ExitCode::SUCCESS {
+        return ExitCode::FAILURE;
+    }
+    match SeedServiceImpl::new(pool, config).run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            error!(error = %e, "seeding failed");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 async fn create_admin(pool: DbPool, config: AppConfig, args: &[String]) -> ExitCode {

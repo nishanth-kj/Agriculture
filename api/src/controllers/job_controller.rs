@@ -3,12 +3,12 @@ use actix_web::{web, HttpRequest, HttpResponse};
 use tracing_actix_web::RequestId;
 use uuid::Uuid;
 
-use crate::controllers::auth_controller::rid;
 use crate::exceptions::AppException;
 use crate::models::{ApiErrorResponse, ApiResponse};
 use crate::models::{CreateJobRequest, JobDto, JobTypeDto, ListJobsQuery, WaitQuery};
 use crate::services::JobServiceImpl;
 use crate::utils::job_types::JOB_TYPES;
+use crate::utils::rid;
 use crate::utils::AuthUser;
 use crate::utils::Page;
 

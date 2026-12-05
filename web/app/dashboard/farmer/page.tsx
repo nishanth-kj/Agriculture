@@ -1,6 +1,6 @@
 "use client";
 
-import { api, ROLE } from "@/lib";
+import { ROLE } from "@/lib";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -17,6 +17,16 @@ import {
   Users,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/common/Dashboard/DashboardLayout";
+import { apiClient } from "@/lib/api-client";
+import type { FarmDashboardDto, MeDto } from "@/lib/api-schema";
+
+/** The farm this view works on: the first farm the user owns or manages (from /me). */
+async function currentFarmId(): Promise<number> {
+  const me = await apiClient.get<MeDto>("/me");
+  const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
+  if (!farm) throw new Error("You are not a member of any farm yet");
+  return farm.farm_id;
+}
 
 // Import Farmer sections individually
 import {
@@ -65,10 +75,15 @@ export default function FarmerDashboardPage() {
 
   const fetchStats = useCallback(async () => {
     try {
-      const res = await api("/api/farmer/dashboard").post();
-      if (res?.data) {
-        setStats(res.data as FarmerDashboardProps["stats"]);
-      }
+      const farmId = await currentFarmId();
+      const d = await apiClient.get<FarmDashboardDto>(`/farms/${farmId}/dashboard`);
+      setStats({
+        revenue: Number(d.inventory_revenue),
+        cost: Number(d.inventory_cost),
+        profit: Number(d.inventory_profit),
+        inventoryCount: d.inventory_items,
+        labourCount: Math.max(d.members - 1, 0),
+      } as FarmerDashboardProps["stats"]);
     } catch (err) {
       console.error("Farmer stats error:", err);
       setStats({
@@ -107,12 +122,8 @@ export default function FarmerDashboardPage() {
 
   const fetchPrices = useCallback(async () => {
     try {
-      // Key stays server-side; see app/api/market-prices/route.ts (SEC-04).
-      const res = await fetch("/api/market-prices");
-      if (!res.ok) return;
-      const data: { records: MarketPriceEntry[] } = await res.json();
-      const prices: MarketPriceEntry[] = data.records;
-      setMarketPrices(prices);
+      // The data.gov.in key stays in the Rust API (GET /reference/market-prices).
+      setMarketPrices(await apiClient.get<MarketPriceEntry[]>("/reference/market-prices"));
     } catch {
       console.error("Failed to fetch price data");
     }

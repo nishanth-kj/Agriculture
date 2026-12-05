@@ -4,7 +4,7 @@ import { verifyToken } from './lib/auth';
 const protectedRoutes = ['/dashboard', '/profile', '/stocks'];
 const authRoutes = ['/login', '/signup'];
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
     const token = req.cookies.get('token')?.value;
     const { pathname } = req.nextUrl;
 

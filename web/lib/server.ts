@@ -20,5 +20,3 @@ export * from "@/lib/drizzle";
 export * from "@/lib/exception/api-exception";
 export * from "@/lib/exception/error-exception";
 
-// LLM engine (Xenova/transformers — server only)
-export * from "@/lib/llm-engine";

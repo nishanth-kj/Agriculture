@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-# Debian Bookworm (glibc) is required by native dependencies such as
-# onnxruntime-node (via @xenova/transformers) and sharp.
+# Debian (glibc) is required by native dependencies such as sharp.
 FROM node:26-trixie-slim AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1

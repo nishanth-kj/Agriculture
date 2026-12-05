@@ -1,6 +1,6 @@
 /**
  * Client-safe Library barrel
- * ⚠️  Do NOT add server-only modules here (drizzle, auth, cors, llm-engine, api/response).
+ * ⚠️  Do NOT add server-only modules here (drizzle, auth, cors, api/response).
  *     Those live in @/lib/server and are only imported by API routes / services.
  */
 

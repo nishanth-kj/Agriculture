@@ -99,7 +99,7 @@ Stack: Next.js ^15.5, React 18, Tailwind, shadcn/Radix + NextUI + MUI (three UI 
 
 `/`, `/about`, `/contact`, `/contribution`, `/docs`, `/login`, `/signup`, `/profile`,
 `/dashboard` (role redirect), `/dashboard/farmer`, `/dashboard/worker`, `/dashboard/admin`, `/debug-env`.
-Protected by cookie presence in [web/middleware.ts](../../web/middleware.ts) (`/dashboard`, `/profile`, `/stocks`).
+Protected by cookie presence in [web/proxy.ts](../../web/proxy.ts) (`/dashboard`, `/profile`, `/stocks`).
 
 ### 3.2 Route handlers (Next.js acting as backend)
 

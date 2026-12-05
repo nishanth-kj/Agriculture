@@ -18,12 +18,12 @@ const createEnvSchema = (isStrictProd: boolean) =>
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     APP_ENV: z.enum(['local', 'development', 'staging', 'production', 'test']).optional(),
     DATABASE_URL: z
-      .string({ required_error: 'DATABASE_URL is required' })
+      .string({ error: 'DATABASE_URL is required' })
       .trim()
       .min(1, 'DATABASE_URL must not be empty')
       .refine(isPostgresUrl, 'DATABASE_URL must start with postgres:// or postgresql://'),
     JWT_SECRET: z
-      .string({ required_error: 'JWT_SECRET is required' })
+      .string({ error: 'JWT_SECRET is required' })
       .trim()
       .min(
         isStrictProd ? 32 : 16,

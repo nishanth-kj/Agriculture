@@ -4,8 +4,8 @@
 
 | Service | Image / command | Scale | Needs |
 | --- | --- | --- | --- |
-| api | `ghcr.io/<owner>/agriculture-api` → `/app/agriculture-api` | ≥ 2 replicas behind a load balancer | PostgreSQL, ai |
-| worker | same image → `/app/agriculture-api worker` | 1+ (each runs workers, sweeper and scheduler; scheduler is safe with many) | PostgreSQL, ai |
+| api | `ghcr.io/<owner>/agriculture-api` → `agriculture-api` | ≥ 2 replicas behind a load balancer | PostgreSQL, ai |
+| worker | same image → `agriculture-api worker` | 1+ (each runs workers, sweeper and scheduler; scheduler is safe with many) | PostgreSQL, ai |
 | ai | `ghcr.io/<owner>/agriculture-ai` | 1+ on the **private** network | Gemini key |
 | web | `ghcr.io/<owner>/agriculture-web` | 1+ | api (and PostgreSQL until P10) |
 | PostgreSQL | managed or host install (16+) | primary + backups | — |

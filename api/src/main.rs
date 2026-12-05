@@ -42,6 +42,11 @@ use agriculture_api::utils::telemetry::{init_tracing, log_requests};
 use agriculture_api::utils::EnvReader;
 
 fn main() -> ExitCode {
+    // Container healthcheck: needs no configuration or database, only the local port.
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        return healthcheck();
+    }
+
     init_tracing();
 
     let config = match AppConfig::from_env() {
@@ -62,10 +67,30 @@ fn main() -> ExitCode {
         Some(other) => {
             error!(
                 command = other,
-                "unknown command (expected: serve, worker, migrate, create-admin)"
+                "unknown command (expected: serve, worker, migrate, create-admin, healthcheck)"
             );
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Exits 0 when `GET /health/live` on this container answers 200 (used by Docker, so the
+/// runtime image needs no curl).
+fn healthcheck() -> ExitCode {
+    let port = std::env::var("PORT").unwrap_or_else(|_| agriculture_api::config::PORT.to_string());
+    let url = format!("http://127.0.0.1:{port}/health/live");
+    let ok = tokio_runtime().block_on(async {
+        reqwest::Client::new()
+            .get(&url)
+            .timeout(std::time::Duration::from_secs(3))
+            .send()
+            .await
+            .is_ok_and(|r| r.status().is_success())
+    });
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 

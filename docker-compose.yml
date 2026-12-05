@@ -35,15 +35,13 @@ services:
       <<: *rust-env
       PORT: 8080
       RUN_MIGRATIONS: "true"
-      CORS_ALLOWED_ORIGINS: ${FRONTEND_URL:-http://localhost:3000}
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
       # Plain http on localhost; production keeps the default (true).
       COOKIE_SECURE: "false"
-      # Keep bcrypt while the legacy Next.js login still verifies passwords (ADR-0002).
-      PASSWORD_HASH_ALGORITHM: ${PASSWORD_HASH_ALGORITHM:-bcrypt}
       # data.gov.in key for GET /api/v1/reference/market-prices (optional; 503 without it).
       DATA_GOV_API_KEY: ${DATA_GOV_API_KEY:-}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      test: ["CMD", "agriculture-api", "healthcheck"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -56,7 +54,7 @@ services:
     build:
       context: ./api
     restart: unless-stopped
-    command: ["/app/agriculture-api", "worker"]
+    command: ["agriculture-api", "worker"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -82,7 +80,7 @@ services:
       DEBUG: "false"
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?set AI_SERVICE_TOKEN in .env}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-your-gemini-key}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ALLOWED_HOSTS: localhost,127.0.0.1,ai
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,os; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\",\"8000\")}/internal/v1/health/', timeout=4)"]

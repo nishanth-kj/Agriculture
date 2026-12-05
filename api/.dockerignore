@@ -1,6 +1,0 @@
-target/
-.git/
-.env
-.env.*
-!.env.example
-*.pdb

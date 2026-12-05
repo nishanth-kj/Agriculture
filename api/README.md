@@ -48,7 +48,7 @@ api/
 
 ```bash
 cp .env.example .env          # DATABASE_URL, JWT_SECRET, AI_SERVICE_TOKEN (see comments)
-cargo run                     # http://localhost:4000, applies migrations
+cargo run                     # http://localhost:8080, applies migrations
 cargo run -- worker           # job workers + scheduler
 ```
 

@@ -11,7 +11,7 @@ This guide explains the concepts you need before reading the reference. The Djan
 service is internal only ([contracts/ai-internal-v1.md](contracts/ai-internal-v1.md));
 its old public routes still work during the migration but are not part of this API.
 
-Base URL in local development: `http://localhost:4000`.
+Base URL in local development: `http://localhost:8080`.
 
 ## Conventions
 
@@ -105,7 +105,7 @@ Idempotency-Key: 6f1c...           (optional but recommended)
 ## Examples
 
 ```bash
-API=http://localhost:4000/api/v1
+API=http://localhost:8080/api/v1
 TOKEN=$(curl -s $API/auth/login -H 'content-type: application/json' \
   -d '{"identifier":"asha@example.com","password":"..."}' | jq -r .data.token)
 FARM=$(curl -s $API/me -H "authorization: Bearer $TOKEN" | jq '.data.farms[0].farm_id')

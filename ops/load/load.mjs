@@ -3,10 +3,10 @@
 // read/write mix with N concurrent virtual users for D seconds and reports throughput,
 // latency percentiles and errors. Fails (exit 1) if p95 or the error rate exceed budgets.
 //
-//   node ops/load/load.mjs [baseUrl=http://localhost:4000] [vus=20] [seconds=20]
+//   node ops/load/load.mjs [baseUrl=http://localhost:8080] [vus=20] [seconds=20]
 //   P95_BUDGET_MS=300 ERROR_BUDGET=0.01 node ops/load/load.mjs ...
 
-const [base = "http://localhost:4000", vusArg = "20", secondsArg = "20"] = process.argv.slice(2);
+const [base = "http://localhost:8080", vusArg = "20", secondsArg = "20"] = process.argv.slice(2);
 const VUS = Number(vusArg);
 const SECONDS = Number(secondsArg);
 const P95_BUDGET = Number(process.env.P95_BUDGET_MS ?? 300);

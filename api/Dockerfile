@@ -52,10 +52,10 @@ COPY --from=builder /usr/src/api/target/release/agriculture-api /app/agriculture
 
 USER agri
 
-ENV PORT=4000 \
+ENV PORT=8080 \
     RUST_LOG=info
 
-EXPOSE 4000
+EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
     CMD curl -fsS http://localhost:${PORT}/health/live || exit 1

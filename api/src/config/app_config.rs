@@ -5,7 +5,7 @@ pub const APP_NAME: &str = "Agriculture API";
 pub const API_VERSION_PREFIX: &str = "/api/v1";
 pub const SHUTDOWN_TIMEOUT_SECONDS: u64 = 30;
 
-pub const PORT: u16 = 4000;
+pub const PORT: u16 = 8080;
 pub const RUN_MIGRATIONS: bool = true;
 pub const CORS_ALLOWED_ORIGINS: &str = "http://localhost:3000";
 

@@ -41,7 +41,7 @@ docker compose up --build
 ```
 
 - Web: <http://localhost:3000>
-- API: <http://localhost:4000>; Swagger UI at `/api/v1/docs`, readiness at `/health/ready`
+- API: <http://localhost:8080>; Swagger UI at `/api/v1/docs`, readiness at `/health/ready`
 - AI service: <http://localhost:8000>; `/internal/v1/*` requires the service token
 
 ### Option 2: Run each service
@@ -49,7 +49,7 @@ docker compose up --build
 ```bash
 # Rust API + worker (see api/README.md)
 cd api && cp .env.example .env   # set DATABASE_URL, JWT_SECRET, AI_SERVICE_TOKEN
-cargo run                         # API on :4000, applies migrations
+cargo run                         # API on :8080, applies migrations
 cargo run -- worker                # job workers + scheduler
 ADMIN_PASSWORD='...' cargo run -- create-admin admin
 
@@ -58,7 +58,7 @@ cd ai && cp .env.example .env     # set AI_SERVICE_TOKEN (same value), GEMINI_AP
 uv sync && python manage.py runserver
 
 # Web
-cd web && cp .env.example .env.local   # set RUST_API_URL=http://localhost:4000
+cd web && cp .env.example .env.local   # set RUST_API_URL=http://localhost:8080
 npm install && npm run dev
 ```
 

@@ -227,8 +227,7 @@ jobs:
   security:
     name: Dependency audit
     runs-on: ubuntu-latest
-    # Report-only until the existing advisory baseline is triaged (#45); then remove.
-    continue-on-error: true
+    # Blocking: the advisory baseline was triaged in #45 (all fixed, nothing ignored).
     steps:
       - uses: actions/checkout@v7
       - name: Rust advisories (cargo-audit)
@@ -242,4 +241,4 @@ jobs:
         run: |
           pip install uv pip-audit
           uv export --frozen --no-hashes --no-emit-project > requirements.lock.txt
-          pip-audit -r requirements.lock.txt --disable-pip
+          pip-audit -r requirements.lock.txt --disable-pip --no-deps

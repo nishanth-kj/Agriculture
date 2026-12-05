@@ -23,7 +23,7 @@ fi
 pg_restore --no-owner --no-privileges --exit-on-error --dbname="$TARGET_URL" "$FILE"
 
 # Verification: migrations recorded, core tables present, row counts printed for review.
-psql "$TARGET_URL" -v ON_ERROR_STOP=1 -Atc "select 'migrations', count(*) from __diesel_schema_migrations"
+psql "$TARGET_URL" -v ON_ERROR_STOP=1 -Atc "select 'migrations', count(*) from schema_migrations"
 for t in '"user"' farms stock soil_data jobs schedules audit_logs; do
   psql "$TARGET_URL" -v ON_ERROR_STOP=1 -Atc "select '$t', count(*) from $t"
 done

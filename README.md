@@ -1,73 +1,91 @@
+<!-- markdownlint-disable MD033 MD041 -->
+<div align="center">
+
+<img src="docs/assets/logo.svg" alt="AgriTech Logo" width="112" height="112" />
+
 # AgriTech
 
-An agriculture platform for smallholder farmers: farm inventory, soil analysis, crop
-advice, pest diagnosis and reminders, on the web and Android.
+<p>Farm management and decision support for smallholder farmers: inventory, soil analysis,<br />
+crop and yield advice, pest diagnosis and reminders, on the web and Android.</p>
 
-| Component | Path | Stack | Role |
-| --- | --- | --- | --- |
-| Public API | [`api/`](api) | Rust, Actix Web, Diesel | The only public backend: `/api/v1`, auth, farm roles, jobs, scheduler |
-| Worker | [`api/`](api) (`agriculture-api worker`) | Rust | Job queue workers, lease sweeper, scheduler |
-| AI service | [`ai/`](ai) | Django | Internal inference (`/internal/v1`, service-token auth) |
-| Web | [`web/`](web) | Next.js | UI; proxies to the Rust API when `RUST_API_URL` is set |
-| Android | [`mobile/android`](mobile/android) | Java | WebView UI plus a native API client with an offline outbox |
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/API-Rust%20%2F%20Actix%20Web-orange?logo=rust)](api)
+[![PostgreSQL](https://img.shields.io/badge/DB-PostgreSQL-336791?logo=postgresql)](api/migrations)
+[![Next.js](https://img.shields.io/badge/Web-Next.js%2016-black?logo=next.js)](web)
+[![Django](https://img.shields.io/badge/AI-Django%205.2-092E20?logo=django)](ai)
+[![Android](https://img.shields.io/badge/Mobile-Android-3DDC84?logo=android)](mobile/android)
+
+<br />
+
+[Architecture](#architecture) • [Quick Start](#quick-start) • [Tests](#tests) • [Documentation](#documentation) • [Contributing](CONTRIBUTING.md)
+
+---
+
+</div>
+<!-- markdownlint-restore -->
+
+## Architecture
+
+The Rust API is the heart of the platform: it owns the one PostgreSQL database, every
+create/read/update/delete, authentication and the job queue. The web and Android apps
+only call it; the AI service is internal and only the API calls it.
+
+| Part | Path | Stack | Role |
+| :--- | :--- | :--- | :--- |
+| API | [`api`](api) | Rust, Actix Web, Diesel | `/api/v1`, auth and farm roles, jobs, scheduler, migrations |
+| Worker | [`api`](api) (`agriculture-api worker`) | Rust | Job workers, lease sweeper, scheduler |
+| AI service | [`ai`](ai) | Django, scikit-learn, TensorFlow | Internal inference (`/internal/v1`, service token) |
+| Web | [`web`](web) | Next.js, React | UI only; `/api/v1/*` is forwarded to the API |
+| Android | [`mobile/android`](mobile/android) | Java | App with a native API client and offline outbox |
 | Database | — | PostgreSQL | Data **and** job queue (no Redis) |
 
-The architecture, decisions and migration plan are in [docs/architecture](docs/architecture).
+| Service | Local URL |
+| :--- | :--- |
+| Web | <http://localhost:3000> |
+| API | <http://localhost:8080> (Swagger UI: `/api/v1/docs`, readiness: `/health/ready`) |
+| AI service | <http://localhost:8000> (internal) |
 
-## Quick start
+Design decisions and plans: [docs/architecture](docs/architecture).
 
-### PostgreSQL (once)
+## Quick Start
 
-Use the PostgreSQL installed on your machine (not a container):
-
-```bash
-psql -U postgres -c "create database agriculture"
-```
-
-### Option 1: Docker Compose
-
-Create a root `.env` file:
-
-```env
-DB_PASS=<your postgres password>
-JWT_SECRET=<32+ random characters>
-AI_SERVICE_TOKEN=<random token>
-```
-
-Then:
+Create the database once in the PostgreSQL installed on your machine:
 
 ```bash
-docker compose up --build
+createdb -U postgres agriculture
 ```
 
-- Web: <http://localhost:3000>
-- API: <http://localhost:8080>; Swagger UI at `/api/v1/docs`, readiness at `/health/ready`
-- AI service: <http://localhost:8000>; `/internal/v1/*` requires the service token
-
-### Option 2: Run each service
+### Run each service
 
 ```bash
-# Rust API + worker (see api/README.md)
-cd api && cp .env.example .env   # set DATABASE_URL, JWT_SECRET, AI_SERVICE_TOKEN
-cargo run                         # API on :8080, applies migrations
-cargo run -- worker                # job workers + scheduler
-cargo run -- seed                  # demo admin + farmer from the SEED_* values in api/.env
+# API (applies migrations; SEED=true in .env creates the demo admin and farmer)
+cd api && cp .env.example .env    # set DATABASE_URL and JWT_SECRET
+cargo run                         # http://localhost:8080
+cargo run -- worker               # job workers + scheduler (second terminal)
 
-# Django AI service
-cd ai && cp .env.example .env     # set AI_SERVICE_TOKEN (same value), GEMINI_API_KEY
-uv sync && python manage.py runserver
+# AI service
+cd ai && cp .env.example .env     # same AI_SERVICE_TOKEN as api/.env; GEMINI_API_KEY for LLM tasks
+uv sync && uv run python manage.py runserver
 
 # Web
-cd web && cp .env.example .env.local   # set RUST_API_URL=http://localhost:8080
-npm install && npm run dev
+cd web && cp .env.example .env.local
+npm install && npm run dev        # http://localhost:3000
 ```
 
-`npm install` no longer touches the database. Migrations are owned by the Rust API.
+Demo accounts (local only, from `api/src/config/seed_config.rs`): `admin` / `Admin@12345`
+and `farmer` / `Farmer@12345`.
+
+### Docker Compose
+
+```bash
+cp .env.example .env              # set the secrets
+docker compose up --build
+```
 
 ## Tests
 
 ```bash
-cd api && cargo test                              # set TEST_DATABASE_URL for the PostgreSQL suites
+cd api && cargo test                      # integration suites need TEST_DATABASE_URL
 cd ai  && python manage.py test internal
 cd web && npm test
 cd mobile/android && ./gradlew testDebugUnitTest
@@ -76,21 +94,22 @@ cd mobile/android && ./gradlew testDebugUnitTest
 ## Documentation
 
 | Topic | Document |
-| --- | --- |
+| :--- | :--- |
 | API guide (auth, farms, jobs, errors) | [docs/api.md](docs/api.md) |
 | Architecture, ADRs, issue status | [docs/architecture](docs/architecture) |
 | AI models and limitations | [docs/ai-models.md](docs/ai-models.md) |
 | Internal AI contract | [docs/contracts/ai-internal-v1.md](docs/contracts/ai-internal-v1.md) |
-| Deploy, incidents, backups, secrets | [docs/runbooks](docs/runbooks) |
+| Deploy, incidents, secrets | [docs/runbooks](docs/runbooks) |
 | Release process | [docs/release.md](docs/release.md), [CHANGELOG.md](CHANGELOG.md) |
-| Roadmap | [docs/roadmap.md](docs/roadmap.md) |
 | Farmer guide | [docs/farmer-guide.md](docs/farmer-guide.md) |
-| Local setup details | [docs/installation.md](docs/installation.md) |
+| Local setup | [docs/installation.md](docs/installation.md) |
+| Branches and pull requests | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Security
 
-- Never commit secrets. Every service reads them from the environment; see each
-  `.env.example`.
-- Report vulnerabilities privately to the maintainers rather than in public issues.
-- The data.gov.in key used to ship to browsers and must be rotated. See
-  [docs/runbooks/secrets.md](docs/runbooks/secrets.md).
+- Secrets live only in environment variables; see each `.env.example`. Never commit them.
+- Report vulnerabilities privately to the maintainers, not in public issues.
+
+## License
+
+[MIT](LICENSE)

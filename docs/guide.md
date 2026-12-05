@@ -17,7 +17,8 @@ AgriTech is an AI-powered agriculture platform with three modules:
 | Public API | `api/` | Rust, Actix Web 4, Diesel, PostgreSQL |
 | AI/ML service | `ai/` | Django 5.2 LTS, Django REST Framework, Python 3.12 |
 | Web Dashboard | `web/` | Next.js 15, React 18, TypeScript |
-| Mobile App | `mobile/` | Android (Kotlin/Java, Gradle) |
+| Android App | `android/` | Android (Java, Gradle) |
+| iOS App | `ios/` | Not started |
 
 ### Capabilities
 

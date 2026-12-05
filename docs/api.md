@@ -126,7 +126,7 @@ const job = await apiClient.post<JobDto>("/jobs?wait=true", { job_type: "soil_fe
 ```
 
 Android: `com.example.agriculture.api.AgriApiClient` plus `OfflineQueue`. See
-[mobile/android](../mobile/android).
+[android](../android).
 
 ## Operational endpoints
 

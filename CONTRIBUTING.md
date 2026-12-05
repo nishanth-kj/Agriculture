@@ -9,7 +9,7 @@ AGRI-<issue number>-[<section>-]<what it is>
 ```
 
 - `<issue number>`: the issue the branch closes, e.g. `43`.
-- `<section>`: the part of the repo the change is in (`api`, `web`, `ai`, `mobile`, `ci`, `docs`);
+- `<section>`: the part of the repo the change is in (`api`, `web`, `ai`, `android`, `ios`, `ci`, `docs`);
   leave it out only when the change spans several parts.
 - `<what it is>`: a short kebab-case summary, e.g. `typed-api-contract`.
 

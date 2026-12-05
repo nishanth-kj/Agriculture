@@ -13,7 +13,8 @@ crop and yield advice, pest diagnosis and reminders, on the web and Android.</p>
 [![PostgreSQL](https://img.shields.io/badge/DB-PostgreSQL-336791?logo=postgresql)](api/migrations)
 [![Next.js](https://img.shields.io/badge/Web-Next.js%2016-black?logo=next.js)](web)
 [![Django](https://img.shields.io/badge/AI-Django%205.2-092E20?logo=django)](ai)
-[![Android](https://img.shields.io/badge/Mobile-Android-3DDC84?logo=android)](mobile/android)
+[![Android](https://img.shields.io/badge/Mobile-Android-3DDC84?logo=android)](android)
+[![iOS](https://img.shields.io/badge/Mobile-iOS-000000?logo=apple)](ios)
 
 <br />
 
@@ -36,7 +37,8 @@ only call it; the AI service is internal and only the API calls it.
 | Worker | [`api`](api) (`agriculture-api worker`) | Rust | Job workers, lease sweeper, scheduler |
 | AI service | [`ai`](ai) | Django, scikit-learn, TensorFlow | Internal inference (`/internal/v1`, service token) |
 | Web | [`web`](web) | Next.js, React | UI only; `/api/v1/*` is forwarded to the API |
-| Android | [`mobile/android`](mobile/android) | Java | App with a native API client and offline outbox |
+| Android | [`android`](android) | Java | App with a native API client and offline outbox |
+| iOS | [`ios`](ios) | — | Not started; will call `/api/v1` like Android |
 | Database | — | PostgreSQL | Data **and** job queue (no Redis) |
 
 | Service | Local URL |
@@ -88,7 +90,7 @@ docker compose up --build
 cd api && cargo test                      # integration suites need TEST_DATABASE_URL
 cd ai  && python manage.py test internal
 cd web && npm test
-cd mobile/android && ./gradlew testDebugUnitTest
+cd android && ./gradlew testDebugUnitTest
 ```
 
 ## Documentation

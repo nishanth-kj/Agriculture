@@ -57,7 +57,7 @@ and `main.rs` besides these folders; `main.rs` dispatches `serve`, `worker`, `mi
 | Rust API + workers (`api/`) | All domain tables, `jobs`, `schedules`, `schedule_runs`, `audit_logs`, schema migrations | Public `/api/v1` REST + OpenAPI | Run CPU/GPU inference |
 | Django AI (`ai/`) | Model artifacts, model metadata, inference code, prompts | `/internal/v1/*` (service-token auth, internal network only) | Own or write domain data (it is stateless; Rust stores results) |
 | Next.js (`web/`) | UI state only | Pages | Talk to PostgreSQL, Django, or LLM providers directly |
-| Android (`mobile/`) | Local offline store + sync queue | — | Talk to anything but `/api/v1` |
+| Android (`android/`), iOS (`ios/`) | Local offline store + sync queue | — | Talk to anything but `/api/v1` |
 
 ## 3. Request flows
 

@@ -155,11 +155,11 @@ jobs:
         run: npm run build
 
   android:
-    name: Android client (mobile/android)
+    name: Android client (android/)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: mobile/android
+        working-directory: android
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6

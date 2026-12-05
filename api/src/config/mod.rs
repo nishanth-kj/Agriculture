@@ -1,7 +1,7 @@
 //! Process configuration.
 //!
 //! Each file holds the named defaults for one area (`app_config`, `database_config`,
-//! `jwt_config`, `ai_config`, `market_config`, `worker_config`). [`AppConfig::from_env`] reads
+//! `jwt_config`, `ai_config`, `market_config`, `seed_config`, `worker_config`). [`AppConfig::from_env`] reads
 //! every variable directly through [`EnvReader`]; only values that need validation
 //! (`JWT_SECRET`, `CORS_ALLOWED_ORIGINS`, `PASSWORD_HASH_ALGORITHM`, `WORKER_ID`) keep a
 //! `resolve_*` function.
@@ -14,6 +14,7 @@ pub mod app_config;
 pub mod database_config;
 pub mod jwt_config;
 pub mod market_config;
+pub mod seed_config;
 pub mod worker_config;
 
 use std::fmt;
@@ -28,6 +29,7 @@ pub use app_config::*;
 pub use database_config::*;
 pub use jwt_config::*;
 pub use market_config::*;
+pub use seed_config::*;
 pub use worker_config::*;
 
 #[derive(Debug, Error)]
@@ -47,6 +49,7 @@ pub struct AppConfig {
     pub database_url: String,
     pub db_pool_size: u32,
     pub run_migrations: bool,
+    pub seed: bool,
     pub cors_allowed_origins: Vec<String>,
 
     pub jwt_secret: SecretString,
@@ -84,6 +87,7 @@ impl fmt::Debug for AppConfig {
             )
             .field("db_pool_size", &self.db_pool_size)
             .field("run_migrations", &self.run_migrations)
+            .field("seed", &self.seed)
             .field("cors_allowed_origins", &self.cors_allowed_origins)
             .field("jwt_secret", &self.jwt_secret)
             .field("jwt_ttl_seconds", &self.jwt_ttl_seconds)
@@ -129,6 +133,7 @@ impl AppConfig {
             database_url: env.required("DATABASE_URL")?,
             db_pool_size: env.parse_or("DB_POOL_SIZE", DB_POOL_SIZE)?,
             run_migrations: env.parse_or("RUN_MIGRATIONS", RUN_MIGRATIONS)?,
+            seed: env.parse_or("SEED", SEED)?,
             cors_allowed_origins: app_config::resolve_cors_allowed_origins(env)?,
 
             jwt_secret: jwt_config::resolve_jwt_secret(env)?,

@@ -29,11 +29,12 @@ use agriculture_api::controllers::metrics_controller::count_responses;
 use agriculture_api::controllers::{configure_app, AppStartTime};
 use agriculture_api::services::admin_service::AdminServiceTrait;
 use agriculture_api::services::worker_service::WorkerServiceTrait;
+use agriculture_api::services::SeedServiceTrait;
 use agriculture_api::services::{
     AdminServiceImpl, AiServiceImpl, AuditServiceImpl, AuthServiceImpl, FarmServiceImpl,
     HealthServiceImpl, InsightServiceImpl, InventoryServiceImpl, JobExecutorServiceImpl,
     JobServiceImpl, MarketPriceServiceImpl, NotificationServiceImpl, ReferenceServiceImpl,
-    ScheduleServiceImpl, WorkerServiceImpl,
+    ScheduleServiceImpl, SeedServiceImpl, WorkerServiceImpl,
 };
 use agriculture_api::utils::db::{create_pool, DbPool};
 use agriculture_api::utils::run_migrations;
@@ -64,10 +65,11 @@ fn main() -> ExitCode {
         Some("worker") => tokio_runtime().block_on(worker(pool, config)),
         Some("migrate") => migrate(&pool),
         Some("create-admin") => tokio_runtime().block_on(create_admin(pool, config, &args[1..])),
+        Some("seed") => tokio_runtime().block_on(seed(pool, config)),
         Some(other) => {
             error!(
                 command = other,
-                "unknown command (expected: serve, worker, migrate, create-admin, healthcheck)"
+                "unknown command (expected: serve, worker, migrate, seed, create-admin, healthcheck)"
             );
             ExitCode::FAILURE
         }
@@ -135,6 +137,17 @@ async fn serve(pool: DbPool, config: AppConfig) -> ExitCode {
                 error!(error = %e, "migration task failed");
                 return ExitCode::FAILURE;
             }
+        }
+    }
+
+    // Demo data (SEED=true; local development only).
+    if config.seed {
+        if let Err(e) = SeedServiceImpl::new(pool.clone(), config.clone())
+            .run()
+            .await
+        {
+            error!(error = %e, "seeding failed");
+            return ExitCode::FAILURE;
         }
     }
 
@@ -270,6 +283,20 @@ async fn worker(pool: DbPool, config: AppConfig) -> ExitCode {
     }
     info!("worker stopped");
     ExitCode::SUCCESS
+}
+
+/// `agriculture-api seed`: applies migrations, then creates the SEED_* demo data.
+async fn seed(pool: DbPool, config: AppConfig) -> ExitCode {
+    if migrate(&pool) != ExitCode::SUCCESS {
+        return ExitCode::FAILURE;
+    }
+    match SeedServiceImpl::new(pool, config).run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            error!(error = %e, "seeding failed");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 async fn create_admin(pool: DbPool, config: AppConfig, args: &[String]) -> ExitCode {

@@ -51,7 +51,7 @@ docker compose up --build
 cd api && cp .env.example .env   # set DATABASE_URL, JWT_SECRET, AI_SERVICE_TOKEN
 cargo run                         # API on :8080, applies migrations
 cargo run -- worker                # job workers + scheduler
-ADMIN_PASSWORD='...' cargo run -- create-admin admin
+cargo run -- seed                  # demo admin + farmer from the SEED_* values in api/.env
 
 # Django AI service
 cd ai && cp .env.example .env     # set AI_SERVICE_TOKEN (same value), GEMINI_API_KEY

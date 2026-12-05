@@ -16,6 +16,7 @@ One binary, `agriculture-api`; the first argument picks what it runs.
 | `agriculture-api` or `agriculture-api serve` | HTTP server (default `cargo run`) |
 | `agriculture-api worker` | Job workers (`FOR UPDATE SKIP LOCKED`), lease sweeper and scheduler |
 | `agriculture-api migrate` | Apply pending SQL migrations and exit |
+| `agriculture-api seed` | Apply migrations, then create the `SEED_*` demo admin, farmer, farm and inventory (also runs on startup when `SEED=true`) |
 | `agriculture-api create-admin <username> [email]` | Create or promote a platform admin; password from `ADMIN_PASSWORD` |
 
 ## Layout
@@ -41,7 +42,7 @@ api/
     │                           # EnvReader, BaseEnum + enum macro, AuthUser extractor, rate limiter,
     │                           # JWT, passwords, validators, metrics, telemetry
     ├── lib.rs                  # module tree shared by the binary and the tests
-    └── main.rs                 # command dispatch: serve, worker, migrate, create-admin
+    └── main.rs                 # command dispatch: serve, worker, migrate, seed, create-admin, healthcheck
 ```
 
 ## Run locally

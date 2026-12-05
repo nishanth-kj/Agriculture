@@ -133,14 +133,19 @@ pub async fn log_requests(
         res.headers_mut()
             .insert(HeaderName::from_static(TRACEPARENT_HEADER), value);
     }
-    LoggerUtil::log_request(
-        &method,
-        &path,
-        res.status().as_u16(),
+    // Access line: `[GET] /api/v1/farms -> 200 (3ms) rid=<id> trace=<id>`.
+    // Server errors log as errors, client errors as warnings, the rest as info.
+    let status = res.status().as_u16();
+    let line = format!(
+        "[{method}] {path} -> {status} ({}ms) rid={rid} trace={}",
         elapsed.as_millis(),
-        &rid,
-        &trace.trace_id,
+        trace.trace_id
     );
+    match status {
+        500.. => LoggerUtil::error(&line),
+        400..=499 => LoggerUtil::warning(&line),
+        _ => LoggerUtil::info(&line),
+    }
     Ok(res)
 }
 

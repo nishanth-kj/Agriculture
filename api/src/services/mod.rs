@@ -12,6 +12,7 @@ pub mod market_price_service;
 pub mod notification_service;
 pub mod reference_service;
 pub mod schedule_service;
+pub mod seed_service;
 pub mod worker_service;
 
 pub mod r#impl;
@@ -30,6 +31,7 @@ pub use market_price_service::*;
 pub use notification_service::*;
 pub use reference_service::*;
 pub use schedule_service::*;
+pub use seed_service::*;
 pub use worker_service::*;
 
 pub use r#impl::*;

@@ -7,6 +7,8 @@ pub const SHUTDOWN_TIMEOUT_SECONDS: u64 = 30;
 
 pub const PORT: u16 = 8080;
 pub const RUN_MIGRATIONS: bool = true;
+/// Create demo data from SEED_* values on startup (local development only).
+pub const SEED: bool = false;
 pub const CORS_ALLOWED_ORIGINS: &str = "http://localhost:3000";
 
 // Pagination

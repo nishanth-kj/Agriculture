@@ -30,3 +30,7 @@ packages = ["."]
 [tool.vercel]
 # Django WSGI app for the Vercel deployment (project root: ai/). Render is the primary host.
 entrypoint = "agri_backend.wsgi:application"
+
+[tool.uv]
+# An application, not a library: install dependencies only, never build the project as a wheel.
+package = false

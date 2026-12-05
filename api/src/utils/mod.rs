@@ -1,4 +1,5 @@
 pub mod auth_user;
+pub mod auth_util;
 pub mod db;
 pub mod enum_base;
 pub mod env_util;
@@ -17,6 +18,7 @@ pub mod telemetry;
 pub mod validate;
 
 pub use auth_user::AuthUser;
+pub use auth_util::{auth_cookie, auth_response, rate_limit, rid};
 pub use db::{create_pool, DbConn, DbPool};
 pub use enum_base::BaseEnum;
 pub use env_util::EnvReader;

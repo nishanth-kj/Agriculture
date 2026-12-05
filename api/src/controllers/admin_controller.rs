@@ -2,13 +2,13 @@ use crate::services::{AdminServiceTrait, AuditServiceTrait};
 use actix_web::{web, HttpResponse};
 use tracing_actix_web::RequestId;
 
-use crate::controllers::auth_controller::rid;
 use crate::exceptions::AppException;
 use crate::models::{
     AdminDashboardDto, AdminWorkerDto, AuditLogDto, AuditQuery, CreateWorkerRequest,
 };
 use crate::models::{ApiErrorResponse, ApiResponse};
 use crate::services::{AdminServiceImpl, AuditServiceImpl};
+use crate::utils::rid;
 use crate::utils::AuthUser;
 use crate::utils::{Page, PageQuery};
 

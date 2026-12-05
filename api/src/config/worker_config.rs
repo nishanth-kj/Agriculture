@@ -40,3 +40,11 @@ pub fn resolve_worker_id(env: &EnvReader) -> String {
         )
     })
 }
+
+/// Jobs one user may have waiting or running at once; more is a `429`.
+pub const MAX_ACTIVE_JOBS_PER_USER: i64 = 20;
+/// Finished jobs older than this are deleted by the scheduler.
+pub const JOB_RETENTION_DAYS: i32 = 90;
+/// How often the scheduler deletes expired jobs, and how many per pass.
+pub const JOB_PURGE_INTERVAL_MS: u64 = 3_600_000;
+pub const JOB_PURGE_BATCH: i64 = 1_000;

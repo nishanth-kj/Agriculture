@@ -67,7 +67,7 @@ fn same_request(existing: Job, new: &Job) -> Result<Job, AppException> {
     }
 }
 
-fn find_by_key(
+pub fn find_by_key(
     conn: &mut PgConnection,
     created_by: Option<i32>,
     key: Option<&str>,
@@ -318,6 +318,35 @@ pub fn get(conn: &mut PgConnection, id: Uuid) -> Result<Option<Job>, AppExceptio
         .select(Job::as_select())
         .first(conn)
         .optional()?)
+}
+
+/// Jobs a user has waiting or running (the per-user quota counts these).
+pub fn active_count(conn: &mut PgConnection, user_id: i32) -> Result<i64, AppException> {
+    Ok(jobs::table
+        .filter(jobs::created_by.eq(user_id))
+        .filter(jobs::status.eq_any([JobStatus::Pending.value(), JobStatus::Running.value()]))
+        .count()
+        .get_result(conn)?)
+}
+
+/// Deletes up to `batch` finished jobs older than `days`. Stored results (soil tests,
+/// crop predictions) keep their data: their `job_id` becomes NULL.
+pub fn purge_finished(
+    conn: &mut PgConnection,
+    days: i32,
+    batch: i64,
+) -> Result<usize, AppException> {
+    Ok(diesel::sql_query(
+        "DELETE FROM jobs WHERE jobs_id IN (
+             SELECT jobs_id FROM jobs
+             WHERE status IN ('COMPLETED', 'FAILED', 'DEAD', 'CANCELLED')
+               AND finished_at < now() - make_interval(days => $1)
+             LIMIT $2
+             FOR UPDATE SKIP LOCKED)",
+    )
+    .bind::<diesel::sql_types::Integer, _>(days)
+    .bind::<diesel::sql_types::BigInt, _>(batch)
+    .execute(conn)?)
 }
 
 #[cfg(test)]

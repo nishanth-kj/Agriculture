@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use actix_web::middleware::{from_fn, NormalizePath};
 use actix_web::{web, App, HttpServer};
 use tokio::sync::watch;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 use tracing_actix_web::TracingLogger;
 
 use agriculture_api::config::{
@@ -140,8 +140,10 @@ async fn serve(pool: DbPool, config: AppConfig) -> ExitCode {
         }
     }
 
-    // Demo data (SEED=true; local development only).
-    if config.seed {
+    // Demo data (SEED=true; local development only, so it also needs DEBUG=true).
+    if config.seed && !config.debug {
+        warn!("SEED=true ignored: demo data is only created when DEBUG=true");
+    } else if config.seed {
         if let Err(e) = SeedServiceImpl::new(pool.clone(), config.clone())
             .run()
             .await
@@ -287,6 +289,10 @@ async fn worker(pool: DbPool, config: AppConfig) -> ExitCode {
 
 /// `agriculture-api seed`: applies migrations, then creates the SEED_* demo data.
 async fn seed(pool: DbPool, config: AppConfig) -> ExitCode {
+    if !config.debug {
+        error!("seed refused: demo data is only created when DEBUG=true");
+        return ExitCode::FAILURE;
+    }
     if migrate(&pool) != ExitCode::SUCCESS {
         return ExitCode::FAILURE;
     }

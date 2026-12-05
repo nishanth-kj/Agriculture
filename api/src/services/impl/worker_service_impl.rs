@@ -1,10 +1,10 @@
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::{watch, Semaphore};
 use tracing::{error, info, warn, Instrument};
 
-use crate::config::WorkerSettings;
+use crate::config::{WorkerSettings, JOB_PURGE_BATCH, JOB_PURGE_INTERVAL_MS, JOB_RETENTION_DAYS};
 use crate::exceptions::AiError;
 use crate::models::database::Job;
 use crate::services::job_executor_service::JobExecutorServiceTrait;
@@ -110,11 +110,26 @@ impl WorkerServiceTrait for WorkerServiceImpl {
 
     async fn run_scheduler(&self, interval: Duration, mut shutdown: watch::Receiver<bool>) {
         info!("scheduler started");
+        let purge_every = Duration::from_millis(JOB_PURGE_INTERVAL_MS);
+        let mut last_purge: Option<Instant> = None;
         loop {
             match db::run(&self.pool, |c| tick(c, chrono::Utc::now())).await {
                 Ok(0) => {}
                 Ok(n) => info!(fired = n, "schedules fired"),
                 Err(e) => warn!(error = %e, "scheduler tick failed"),
+            }
+            // Retention: finished jobs older than JOB_RETENTION_DAYS, in batches.
+            if last_purge.is_none_or(|t| t.elapsed() >= purge_every) {
+                last_purge = Some(Instant::now());
+                match db::run(&self.pool, |c| {
+                    queue::purge_finished(c, JOB_RETENTION_DAYS, JOB_PURGE_BATCH)
+                })
+                .await
+                {
+                    Ok(0) => {}
+                    Ok(n) => info!(deleted = n, "expired jobs deleted"),
+                    Err(e) => warn!(error = %e, "job retention pass failed"),
+                }
             }
             if sleep_or_shutdown(interval, &mut shutdown).await {
                 break;

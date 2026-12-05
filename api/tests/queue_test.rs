@@ -304,3 +304,31 @@ fn two_schedulers_never_double_fire_and_reminder_notifies_members() {
         .unwrap();
     assert_eq!(notes, 1);
 }
+
+#[test]
+fn retention_deletes_only_old_finished_jobs() {
+    let Some(db) = TestDb::new() else { return };
+    let mut conn = db.conn();
+    let mut add = |status: &str, age_days: i64| {
+        let (job, _) =
+            queue::enqueue(&mut conn, new_job("assistant_chat", None, json!({}))).unwrap();
+        let finished =
+            (status != "PENDING").then(|| chrono::Utc::now() - chrono::Duration::days(age_days));
+        diesel::update(jobs::table.filter(jobs::jobs_id.eq(job.jobs_id)))
+            .set((jobs::status.eq(status), jobs::finished_at.eq(finished)))
+            .execute(&mut conn)
+            .unwrap();
+        job.jobs_id
+    };
+    let old_done = add("COMPLETED", 100);
+    let old_dead = add("DEAD", 100);
+    let recent_done = add("COMPLETED", 5);
+    let pending = add("PENDING", 0);
+
+    let mut conn = db.conn();
+    let deleted = queue::purge_finished(&mut conn, 90, 1_000).unwrap();
+    assert_eq!(deleted, 2);
+    let left: Vec<Uuid> = jobs::table.select(jobs::jobs_id).load(&mut conn).unwrap();
+    assert!(!left.contains(&old_done) && !left.contains(&old_dead));
+    assert!(left.contains(&recent_done) && left.contains(&pending));
+}

@@ -66,13 +66,14 @@ services:
         condition: service_healthy
 
   # 3. Django AI/ML inference service. /internal/v1/* requires AI_SERVICE_TOKEN.
-  #    Port 8000 stays published only for the legacy public routes; remove it in P10.
+  #    Internal only: the API reaches it as ai:8000 on the compose network. The port is
+  #    bound to loopback so an API run on the host can use it, but no other machine can.
   ai:
     build:
       context: ./ai
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - path: ./ai/.env
         required: false

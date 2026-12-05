@@ -1009,3 +1009,19 @@ async fn login_rate_limit_and_metrics_token_enforced() {
         .unwrap_or(0);
     assert!(rate_limited_count >= 1, "{text}");
 }
+
+#[actix_rt::test]
+async fn active_job_quota_returns_429() {
+    let Some(db) = TestDb::new() else { return };
+    let app = test_app!(db, FakeAi::new());
+    let (token, _, farm) = register!(app, "quota");
+    let body = json!({ "job_type": "soil_fertility", "farm_id": farm, "input": soil_input() });
+
+    // Async jobs stay PENDING (no worker runs here), so each one counts against the quota.
+    for _ in 0..agriculture_api::config::MAX_ACTIVE_JOBS_PER_USER {
+        let (s, _) = call!(app, post, "/api/v1/jobs", Some(&token), Some(body.clone()));
+        assert_eq!(s, 202);
+    }
+    let (s, err) = call!(app, post, "/api/v1/jobs", Some(&token), Some(body.clone()));
+    assert_eq!(s, 429, "{err}");
+}

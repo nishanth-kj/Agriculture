@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
-use crate::config::AppConfig;
+use crate::config::{AppConfig, MAX_ACTIVE_JOBS_PER_USER};
 use crate::constants::Status;
 use crate::constants::{FarmAction, JobStatus, JobType};
 use crate::exceptions::AiError;
@@ -114,6 +114,12 @@ impl JobServiceTrait for JobServiceImpl {
         let (job, created) = db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 authorize(conn, &actor, farm_id, FarmAction::RunAnalysis)?;
+                // Quota on new work only: replaying an existing idempotency key is never refused.
+                let replay =
+                    queue::find_by_key(conn, Some(actor.id), idempotency_key.as_deref())?.is_some();
+                if !replay && queue::active_count(conn, actor.id)? >= MAX_ACTIVE_JOBS_PER_USER {
+                    return Err(AppException::TooManyRequests);
+                }
                 if spec.name == JobType::CropYield.value() {
                     attach_soil(conn, farm_id, &mut input)?;
                 }

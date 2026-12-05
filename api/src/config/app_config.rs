@@ -9,6 +9,8 @@ pub const PORT: u16 = 8080;
 pub const RUN_MIGRATIONS: bool = true;
 /// Create demo data from SEED_* values on startup (local development only).
 pub const SEED: bool = false;
+/// Show developer links (API docs, OpenAPI spec, endpoint list) on the home page.
+pub const DEBUG: bool = false;
 pub const CORS_ALLOWED_ORIGINS: &str = "http://localhost:3000";
 
 // Pagination

@@ -29,6 +29,7 @@ pub fn configure_app(cfg: &mut web::ServiceConfig) {
                 .error_handler(json_error),
         )
         .app_data(web::PathConfig::default().error_handler(path_error))
+        .configure(docs_controller::configure_root)
         .configure(configure_health)
         .configure(metrics_controller::configure)
         .service(

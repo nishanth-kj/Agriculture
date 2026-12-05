@@ -50,6 +50,7 @@ pub struct AppConfig {
     pub db_pool_size: u32,
     pub run_migrations: bool,
     pub seed: bool,
+    pub debug: bool,
     pub cors_allowed_origins: Vec<String>,
 
     pub jwt_secret: SecretString,
@@ -88,6 +89,7 @@ impl fmt::Debug for AppConfig {
             .field("db_pool_size", &self.db_pool_size)
             .field("run_migrations", &self.run_migrations)
             .field("seed", &self.seed)
+            .field("debug", &self.debug)
             .field("cors_allowed_origins", &self.cors_allowed_origins)
             .field("jwt_secret", &self.jwt_secret)
             .field("jwt_ttl_seconds", &self.jwt_ttl_seconds)
@@ -134,6 +136,7 @@ impl AppConfig {
             db_pool_size: env.parse_or("DB_POOL_SIZE", DB_POOL_SIZE)?,
             run_migrations: env.parse_or("RUN_MIGRATIONS", RUN_MIGRATIONS)?,
             seed: env.parse_or("SEED", SEED)?,
+            debug: env.parse_or("DEBUG", DEBUG)?,
             cors_allowed_origins: app_config::resolve_cors_allowed_origins(env)?,
 
             jwt_secret: jwt_config::resolve_jwt_secret(env)?,

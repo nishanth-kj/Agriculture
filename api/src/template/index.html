@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Agriculture API — Backend System</title>
+  <style>
+    :root {
+      --primary: #15803d;
+      --primary-dark: #14532d;
+      --bg-gray: #f4f6f4;
+      --card-bg: #ffffff;
+      --text-dark: #111827;
+      --text-muted: #4b5563;
+    }
+
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      background: var(--bg-gray);
+      color: var(--text-dark);
+      font-family: Consolas, Monaco, 'Courier New', monospace;
+      overflow-x: hidden;
+    }
+
+    .wrap {
+      width: 90%;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: clamp(16px, 5vw, 32px);
+      background: var(--card-bg);
+      border-left: 6px solid var(--primary);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+      box-sizing: border-box;
+    }
+
+    .ascii-container {
+      width: 100%;
+      overflow-x: auto;
+      margin-bottom: 18px;
+    }
+
+    pre.ascii {
+      margin: 0;
+      color: var(--primary);
+      font-weight: bold;
+      line-height: 1.1;
+      white-space: pre;
+      font-size: clamp(6px, 1.3vw, 13px);
+    }
+
+    h1 {
+      font-size: clamp(18px, 4vw, 24px);
+      margin: 12px 0 6px;
+      color: var(--primary-dark);
+    }
+
+    p {
+      margin: 8px 0;
+      font-size: clamp(14px, 2vw, 16px);
+      line-height: 1.5;
+    }
+
+    .notice {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      padding: 12px;
+      margin: 16px 0;
+      color: var(--primary-dark);
+      font-size: 14px;
+      border-radius: 4px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    a.btn {
+      display: inline-block;
+      padding: 10px 18px;
+      background: #1f2937;
+      color: #fff;
+      text-decoration: none;
+      border-radius: 4px;
+      font-size: 14px;
+      white-space: nowrap;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    a.btn.primary { background: var(--primary); }
+
+    a.btn:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+
+    .endpoints {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .endpoints ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      line-height: 1.9;
+    }
+
+    code {
+      background: #f3f4f6;
+      padding: 2px 6px;
+      border-radius: 3px;
+      color: var(--primary-dark);
+    }
+
+    .meta {
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .credit {
+      margin-top: 18px;
+      padding: 10px 14px;
+      background: var(--primary-dark);
+      color: #f9fafb;
+      border-radius: 4px;
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .credit a {
+      color: #fde68a;
+      font-weight: bold;
+      text-decoration: none;
+    }
+
+    .credit a:hover { text-decoration: underline; }
+
+    @media (max-width: 600px) {
+      .wrap { margin: 20px auto; width: 95%; }
+      .actions { flex-direction: column; }
+      a.btn { width: 100%; text-align: center; box-sizing: border-box; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="ascii-container">
+<pre class="ascii">
+    _      ____  ____   ___   ____  _   _  _      _____  _   _  ____   _____
+   / \    / ___||  _ \ |_ _| / ___|| | | || |    |_   _|| | | ||  _ \ | ____|
+  / _ \  | |  _ | |_) | | | | |    | | | || |      | |  | | | || |_) ||  _|
+ / ___ \ | |_| ||  _ &lt;  | | | |___ | |_| || |___   | |  | |_| ||  _ &lt; | |___
+/_/   \_\ \____||_| \_\|___| \____| \___/ |_____|  |_|   \___/ |_| \_\|_____|
+</pre>
+    </div>
+
+    <h1>Agriculture API</h1>
+    <p>Backend for the Agriculture platform: farms, inventory, soil tests, crop predictions and AI jobs.</p>
+
+    <div class="notice">
+      Status: <strong>ONLINE</strong>
+    </div>
+
+    <div class="actions">
+      <a class="btn primary" href="/health/live">Health Live</a>
+      <a class="btn" href="/health/ready">Health Ready</a>
+      <!--DEBUG_ACTIONS-->
+    </div>
+
+    <!--ENDPOINTS_SECTION-->
+    <div class="meta">Agriculture API v__VERSION__</div>
+
+    <div class="credit">
+      <span>Built by <strong>Nishanth K J</strong></span>
+      <a href="https://github.com/nishanth-kj" target="_blank" rel="noopener noreferrer">GitHub: nishanth-kj</a>
+    </div>
+  </div>
+</body>
+</html>

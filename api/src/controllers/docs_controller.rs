@@ -1,9 +1,12 @@
+use std::sync::LazyLock;
+
 use actix_web::{web, HttpResponse};
 use utoipa::OpenApi;
 
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::Modify;
 
+use crate::config::AppConfig;
 use crate::constants::FarmRole;
 use crate::controllers::{
     admin_controller, auth_controller, farm_controller, health_controller, job_controller,
@@ -118,8 +121,75 @@ pub async fn swagger_ui() -> HttpResponse {
 }
 
 const SWAGGER_HTML: &str = include_str!("../template/swagger.html");
+const INDEX_HTML: &str = include_str!("../template/index.html");
+
+/// Developer links shown on the home page only when `DEBUG=true`.
+const DEBUG_ACTIONS: &str = r#"<a class="btn" href="/api/v1/docs">API Documentation</a>
+      <a class="btn" href="/api/v1/openapi.json">OpenAPI Spec</a>"#;
+
+const ENDPOINTS_SECTION: &str = r#"<div class="endpoints">
+      <strong>Endpoints</strong>
+      <ul>
+        <li><code>/api/v1</code> versioned REST resources (<code>{ status, data, error }</code> envelope)</li>
+        <li><code>/api/v1/auth/login</code> sign in with an email or username</li>
+        <li><code>/health/live</code> and <code>/health/ready</code> liveness and readiness probes</li>
+        <li><code>/metrics</code> Prometheus scrape endpoint (bearer token when configured)</li>
+      </ul>
+    </div>"#;
+
+fn render_index(debug: bool) -> String {
+    let (actions, endpoints) = if debug {
+        (DEBUG_ACTIONS, ENDPOINTS_SECTION)
+    } else {
+        ("", "")
+    };
+    INDEX_HTML
+        .replace("__VERSION__", env!("CARGO_PKG_VERSION"))
+        .replace("<!--DEBUG_ACTIONS-->", actions)
+        .replace("<!--ENDPOINTS_SECTION-->", endpoints)
+}
+
+/// Both variants of the home page, rendered once.
+static INDEX_PAGE: LazyLock<String> = LazyLock::new(|| render_index(false));
+static INDEX_PAGE_DEBUG: LazyLock<String> = LazyLock::new(|| render_index(true));
+
+/// Home page; developer links appear only when `DEBUG=true`.
+pub async fn index_page(config: Option<web::Data<AppConfig>>) -> HttpResponse {
+    let debug = config.is_some_and(|c| c.debug);
+    let page = if debug {
+        &INDEX_PAGE_DEBUG
+    } else {
+        &INDEX_PAGE
+    };
+    HttpResponse::Ok()
+        .content_type("text/html; charset=utf-8")
+        .body(page.as_str())
+}
+
+/// Home page at the root, outside `/api/v1`.
+pub fn configure_root(cfg: &mut web::ServiceConfig) {
+    cfg.route("/", web::get().to(index_page))
+        .route("/index.html", web::get().to(index_page));
+}
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.route("/openapi.json", web::get().to(openapi_json))
         .route("/docs", web::get().to(swagger_ui));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::render_index;
+
+    #[test]
+    fn developer_links_only_in_debug() {
+        let page = render_index(false);
+        assert!(!page.contains("/api/v1/docs"));
+        assert!(!page.contains("<!--"));
+        assert!(page.contains(env!("CARGO_PKG_VERSION")));
+
+        let debug = render_index(true);
+        assert!(debug.contains("/api/v1/docs"));
+        assert!(debug.contains("/api/v1/openapi.json"));
+    }
 }

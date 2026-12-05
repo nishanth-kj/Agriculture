@@ -1,7 +1,6 @@
 # Runbook: Incidents
 
-Every alert in [ops/monitoring/alerts.yml](../../ops/monitoring/alerts.yml) links to a
-section here. Start every investigation from the `x-request-id` (API responses) or
+Start every investigation from the `x-request-id` (API responses) or
 `job_id` (job logs). Both appear in the JSON logs.
 
 ## API down
@@ -76,4 +75,5 @@ still get results through polling.
 
 ## Data restore
 
-See [backup-restore.md](backup-restore.md).
+Restore the latest `pg_dump` into a new database with `pg_restore --no-owner`, check
+`schema_migrations` and row counts, then point `DATABASE_URL` at it.

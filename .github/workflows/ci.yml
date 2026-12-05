@@ -97,22 +97,6 @@ jobs:
           fi
       - name: Web types match the API contract (#43)
         run: node ../web/scripts/gen-api-types.mjs openapi.json ../web/lib/api-schema.ts --check
-      - name: Backup & restore recovery test (#46)
-        run: |
-          cd ..
-          mkdir -p /tmp/agri-ci-backups
-          docker run --rm \
-            --network host \
-            -v "${PWD}/ops/backup:/ops/backup:ro" \
-            -v "/tmp/agri-ci-backups:/backups" \
-            postgres:19-trixie \
-            bash -euo pipefail -c '
-              DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/agriculture" bash /ops/backup/pg-backup.sh /backups
-              DUMP_FILE="$(ls -1t /backups/agriculture-*.dump | head -n 1)"
-              psql "postgresql://postgres:postgres@127.0.0.1:5432/postgres" -c "DROP DATABASE IF EXISTS agriculture_restore;"
-              psql "postgresql://postgres:postgres@127.0.0.1:5432/postgres" -c "CREATE DATABASE agriculture_restore;"
-              TARGET_URL="postgresql://postgres:postgres@127.0.0.1:5432/agriculture_restore" bash /ops/backup/pg-restore.sh "${DUMP_FILE}"
-            '
       - uses: actions/upload-artifact@v7
         if: always()
         with:

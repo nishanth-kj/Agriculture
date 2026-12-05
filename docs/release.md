@@ -33,7 +33,6 @@
    - deploy `main`
    - run `agriculture-api migrate`
    - run the farmer journeys ([09-rollout-and-acceptance.md](architecture/09-rollout-and-acceptance.md))
-   - run `node ops/load/load.mjs <staging> 20 60` within budget
    - for releases with migrations, do a backup and restore drill
 5. Tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. The
    [release workflow](../.github/workflows/release.yml) builds and pushes

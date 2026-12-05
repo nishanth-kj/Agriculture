@@ -16,6 +16,7 @@ The release workflow publishes the section matching the pushed tag.
 
 ### Removed
 
+- `ops/` (backup/restore scripts, load test, alert rules) and the CI backup round-trip step.
 - Unused web dependencies (LangChain, NextUI, MUI Next.js, axios, js-cookie, `@google/genai`)
   and the unused in-browser LLM engine (`@xenova/transformers`).
 

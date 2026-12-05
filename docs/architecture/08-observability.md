@@ -51,8 +51,7 @@
 
 ## Alerts and dashboards
 
-- Alert rules: [ops/monitoring/alerts.yml](../../ops/monitoring/alerts.yml). Each one
-  links to [runbooks/incidents.md](../runbooks/incidents.md).
+- Incident handling: [runbooks/incidents.md](../runbooks/incidents.md).
 - Suggested dashboard panels: request rate by class, 5xx ratio, jobs by status (stacked),
   oldest pending age, sync fallbacks, and login rate-limits.
 

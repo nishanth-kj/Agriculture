@@ -32,8 +32,8 @@ use agriculture_api::services::worker_service::WorkerServiceTrait;
 use agriculture_api::services::{
     AdminServiceImpl, AiServiceImpl, AuditServiceImpl, AuthServiceImpl, FarmServiceImpl,
     HealthServiceImpl, InsightServiceImpl, InventoryServiceImpl, JobExecutorServiceImpl,
-    JobServiceImpl, NotificationServiceImpl, ReferenceServiceImpl, ScheduleServiceImpl,
-    WorkerServiceImpl,
+    JobServiceImpl, MarketPriceServiceImpl, NotificationServiceImpl, ReferenceServiceImpl,
+    ScheduleServiceImpl, WorkerServiceImpl,
 };
 use agriculture_api::utils::db::{create_pool, DbPool};
 use agriculture_api::utils::run_migrations;
@@ -120,6 +120,8 @@ async fn serve(pool: DbPool, config: AppConfig) -> ExitCode {
     ))));
     let health_service = web::Data::new(HealthServiceImpl::new(pool.clone()));
     let reference_service = web::Data::new(ReferenceServiceImpl::new());
+    let market_price_service =
+        web::Data::new(MarketPriceServiceImpl::new(config.data_gov_api_key.clone()));
     let auth_service = web::Data::new(AuthServiceImpl::new(pool.clone(), &config));
     let farm_service = web::Data::new(FarmServiceImpl::new(pool.clone()));
     let inventory_service = web::Data::new(InventoryServiceImpl::new(pool.clone()));
@@ -153,6 +155,7 @@ async fn serve(pool: DbPool, config: AppConfig) -> ExitCode {
             .app_data(config_data.clone())
             .app_data(health_service.clone())
             .app_data(reference_service.clone())
+            .app_data(market_price_service.clone())
             .app_data(auth_service.clone())
             .app_data(farm_service.clone())
             .app_data(inventory_service.clone())

@@ -42,6 +42,7 @@ impl Modify for BearerAuth {
         health_controller::live,
         health_controller::ready,
         reference_controller::list_crops,
+        reference_controller::market_prices,
         auth_controller::register,
         auth_controller::login,
         auth_controller::logout,
@@ -82,7 +83,7 @@ impl Modify for BearerAuth {
         admin_controller::audit_logs
     ),
     components(schemas(
-        LivenessDto, ReadinessDto, ApiErrorResponse, ApiErrorDetail, CropDto, FarmRole,
+        LivenessDto, ReadinessDto, ApiErrorResponse, ApiErrorDetail, CropDto, MarketPriceDto, FarmRole,
         RegisterRequest, LoginRequest, ChangePasswordRequest, UpdateProfileRequest, AuthResponse,
         MeDto, FarmMembershipSummary, FarmDto, CreateFarmRequest, UpdateFarmRequest, MemberDto,
         AddMemberRequest, FarmDashboardDto, InventoryItemDto, CreateInventoryRequest,

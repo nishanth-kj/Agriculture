@@ -1,8 +1,10 @@
 //! Process configuration.
 //!
-//! Each file holds the default values for one area and the `resolve_*` functions that
-//! read its environment variables through [`EnvReader`]:
-//! `app_config`, `database_config`, `jwt_config`, `ai_config`, `worker_config`.
+//! Each file holds the named defaults for one area (`app_config`, `database_config`,
+//! `jwt_config`, `ai_config`, `market_config`, `worker_config`). [`AppConfig::from_env`] reads
+//! every variable directly through [`EnvReader`]; only values that need validation
+//! (`JWT_SECRET`, `CORS_ALLOWED_ORIGINS`, `PASSWORD_HASH_ALGORITHM`, `WORKER_ID`) keep a
+//! `resolve_*` function.
 //!
 //! There are no default secrets: a missing `DATABASE_URL` or `JWT_SECRET` stops the
 //! process instead of running with an insecure fallback.
@@ -11,6 +13,7 @@ pub mod ai_config;
 pub mod app_config;
 pub mod database_config;
 pub mod jwt_config;
+pub mod market_config;
 pub mod worker_config;
 
 use std::fmt;
@@ -24,6 +27,7 @@ pub use ai_config::*;
 pub use app_config::*;
 pub use database_config::*;
 pub use jwt_config::*;
+pub use market_config::*;
 pub use worker_config::*;
 
 #[derive(Debug, Error)]
@@ -59,6 +63,8 @@ pub struct AppConfig {
     pub ai_sync_timeout_ms: u64,
     pub ai_request_timeout_ms: u64,
 
+    pub data_gov_api_key: Option<SecretString>,
+
     pub worker_id: String,
     pub worker_concurrency: usize,
     pub poll_interval_ms: u64,
@@ -90,6 +96,7 @@ impl fmt::Debug for AppConfig {
             .field("ai_sync_max_concurrency", &self.ai_sync_max_concurrency)
             .field("ai_sync_timeout_ms", &self.ai_sync_timeout_ms)
             .field("ai_request_timeout_ms", &self.ai_request_timeout_ms)
+            .field("data_gov_api_key", &self.data_gov_api_key)
             .field("worker_id", &self.worker_id)
             .field("worker_concurrency", &self.worker_concurrency)
             .field("poll_interval_ms", &self.poll_interval_ms)
@@ -118,32 +125,39 @@ impl AppConfig {
 
     fn from_reader(env: &EnvReader) -> Result<Self, ConfigError> {
         Ok(Self {
-            port: app_config::resolve_port(env)?,
-            database_url: database_config::resolve_database_url(env)?,
-            db_pool_size: database_config::resolve_db_pool_size(env)?,
-            run_migrations: app_config::resolve_run_migrations(env)?,
+            port: env.parse_or("PORT", PORT)?,
+            database_url: env.required("DATABASE_URL")?,
+            db_pool_size: env.parse_or("DB_POOL_SIZE", DB_POOL_SIZE)?,
+            run_migrations: env.parse_or("RUN_MIGRATIONS", RUN_MIGRATIONS)?,
             cors_allowed_origins: app_config::resolve_cors_allowed_origins(env)?,
 
             jwt_secret: jwt_config::resolve_jwt_secret(env)?,
-            jwt_ttl_seconds: jwt_config::resolve_jwt_ttl_seconds(env)?,
-            cookie_secure: jwt_config::resolve_cookie_secure(env)?,
+            jwt_ttl_seconds: env.parse_or("JWT_TTL_SECONDS", JWT_TTL_SECONDS)?,
+            cookie_secure: env.parse_or("COOKIE_SECURE", COOKIE_SECURE)?,
             password_algorithm: jwt_config::resolve_password_algorithm(env)?,
-            login_rate_per_minute: jwt_config::resolve_login_rate_per_minute(env)?,
-            metrics_token: app_config::resolve_metrics_token(env),
+            login_rate_per_minute: env.parse_or("LOGIN_RATE_PER_MINUTE", LOGIN_RATE_PER_MINUTE)?,
+            metrics_token: env.optional("METRICS_TOKEN").map(SecretString::new),
 
-            ai_service_url: ai_config::resolve_ai_service_url(env),
-            ai_service_token: ai_config::resolve_ai_service_token(env),
-            ai_sync_max_concurrency: ai_config::resolve_ai_sync_max_concurrency(env)?,
-            ai_sync_timeout_ms: ai_config::resolve_ai_sync_timeout_ms(env)?,
-            ai_request_timeout_ms: ai_config::resolve_ai_request_timeout_ms(env)?,
+            ai_service_url: env
+                .string_or("AI_SERVICE_URL", AI_SERVICE_URL)
+                .trim_end_matches('/')
+                .to_string(),
+            ai_service_token: env.optional("AI_SERVICE_TOKEN").map(SecretString::new),
+            ai_sync_max_concurrency: env
+                .parse_or("AI_SYNC_MAX_CONCURRENCY", AI_SYNC_MAX_CONCURRENCY)?,
+            ai_sync_timeout_ms: env.parse_or("AI_SYNC_TIMEOUT_MS", AI_SYNC_TIMEOUT_MS)?,
+            ai_request_timeout_ms: env.parse_or("AI_REQUEST_TIMEOUT_MS", AI_REQUEST_TIMEOUT_MS)?,
+
+            data_gov_api_key: env.optional("DATA_GOV_API_KEY").map(SecretString::new),
 
             worker_id: worker_config::resolve_worker_id(env),
-            worker_concurrency: worker_config::resolve_worker_concurrency(env)?,
-            poll_interval_ms: worker_config::resolve_poll_interval_ms(env)?,
-            heartbeat_interval_ms: worker_config::resolve_heartbeat_interval_ms(env)?,
-            lease_duration_seconds: worker_config::resolve_lease_duration_seconds(env)?,
-            scheduler_enabled: worker_config::resolve_scheduler_enabled(env)?,
-            scheduler_tick_ms: worker_config::resolve_scheduler_tick_ms(env)?,
+            worker_concurrency: env.parse_or("WORKER_CONCURRENCY", WORKER_CONCURRENCY)?,
+            poll_interval_ms: env.parse_or("POLL_INTERVAL_MS", POLL_INTERVAL_MS)?,
+            heartbeat_interval_ms: env.parse_or("HEARTBEAT_INTERVAL_MS", HEARTBEAT_INTERVAL_MS)?,
+            lease_duration_seconds: env
+                .parse_or("LEASE_DURATION_SECONDS", LEASE_DURATION_SECONDS)?,
+            scheduler_enabled: env.parse_or("SCHEDULER_ENABLED", SCHEDULER_ENABLED)?,
+            scheduler_tick_ms: env.parse_or("SCHEDULER_TICK_MS", SCHEDULER_TICK_MS)?,
         })
     }
 }

@@ -5,13 +5,13 @@ The full, always-current reference is generated from the code:
 
 - OpenAPI 3.1: `GET /api/v1/openapi.json`
 - Swagger UI: `GET /api/v1/docs`
-- TypeScript types: [web/lib/api/v1/schema.ts](../web/lib/api/v1/schema.ts) (generated; CI checks it)
+- TypeScript types: [web/lib/api-schema.ts](../web/lib/api-schema.ts) (generated; CI checks it)
 
 This guide explains the concepts you need before reading the reference. The Django
 service is internal only ([contracts/ai-internal-v1.md](contracts/ai-internal-v1.md));
 its old public routes still work during the migration but are not part of this API.
 
-Base URL in local development: `http://localhost:4000`.
+Base URL in local development: `http://localhost:8080`.
 
 ## Conventions
 
@@ -105,7 +105,7 @@ Idempotency-Key: 6f1c...           (optional but recommended)
 ## Examples
 
 ```bash
-API=http://localhost:4000/api/v1
+API=http://localhost:8080/api/v1
 TOKEN=$(curl -s $API/auth/login -H 'content-type: application/json' \
   -d '{"identifier":"asha@example.com","password":"..."}' | jq -r .data.token)
 FARM=$(curl -s $API/me -H "authorization: Bearer $TOKEN" | jq '.data.farms[0].farm_id')
@@ -116,11 +116,13 @@ curl -s -X POST "$API/farms/$FARM/inventory" -H "authorization: Bearer $TOKEN" \
   -d '{"name":"Urea","quantity":10,"location":"Shed","cost":19.5,"selling_price":29.5}'
 ```
 
-TypeScript ([web/lib/api/v1/client.ts](../web/lib/api/v1/client.ts)):
+Web ([web/lib/api-client.ts](../web/lib/api-client.ts)). Components call the API directly;
+paths are relative to `/api/v1`, which Next.js forwards to the Rust API, and `data` is
+returned unwrapped:
 
 ```ts
-const api = createApiClient({ baseUrl: "http://localhost:4000", token });
-const job = await runJob(api, { job_type: "soil_fertility", farm_id, input }); // waits or polls
+const page = await apiClient.get<Page<InventoryItemDto>>(`/farms/${farmId}/inventory?limit=10`);
+const job = await apiClient.post<JobDto>("/jobs?wait=true", { job_type: "soil_fertility", farm_id, input });
 ```
 
 Android: `com.example.agriculture.api.AgriApiClient` plus `OfflineQueue`. See

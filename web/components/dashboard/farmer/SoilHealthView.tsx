@@ -12,8 +12,17 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Loader2, Beaker } from "lucide-react";
-import { api } from "@/lib";
+import { apiClient, type Page } from "@/lib/api-client";
+import type { JobDto, MeDto, SoilTestDto } from "@/lib/api-schema";
 import { toast } from "sonner";
+
+/** The farm this view works on: the first farm the user owns or manages (from /me). */
+async function currentFarmId(): Promise<number> {
+  const me = await apiClient.get<MeDto>("/me");
+  const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
+  if (!farm) throw new Error("You are not a member of any farm yet");
+  return farm.farm_id;
+}
 
 const requiredFields = [
   "N",
@@ -45,8 +54,15 @@ export default function SoilHealthView() {
 
   const fetchExisting = async () => {
     try {
-      const data = await api("api/farmer/soil").post();
-      if (data) setFormData(data);
+      const farmId = await currentFarmId();
+      const latest = (await apiClient.get<Page<SoilTestDto>>(`/farms/${farmId}/soil-tests?limit=1`)).items[0];
+      if (latest) {
+        setFormData({
+          ...Object.fromEntries(Object.entries(latest.parameters).map(([k, v]) => [k, String(v)])),
+          fertility_class: latest.fertility_class,
+          confidence: String(latest.confidence),
+        });
+      }
     } catch {
       console.warn("No previous soil analysis found.");
     }
@@ -73,10 +89,24 @@ export default function SoilHealthView() {
       const payload = Object.fromEntries(
         requiredFields.map((key) => [key, parseFloat(formData[key]!)]),
       );
-      const result = await api("api/farmer/soil", payload).post();
-      if (result) {
-        setFormData((prev) => ({ ...prev, ...result }));
+      const farmId = await currentFarmId();
+      const job = await apiClient.post<JobDto>("/jobs?wait=true", {
+        job_type: "soil_fertility",
+        farm_id: farmId,
+        input: payload,
+      });
+      if (job.status === "COMPLETED") {
+        const output = (job.result as { output?: { fertility_class?: string; confidence?: number } } | null)?.output ?? {};
+        setFormData((prev) => ({
+          ...prev,
+          fertility_class: output.fertility_class ?? "",
+          confidence: String(output.confidence ?? ""),
+        }));
         toast.success("Soil Analysis Complete!");
+      } else if (job.status === "FAILED" || job.status === "DEAD") {
+        throw new Error(job.error ?? "Soil analysis failed");
+      } else {
+        toast.info("Soil analysis is queued; check back in a moment.");
       }
     } catch (err: unknown) {
       toast.error(

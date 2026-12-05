@@ -1,6 +1,7 @@
 "use client";
 
-import { api } from "@/lib";
+import { apiClient } from "@/lib/api-client";
+import type { AdminDashboardDto } from "@/lib/api-schema";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -47,13 +48,12 @@ export default function AdminDashboardPage() {
   const fetchStats = async () => {
     setLoading(true);
     try {
-      const data = await api("api/admin/dashboard").post();
+      const d = await apiClient.get<AdminDashboardDto>("/admin/dashboard");
       setStats({
-        totalUsers: 0,
-        totalValuation: 0,
+        totalUsers: d?.total_users ?? 0,
+        totalValuation: Number(d?.total_inventory_value ?? 0),
         systemStatus: "Operational",
-        roleDistribution: [],
-        ...data,
+        roleDistribution: (d?.role_distribution ?? []).map((r) => ({ name: r.label, count: r.count })),
       });
     } catch (err) {
       console.error("Admin stats error:", err);

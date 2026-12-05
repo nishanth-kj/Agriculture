@@ -7,6 +7,16 @@ import { Bot, User as UserIcon, LogIn } from 'lucide-react'
 import { ChatBotMessage as Message } from '@/types';
 
 import { useAuth } from '@/context/AuthContext'
+import { apiClient, type Page } from '@/lib/api-client'
+import type { JobDto, MeDto, SoilTestDto } from '@/lib/api-schema'
+
+/** The farm this view works on: the first farm the user owns or manages (from /me). */
+async function currentFarmId(): Promise<number> {
+  const me = await apiClient.get<MeDto>('/me');
+  const farm = me.farms.find((f) => f.role === 'farm_owner' || f.role === 'farm_manager') ?? me.farms[0];
+  if (!farm) throw new Error('You are not a member of any farm yet');
+  return farm.farm_id;
+}
 
 export default function ChatBotWidget() {
   const { user, loading } = useAuth()
@@ -48,10 +58,11 @@ export default function ChatBotWidget() {
           ])
         }
 
-        const soilRes = await fetch('api/farmer/soil', { credentials: 'include', cache: 'no-store' })
-        if (soilRes.ok) {
-          const soilData = await soilRes.json()
-          setSoilData(soilData)
+        const farmId = await currentFarmId()
+        const soil = await apiClient.get<Page<SoilTestDto>>(`/farms/${farmId}/soil-tests?limit=1`)
+        const latest = soil.items[0]
+        if (latest) {
+          setSoilData(latest.parameters as unknown as Record<string, number>)
         }
       } catch (err) {
         console.error('Error fetching data:', err)
@@ -74,18 +85,26 @@ export default function ChatBotWidget() {
     setIsTyping(true)
 
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          message: input,
-          soilData,
-          userName: user?.name || 'Guest'
-        }),
-      })
+      const farmId = await currentFarmId()
+      const job = await apiClient.post<JobDto>('/jobs?wait=true', {
+        job_type: 'assistant_chat',
+        farm_id: farmId,
+        // The farm's latest soil test gives the assistant context, as the chat always did.
+        input: {
+          message: soilData
+            ? `My latest soil test: ${Object.entries(soilData).map(([k, v]) => `${k}=${v}`).join(', ')}.
 
-      const data = await res.json()
+${input}`
+            : input,
+        },
+      })
+      const reply = (job.result as { output?: { reply?: string } } | null | undefined)?.output?.reply
+      const data = {
+        response:
+          job.status === 'COMPLETED' && reply
+            ? reply
+            : "I'm a bit busy right now. Please ask again in a moment.",
+      }
       setMessages(prev => [
         ...prev,
         {

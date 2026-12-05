@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use crate::config::ConfigError;
 use crate::utils::EnvReader;
 
 /// Runtime settings for the job worker loops (built from `AppConfig`).
@@ -40,34 +39,4 @@ pub fn resolve_worker_id(env: &EnvReader) -> String {
             &uuid::Uuid::new_v4().simple().to_string()[..8]
         )
     })
-}
-
-/// `WORKER_CONCURRENCY`, default [`WORKER_CONCURRENCY`].
-pub fn resolve_worker_concurrency(env: &EnvReader) -> Result<usize, ConfigError> {
-    env.parse_or("WORKER_CONCURRENCY", WORKER_CONCURRENCY)
-}
-
-/// `POLL_INTERVAL_MS`, default [`POLL_INTERVAL_MS`].
-pub fn resolve_poll_interval_ms(env: &EnvReader) -> Result<u64, ConfigError> {
-    env.parse_or("POLL_INTERVAL_MS", POLL_INTERVAL_MS)
-}
-
-/// `HEARTBEAT_INTERVAL_MS`, default [`HEARTBEAT_INTERVAL_MS`].
-pub fn resolve_heartbeat_interval_ms(env: &EnvReader) -> Result<u64, ConfigError> {
-    env.parse_or("HEARTBEAT_INTERVAL_MS", HEARTBEAT_INTERVAL_MS)
-}
-
-/// `LEASE_DURATION_SECONDS`, default [`LEASE_DURATION_SECONDS`].
-pub fn resolve_lease_duration_seconds(env: &EnvReader) -> Result<i32, ConfigError> {
-    env.parse_or("LEASE_DURATION_SECONDS", LEASE_DURATION_SECONDS)
-}
-
-/// `SCHEDULER_ENABLED`, default [`SCHEDULER_ENABLED`].
-pub fn resolve_scheduler_enabled(env: &EnvReader) -> Result<bool, ConfigError> {
-    env.parse_or("SCHEDULER_ENABLED", SCHEDULER_ENABLED)
-}
-
-/// `SCHEDULER_TICK_MS`, default [`SCHEDULER_TICK_MS`].
-pub fn resolve_scheduler_tick_ms(env: &EnvReader) -> Result<u64, ConfigError> {
-    env.parse_or("SCHEDULER_TICK_MS", SCHEDULER_TICK_MS)
 }

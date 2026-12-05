@@ -4,8 +4,8 @@
 
 | Service | Image / command | Scale | Needs |
 | --- | --- | --- | --- |
-| api | `ghcr.io/<owner>/agriculture-api` → `/app/agriculture-api` | ≥ 2 replicas behind a load balancer | PostgreSQL, ai |
-| worker | same image → `/app/agriculture-api worker` | 1+ (each runs workers, sweeper and scheduler; scheduler is safe with many) | PostgreSQL, ai |
+| api | `ghcr.io/<owner>/agriculture-api` → `agriculture-api` | ≥ 2 replicas behind a load balancer | PostgreSQL, ai |
+| worker | same image → `agriculture-api worker` | 1+ (each runs workers, sweeper and scheduler; scheduler is safe with many) | PostgreSQL, ai |
 | ai | `ghcr.io/<owner>/agriculture-ai` | 1+ on the **private** network | Gemini key |
 | web | `ghcr.io/<owner>/agriculture-web` | 1+ | api (and PostgreSQL until P10) |
 | PostgreSQL | managed or host install (16+) | primary + backups | — |
@@ -33,15 +33,14 @@ No Redis. PostgreSQL is the database and the job queue.
 
 ## Order of operations for a release
 
-1. Take a backup ([backup-restore.md](backup-restore.md)).
+1. Take a database backup (`pg_dump --format=custom`).
 2. Run migrations once: `agriculture-api migrate`. Migrations are expand-only and safe for
    the running version.
 3. Deploy `ai`, then `worker`, then `api`, then `web`. Each waits for the previous one
    to be healthy (`/internal/v1/health/`, `/health/ready`).
 4. Smoke test: `GET /health/ready`, log in, `GET /api/v1/me`, and submit a
    `crop_recommendation` job with `?wait=true`.
-5. Watch the alerts in [../../ops/monitoring/alerts.yml](../../ops/monitoring/alerts.yml)
-   for 30 minutes.
+5. Watch logs, `/metrics` and `/health/ready` for 30 minutes.
 
 ## Bootstrap the first admin
 

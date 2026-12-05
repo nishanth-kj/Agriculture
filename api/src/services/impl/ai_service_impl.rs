@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 use crate::config::SERVICE_TOKEN_HEADER;
 use crate::exceptions::AiError;
 use crate::services::ai_service::{AiFuture, AiServiceTrait};
+use crate::utils::metrics;
+use crate::utils::trace_context::{current_traceparent, TRACEPARENT_HEADER};
 use crate::utils::SecretString;
 
 pub struct AiServiceImpl {
@@ -69,7 +71,13 @@ impl AiServiceTrait for AiServiceImpl {
             if let Some(t) = &self.token {
                 req = req.header(SERVICE_TOKEN_HEADER, t.expose());
             }
-            let resp = req.send().await.map_err(|e| {
+            if let Some(traceparent) = current_traceparent() {
+                req = req.header(TRACEPARENT_HEADER, traceparent);
+            }
+            let started = std::time::Instant::now();
+            let sent = req.send().await;
+            metrics::AI_DURATION.observe(started.elapsed().as_secs_f64());
+            let resp = sent.map_err(|e| {
                 AiError::Retryable(format!("AI service unreachable: {}", e.without_url()))
             })?;
             let status = resp.status().as_u16();

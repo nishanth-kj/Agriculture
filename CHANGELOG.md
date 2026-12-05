@@ -7,6 +7,28 @@ The release workflow publishes the section matching the pushed tag.
 
 ## [Unreleased]
 
+### Changed
+
+- Toolchains and images on the latest LTS: Rust 1.100, Node.js 26, PostgreSQL 19, Debian 13,
+  Java 25, Django 5.2 LTS. The AI service stays on Python 3.12.
+- Web on Next.js 16 and React 19; `middleware.ts` is now `proxy.ts`. zod 4, sharp 0.35.
+- The dependency audit in CI is now blocking.
+
+### Removed
+
+- `ops/` (backup/restore scripts, load test, alert rules) and the CI backup round-trip step.
+- Unused web dependencies (LangChain, NextUI, MUI Next.js, axios, js-cookie, `@google/genai`)
+  and the unused in-browser LLM engine (`@xenova/transformers`).
+
+### Security
+
+- Rust: cookie 0.18 and no HTTP/2 (RUSTSEC-2026-0594, RUSTSEC-2026-0258).
+- Web and AI dependencies upgraded past all known advisories.
+
+### Fixed
+
+- Backup restore verification reads `schema_migrations`.
+
 ## [0.2.0] - 2026-11-30
 
 Platform modernization ([#34](https://github.com/nishanth-kj/Agriculture/issues/34)).

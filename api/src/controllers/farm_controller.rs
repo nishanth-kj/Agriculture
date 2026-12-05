@@ -5,7 +5,6 @@ use actix_web::{web, HttpResponse};
 use tracing_actix_web::RequestId;
 use uuid::Uuid;
 
-use crate::controllers::auth_controller::rid;
 use crate::exceptions::AppException;
 use crate::models::{
     AddMemberRequest, CreateFarmRequest, CreateInventoryRequest, CreateScheduleRequest,
@@ -16,6 +15,7 @@ use crate::models::{ApiErrorResponse, ApiResponse};
 use crate::services::{
     FarmServiceImpl, InsightServiceImpl, InventoryServiceImpl, ScheduleServiceImpl,
 };
+use crate::utils::rid;
 use crate::utils::AuthUser;
 use crate::utils::{Page, PageQuery};
 

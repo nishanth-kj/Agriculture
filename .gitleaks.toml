@@ -1,9 +1,0 @@
-title = "Agriculture Gitleaks configuration"
-
-[extend]
-useDefault = true
-
-[allowlist]
-description = "Allow the deterministic JWT test fixture from its historical commit; it is not a production credential."
-paths = ['''^api/src/utils/jwt\.rs$''']
-regexes = ['''let secret = "0123456789abcdef0123";''']

@@ -12,9 +12,7 @@
 | Queue concurrency | 60 jobs × 8 concurrent claimers with zero duplicates; lease expiry and fencing; backoff to dead letter; worker drain; two schedulers never double-fire | `api/tests/queue_test.rs` | ✓ | 5 |
 | Contract (Django) | auth fail-closed, envelope, validation, 503/502 mapping, LLM JSON normalization, prompt delimiting, artifact checksums and tamper refusal | `ai/internal/tests.py` | ✓ | 15 |
 | Contract (web) | generated types equal the API's OpenAPI | `web/scripts/gen-api-types.mjs --check` | ✓ | — |
-| Web unit | legacy-shape mappers | `web/lib/api/v1/legacy.test.ts` | ✓ | 5 |
 | Android unit | client auth, problems, 401 handling, idempotent offline replay | `mobile/android/app/src/test` | ✓ | 4 |
-| Load | read/write mix with p95 and error budgets | `ops/load/load.mjs` | manual / pre-release | — |
 | Dependency audit | cargo-audit, npm audit, pip-audit | CI `security` job (weekly + PR, report-only) | ✓ | — |
 
 ## Gates
@@ -41,11 +39,6 @@ Before a release, additionally ([../release.md](../release.md)):
 - A bug fix comes with a test that fails without the fix.
 - Tests never touch a shared database. Use `TestDb`, which creates and drops a database
   per test.
-
-## Baseline numbers (2026-11-30, debug build, laptop, local PostgreSQL 18)
-
-`node ops/load/load.mjs http://127.0.0.1:4082 20 15` gave 644 req/s and overall p95
-44 ms, with 0 errors in 9,675 requests.
 
 ## Not yet covered
 

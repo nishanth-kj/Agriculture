@@ -16,7 +16,7 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         // Rust API (/api/v1). Emulator reaches the host as 10.0.2.2. Override per build type.
-        buildConfigField "String", "API_BASE_URL", "\"http://10.0.2.2:4000\""
+        buildConfigField "String", "API_BASE_URL", "\"http://10.0.2.2:8080\""
         buildConfigField "String", "WEB_BASE_URL", "\"http://10.0.2.2:3000\""
     }
 

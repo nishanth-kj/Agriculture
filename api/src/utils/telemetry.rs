@@ -8,6 +8,8 @@ use tracing_actix_web::RequestId;
 
 use tracing_subscriber::{fmt, EnvFilter};
 
+use crate::utils::metrics;
+use crate::utils::trace_context::{with_trace, TraceContext, TRACEPARENT_HEADER};
 use crate::utils::{EnvReader, LoggerUtil};
 
 pub const REQUEST_ID_HEADER: &str = "x-request-id";
@@ -111,8 +113,15 @@ pub async fn log_requests(
     let path = req.path().to_string();
     let request_id = req.extensions().get::<RequestId>().copied();
     let rid = request_id.map(|id| id.to_string()).unwrap_or_default();
+    let trace = TraceContext::continue_from(
+        req.headers()
+            .get(TRACEPARENT_HEADER)
+            .and_then(|v| v.to_str().ok()),
+    );
 
-    let mut res = next.call(req).await?;
+    let mut res = with_trace(trace.clone(), next.call(req)).await?;
+    let elapsed = started.elapsed();
+    metrics::HTTP_DURATION.observe(elapsed.as_secs_f64());
 
     if let Ok(value) = HeaderValue::from_str(&rid) {
         if !rid.is_empty() {
@@ -120,13 +129,23 @@ pub async fn log_requests(
                 .insert(HeaderName::from_static(REQUEST_ID_HEADER), value);
         }
     }
-    LoggerUtil::log_request(
-        &method,
-        &path,
-        res.status().as_u16(),
-        started.elapsed().as_millis(),
-        &rid,
+    if let Ok(value) = HeaderValue::from_str(&trace.header_value()) {
+        res.headers_mut()
+            .insert(HeaderName::from_static(TRACEPARENT_HEADER), value);
+    }
+    // Access line: `[GET] /api/v1/farms -> 200 (3ms) rid=<id> trace=<id>`.
+    // Server errors log as errors, client errors as warnings, the rest as info.
+    let status = res.status().as_u16();
+    let line = format!(
+        "[{method}] {path} -> {status} ({}ms) rid={rid} trace={}",
+        elapsed.as_millis(),
+        trace.trace_id
     );
+    match status {
+        500.. => LoggerUtil::error(&line),
+        400..=499 => LoggerUtil::warning(&line),
+        _ => LoggerUtil::info(&line),
+    }
     Ok(res)
 }
 

@@ -152,6 +152,7 @@ cp .env.example .env
 | Variable | Required | Description |
 | --- | --- | --- |
 | `RUST_API_URL` | Yes | Rust API base URL, e.g. `http://localhost:8080`. The web app is UI only: it has no database or secrets, and `/api/v1/*` is forwarded here (read at build time). |
+| `NEXT_PUBLIC_SITE_URL` | Yes in production | Public URL of the site, e.g. `https://agritech.example`; used for canonical URLs, hreflang and the sitemap (read at build time). |
 
 ---
 

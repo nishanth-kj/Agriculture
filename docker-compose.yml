@@ -97,6 +97,7 @@ services:
       target: runner
       args:
         RUST_API_URL: http://api:8080
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
     restart: unless-stopped
     ports:
       - "3000:3000"

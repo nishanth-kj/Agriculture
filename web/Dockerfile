@@ -26,7 +26,10 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # next.config.ts forwards /api/v1/* to the Rust API; rewrites are fixed at build time.
 ARG RUST_API_URL=http://api:8080
+# Public site URL for canonical URLs and the sitemap (inlined at build time).
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ENV RUST_API_URL=${RUST_API_URL} \
+    NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
     SKIP_ENV_VALIDATION=true
 RUN --mount=type=cache,target=/app/.next/cache \
     npm run build

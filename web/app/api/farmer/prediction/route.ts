@@ -1,24 +1,30 @@
+import * as rust from '@/lib/api/v1/routes';
+import { rustEnabled } from '@/lib/api/v1/proxy';
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai'
 
 import { PestPredictionRequest, PestPredictionResponse, ApiErrorResponse as ErrorResponse } from "@/types";
+import { getGeminiApiKey } from '@/lib/env';
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!)
-const model = genAI.getGenerativeModel({
-  model: "gemini-1.5-flash",
-  safetySettings: [
-    {
-      category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-      threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-    },
-    {
-      category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-      threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-    },
-  ],
-})
+function getPestModel() {
+  const genAI = new GoogleGenerativeAI(getGeminiApiKey())
+  return genAI.getGenerativeModel({
+    model: "gemini-1.5-flash",
+    safetySettings: [
+      {
+        category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+        threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+      },
+      {
+        category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+        threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+      },
+    ],
+  })
+}
 
 export async function POST(req: NextRequest): Promise<NextResponse<PestPredictionResponse | ErrorResponse>> {
+  if (rustEnabled()) return rust.pestPrediction(req);
   try {
     const body: PestPredictionRequest = await req.json()
     const { message, cropType, location, observedSymptoms, growthStage, weather } = body
@@ -57,6 +63,7 @@ Format:
 }
 `.trim()
 
+    const model = getPestModel()
     const result = await model.generateContent({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
@@ -114,6 +121,7 @@ List 3-5 common pests for ${cropType} in ${location}. Respond as a JSON array.
 Example: ["Brown Plant Hopper", "Rice Stem Borer"]
     `.trim()
 
+      const model = getPestModel()
       const result = await model.generateContent({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {

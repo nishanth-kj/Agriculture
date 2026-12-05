@@ -26,7 +26,6 @@ export * from "@/types/interfaces/new-soil";
 export * from "@/types/interfaces/new-stock";
 export * from "@/types/interfaces/new-user-role";
 export * from "@/types/interfaces/new-user";
-export * from "@/types/interfaces/role-model";
 export * from "@/types/interfaces/role-type";
 export * from "@/types/interfaces/soil";
 export * from "@/types/interfaces/stock";

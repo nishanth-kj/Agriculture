@@ -1,7 +1,7 @@
 import { ValidationException, NotFoundException } from '@/lib/server';
 import { STATUS } from '@/lib';
 import { NewStock, Stock, ApiErrorCode } from '@/types';
-import { eq, asc, desc, sql } from "drizzle-orm";
+import { and, eq, asc, desc, sql } from "drizzle-orm";
 import db from '@/lib/drizzle';
 import { stock } from "@/drizzle/schema";
 
@@ -17,8 +17,6 @@ export class StockService {
    * Get paginated and sorted stock items for a user
    */
   static async listPaginated(userId: number, pagination: { pageNumber: number, size: number, sortBy?: string, sortOrder?: 'asc' | 'desc' }) {
-    let query = db.select().from(stock).where(eq(stock.userId, userId));
-
     // Get total count
     const [countResult] = await db.select({ count: sql<number>`count(*)` })
       .from(stock)
@@ -27,18 +25,23 @@ export class StockService {
     const total = Number(countResult.count);
     const totalPages = Math.ceil(total / pagination.size);
 
-    // Handle dynamic sorting
-    if (pagination.sortBy && (stock as any)[pagination.sortBy]) {
-      const orderFn = pagination.sortOrder === 'asc' ? asc : desc;
-      query = (query as any).orderBy(orderFn((stock as any)[pagination.sortBy]));
-    } else {
-      query = (query as any).orderBy(desc(stock.createdAt));
-    }
+    // Sorting is restricted to an allow-list of columns (sortBy comes from the request).
+    const sortable = {
+      name: stock.name,
+      quantity: stock.quantity,
+      location: stock.location,
+      cost: stock.cost,
+      sellingPrice: stock.sellingPrice,
+      createdAt: stock.createdAt,
+      updatedAt: stock.updatedAt,
+    };
+    const column = sortable[pagination.sortBy as keyof typeof sortable] ?? stock.createdAt;
 
-    const results = await (query as any)
+    const results = await db.select().from(stock)
+      .where(eq(stock.userId, userId))
+      .orderBy(pagination.sortOrder === 'asc' ? asc(column) : desc(column))
       .limit(pagination.size)
-      .offset((pagination.pageNumber - 1) * pagination.size)
-      .$dynamic();
+      .offset((pagination.pageNumber - 1) * pagination.size);
 
     return {
       items: results,
@@ -85,13 +88,17 @@ export class StockService {
   /**
    * Update an existing stock item
    */
-  static async update(id: number, data: Partial<NewStock>): Promise<Stock> {
+  static async update(id: number, userId: number, data: Partial<NewStock>): Promise<Stock> {
+    // Never allow ownership to be reassigned through an update payload.
+    const changes: Partial<NewStock> & { id?: unknown } = { ...data };
+    delete changes.userId;
+    delete changes.id;
     const [updatedStock] = await db.update(stock)
       .set({
-        ...data,
+        ...changes,
         updatedAt: Math.floor(Date.now() / 1000)
       })
-      .where(eq(stock.id, id))
+      .where(and(eq(stock.id, id), eq(stock.userId, userId)))
       .returning();
 
     if (!updatedStock) {
@@ -104,13 +111,14 @@ export class StockService {
   /**
    * Soft Delete a stock item (Set status to 0)
    */
-  static async delete(id: number): Promise<Stock> {
+  static async delete(id: number, userId: number): Promise<Stock> {
+    // Scoped to the owner: a user can only deactivate their own stock (SEC-02).
     const [updatedStock] = await db.update(stock)
       .set({
         status: STATUS.INACTIVE.code,
         updatedAt: Math.floor(Date.now() / 1000)
       })
-      .where(eq(stock.id, id))
+      .where(and(eq(stock.id, id), eq(stock.userId, userId)))
       .returning();
 
     if (!updatedStock) {

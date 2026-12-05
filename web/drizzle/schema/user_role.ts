@@ -1,11 +1,11 @@
 import { pgTable, integer, bigint, primaryKey, index } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { user } from "./user";
-import { role } from "./role";
 
 export const userRole = pgTable("user_role", {
   userId: integer("user_id").notNull().references(() => user.id, { onDelete: 'cascade' }),
-  roleId: integer("role_id").notNull().references(() => role.id, { onDelete: 'cascade' }),
+  // GlobalRole code: 1 = ADMIN, 2 = FARMER, 3 = WORKER (no lookup table).
+  roleId: integer("role_id").notNull(),
   status: integer("status").default(1).notNull(),
   createdBy: integer("created_by").references(() => user.id),
   createdAt: bigint("created_at", { mode: "number" }).default(sql`extract(epoch from now())::bigint`).notNull(),

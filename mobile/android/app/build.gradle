@@ -14,13 +14,22 @@ android {
         versionName "1.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        // Rust API (/api/v1). Emulator reaches the host as 10.0.2.2. Override per build type.
+        buildConfigField "String", "API_BASE_URL", "\"http://10.0.2.2:4000\""
+        buildConfigField "String", "WEB_BASE_URL", "\"http://10.0.2.2:3000\""
     }
 
     buildTypes {
         release {
+            buildConfigField "String", "API_BASE_URL", "\"https://api.example.com\""
+            buildConfigField "String", "WEB_BASE_URL", "\"https://app.example.com\""
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+    buildFeatures {
+        buildConfig true
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
@@ -34,6 +43,8 @@ dependencies {
     implementation libs.activity
     implementation libs.constraintlayout
     testImplementation libs.junit
+    // Real org.json for JVM unit tests (android.jar only has stubs).
+    testImplementation libs.org.json
     androidTestImplementation libs.ext.junit
     androidTestImplementation libs.espresso.core
 }

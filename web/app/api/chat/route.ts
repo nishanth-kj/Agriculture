@@ -1,25 +1,30 @@
+import * as rust from '@/lib/api/v1/routes';
+import { rustEnabled } from '@/lib/api/v1/proxy';
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai'
 
 import { ChatRequest, ChatResponse, ApiErrorResponse as ErrorResponse } from "@/types";
+import { getGeminiApiKey } from '@/lib/env';
 
-// Initialize Gemini AI with safety settings
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!)
-const model = genAI.getGenerativeModel({
-  model: "gemini-1.5-flash",
-  safetySettings: [
-    {
-      category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-      threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-    },
-    {
-      category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-      threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-    },
-  ],
-})
+function getGeminiModel() {
+  const genAI = new GoogleGenerativeAI(getGeminiApiKey())
+  return genAI.getGenerativeModel({
+    model: "gemini-1.5-flash",
+    safetySettings: [
+      {
+        category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+        threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+      },
+      {
+        category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+        threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+      },
+    ],
+  })
+}
 
 export async function POST(req: NextRequest): Promise<NextResponse<ChatResponse | ErrorResponse>> {
+  if (rustEnabled()) return rust.chat(req);
   try {
     const body: ChatRequest = await req.json()
 
@@ -78,6 +83,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<ChatResponse 
     `.trim()
 
     // Generate content
+    const model = getGeminiModel()
     const result = await model.generateContent({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
@@ -129,7 +135,7 @@ function formatSoilData(data: Record<string, number>): string {
 
 async function generateRelatedTopics(question: string): Promise<string[]> {
   try {
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!)
+    const genAI = new GoogleGenerativeAI(getGeminiApiKey())
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" })
 
     const prompt = `

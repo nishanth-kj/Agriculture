@@ -8,11 +8,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "generate": "drizzle-kit generate",
-    "migrate": "drizzle-kit migrate",
+    "typecheck": "next typegen && tsc --noEmit",
+    "env:check": "tsx scripts/validate-env.ts",
     "seed": "tsx drizzle/seed/seed.ts",
     "studio": "drizzle-kit studio",
-    "postinstall": "drizzle-kit generate && drizzle-kit migrate && npm run seed"
+    "test": "node --experimental-strip-types --test lib/api/v1/legacy.test.ts tests/*.test.ts",
+    "api:types": "node scripts/gen-api-types.mjs http://localhost:4000/api/v1/openapi.json lib/api/v1/schema.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.13.1",

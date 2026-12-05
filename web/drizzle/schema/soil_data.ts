@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { user } from "./user";
 
 export const soilData = pgTable("soil_data", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  id: integer("soil_data_id").primaryKey().generatedAlwaysAsIdentity(),
   userId: integer("user_id").notNull().references(() => user.id),
   b: doublePrecision("b").notNull(),
   cu: doublePrecision("cu").notNull(),

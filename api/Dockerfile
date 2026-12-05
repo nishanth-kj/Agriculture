@@ -1,60 +1,63 @@
-# Use a lightweight Python base image with Python 3.12
-FROM python:3.12-slim
+# ==============================================================================
+# Multi-stage cached Dockerfile for the Agriculture Rust API (API and worker: `agriculture-api worker`)
+# (same pattern as Post-Board: dependency layer cached separately from sources)
+# ==============================================================================
 
-# Copy uv from the official image
-# Install uv via pip
-# Install uv via pip
-RUN pip install uv
-# Default to CPU; can be overridden at runtime
-ENV USE_GPU=false
-# Increase timeout for downloading large dependencies (like torch/cuda)
-ENV UV_HTTP_TIMEOUT=1200
-# Suppress warning about hardlinks during build
-ENV UV_LINK_MODE=copy
-# Set HuggingFace cache directory
-ENV HF_HOME=/app/.cache/huggingface
-# Compile python bytecode for faster startup
-ENV UV_COMPILE_BYTECODE=1
+# ------------------------------------------------------------------------------
+# Stage 1: build release binaries
+# ------------------------------------------------------------------------------
+FROM rust:1.100-trixie AS builder
 
-# Set working directory
+WORKDIR /usr/src/api
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq-dev pkg-config ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# 1. Manifests + dummy sources so external dependencies compile into a cached layer
+COPY Cargo.toml Cargo.lock build.rs ./
+RUN mkdir -p src && \
+    echo "pub fn dummy() {}" > src/lib.rs && \
+    echo "fn main() {}" > src/main.rs
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    cargo build --release --bin agriculture-api && \
+    rm -rf target/release/deps/agriculture_api* \
+           target/release/deps/agriculture-api* \
+           target/release/agriculture-api*
+
+# 2. Real sources (migrations are embedded into the binaries at compile time)
+COPY src ./src
+COPY migrations ./migrations
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    cargo build --release --bin agriculture-api
+
+# ------------------------------------------------------------------------------
+# Stage 2: minimal runtime
+# ------------------------------------------------------------------------------
+FROM debian:trixie-slim AS runner
+
 WORKDIR /app
 
-# Set location for the virtual environment
-ENV UV_PROJECT_ENVIRONMENT=/venv
-# Update PATH to use the virtual environment
-ENV PATH="/venv/bin:$PATH"
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 ca-certificates tzdata curl \
+    && rm -rf /var/lib/apt/lists/*
 
-# Copy dependency definition
-COPY pyproject.toml uv.lock ./
+RUN groupadd -g 1001 agri && useradd -u 1001 -g agri -s /bin/false -m agri
 
-# Install dependencies using uv
-# Use --frozen to respect lockfile
-RUN uv sync --frozen
+COPY --from=builder /usr/src/api/target/release/agriculture-api /app/agriculture-api
 
-# Copy the entire app code into the container
-COPY . .
+USER agri
 
-# Pre-download models to avoid timeouts on Render
-RUN python download_models.py
+ENV PORT=4000 \
+    RUST_LOG=info
 
-# Collect static files
-RUN python manage.py collectstatic --noinput
+EXPOSE 4000
 
-# Expose the port that Django will run on
-EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
+    CMD curl -fsS http://localhost:${PORT}/health/live || exit 1
 
-# Optimization for Render: Prevent OOM and ensure port binds quickly
-ENV TF_CPP_MIN_LOG_LEVEL=3
-ENV TF_ENABLE_ONEDNN_OPTS=0
-ENV MALLOC_TRIM_THRESHOLD_=100000
-
-# Thread pinning to reduce memory overhead and contention
-ENV TF_NUM_INTEROP_THREADS=1
-ENV TF_NUM_INTRAOP_THREADS=1
-ENV OMP_NUM_THREADS=1
-ENV MKL_NUM_THREADS=1
-
-# Command to run the Django server
-# We use one worker with threads to stay under Render's memory limit (512MB-1GB)
-# --preload ensures the master process loads the app once
-CMD ["sh", "-c", "uv run gunicorn agri_backend.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 1 --threads 4 --timeout 300 --preload"]
+CMD ["/app/agriculture-api"]

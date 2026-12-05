@@ -1,0 +1,5 @@
+# Diesel CLI settings. Table definitions are hand-written next to their row structs in
+# src/models/entities/<table>_entity.rs (no generated schema file).
+
+[migrations_directory]
+dir = "migrations"

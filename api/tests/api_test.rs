@@ -741,7 +741,7 @@ async fn expired_and_wrong_secret_tokens_are_rejected() {
             &app,
             actix_web::test::TestRequest::get()
                 .uri("/api/v1/me")
-                .cookie(actix_web::cookie::Cookie::new("token", bad.clone()))
+                .cookie_0_18(actix_web::cookie_0_18::Cookie::new("token", bad.clone()))
                 .to_request(),
         )
         .await;

@@ -7,7 +7,7 @@ This guide covers the installation process for the AgriTech platform. You can ch
 - **Git**: For cloning the repository.
 - **Docker and Docker Compose** (for Docker setup).
 - **Python 3.12+** (for manual backend setup).
-- **Node.js 22+** and **npm** (for manual frontend setup).
+- **Node.js 26 LTS+** and **npm** (for manual frontend setup).
 
 ---
 

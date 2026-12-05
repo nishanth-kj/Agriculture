@@ -6,7 +6,7 @@
 # ------------------------------------------------------------------------------
 # Stage 1: build release binaries
 # ------------------------------------------------------------------------------
-FROM rust:1.85-bookworm AS builder
+FROM rust:1.100-trixie AS builder
 
 WORKDIR /usr/src/api
 
@@ -38,7 +38,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # ------------------------------------------------------------------------------
 # Stage 2: minimal runtime
 # ------------------------------------------------------------------------------
-FROM debian:bookworm-slim AS runner
+FROM debian:trixie-slim AS runner
 
 WORKDIR /app
 

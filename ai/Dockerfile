@@ -1,6 +1,6 @@
 # Internal AI/ML service (ADR-0004). Model artifacts are committed under */static/, so the
 # image needs no download step. GPT-2/torch/transformers were removed in P5 (#41).
-FROM python:3.12-slim
+FROM python:3.12-slim-trixie
 
 RUN pip install --no-cache-dir uv
 

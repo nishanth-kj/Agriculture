@@ -6,7 +6,7 @@ Welcome to the AgriTech documentation. This directory contains detailed guides f
 
 - **[Installation Guide](installation.md)**: Setting up the project using Docker or manual installation for backend and frontend.
 - **[API Reference](api.md)**: REST API endpoints, request/response formats, and examples.
-- **[Contributing](../web/app/contribution/page.tsx)**: Guidelines for contributing code (see the Contribution page on the website).
+- **[Contributing](../CONTRIBUTING.md)**: Branch naming (`AGRI-<issue>-<section>-<what>`), PR descriptions and version policy.
 
 ## Project Overview
 
@@ -15,7 +15,7 @@ AgriTech is an AI-powered agriculture platform with three modules:
 | Module | Directory | Technology |
 |--------|-----------|------------|
 | Public API | `api/` | Rust, Actix Web 4, Diesel, PostgreSQL |
-| AI/ML service | `ai/` | Django 5, Django REST Framework, Python 3.12 |
+| AI/ML service | `ai/` | Django 5.2 LTS, Django REST Framework, Python 3.12 |
 | Web Dashboard | `web/` | Next.js 15, React 18, TypeScript |
 | Mobile App | `mobile/` | Android (Kotlin/Java, Gradle) |
 

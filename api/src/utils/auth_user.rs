@@ -64,7 +64,7 @@ pub fn token_from_request(req: &HttpRequest) -> Option<String> {
             }
         }
     }
-    req.cookie(AUTH_COOKIE_NAME)
+    req.cookie_0_18(AUTH_COOKIE_NAME)
         .map(|c| c.value().to_string())
         .filter(|v| !v.is_empty())
 }

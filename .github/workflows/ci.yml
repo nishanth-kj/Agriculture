@@ -20,7 +20,7 @@ jobs:
     name: Secret & Env Hygiene Scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -34,7 +34,7 @@ jobs:
           fi
 
       - name: Run Gitleaks secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: "false"
@@ -47,7 +47,7 @@ jobs:
         working-directory: api
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -64,7 +64,7 @@ jobs:
       AI_SERVICE_TOKEN: ci-only-service-token
       CARGO_TERM_COLOR: always
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -105,7 +105,7 @@ jobs:
             --network host \
             -v "${PWD}/ops/backup:/ops/backup:ro" \
             -v "/tmp/agri-ci-backups:/backups" \
-            postgres:17-bookworm \
+            postgres:19-trixie \
             bash -euo pipefail -c '
               DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/agriculture" bash /ops/backup/pg-backup.sh /backups
               DUMP_FILE="$(ls -1t /backups/agriculture-*.dump | head -n 1)"
@@ -113,7 +113,7 @@ jobs:
               psql "postgresql://postgres:postgres@127.0.0.1:5432/postgres" -c "CREATE DATABASE agriculture_restore;"
               TARGET_URL="postgresql://postgres:postgres@127.0.0.1:5432/agriculture_restore" bash /ops/backup/pg-restore.sh "${DUMP_FILE}"
             '
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: openapi
@@ -129,14 +129,14 @@ jobs:
       run:
         working-directory: ai
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Byte-compile all modules
         run: python -m compileall -q agri_backend crop_rf crop_yield soil_fertility predictor utils internal
       # Contract tests patch inference, so only the web framework is needed (no TensorFlow).
-      - run: pip install "Django>=5.1.2" "djangorestframework>=3.15" "django-cors-headers>=4" python-dotenv whitenoise
+      - run: pip install "Django>=5.2.20,<6" "djangorestframework>=3.15" "django-cors-headers>=4" python-dotenv whitenoise
       - run: python manage.py check
       - run: python manage.py test internal -v 2
       - name: Lockfile matches pyproject
@@ -149,10 +149,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
@@ -178,7 +178,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [secret-scan, web, ai]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate Compose configuration
         env:
           JWT_SECRET: local-dev-only-00000000000000000000000
@@ -215,12 +215,12 @@ jobs:
       run:
         working-directory: mobile/android
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
       - name: JVM unit tests (API client + offline queue)
         run: bash ./gradlew --no-daemon testDebugUnitTest
 
@@ -230,7 +230,7 @@ jobs:
     # Report-only until the existing advisory baseline is triaged (#45); then remove.
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Rust advisories (cargo-audit)
         working-directory: api
         run: cargo install cargo-audit --locked --quiet && cargo audit

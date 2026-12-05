@@ -123,7 +123,7 @@ services:
   # Optional containerized PostgreSQL for machines without a host installation:
   #   docker compose --profile db up --build
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     profiles: ["db"]
     restart: unless-stopped
     environment:

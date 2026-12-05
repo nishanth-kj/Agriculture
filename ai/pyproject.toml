@@ -5,7 +5,7 @@ description = "Agricultural prediction and management API"
 #readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "Django>=5.1.2",
+    "Django>=5.2.20,<6",
     "djangorestframework>=3.15.0",
     "django-cors-headers>=4.0.0",
     "python-dotenv>=1.0.0",

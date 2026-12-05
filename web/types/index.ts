@@ -20,16 +20,8 @@ export * from "@/types/data/weather-data.type";
 export * from "@/types/data/worker.type";
 
 // Model (Database Table Entities - Interfaces)
-export * from "@/types/interfaces/crop-prediction";
 export * from "@/types/interfaces/crop";
-export * from "@/types/interfaces/new-soil";
-export * from "@/types/interfaces/new-stock";
-export * from "@/types/interfaces/new-user-role";
-export * from "@/types/interfaces/new-user";
 export * from "@/types/interfaces/role-type";
-export * from "@/types/interfaces/soil";
-export * from "@/types/interfaces/stock";
-export * from "@/types/interfaces/user-role";
 export * from "@/types/interfaces/user";
 export * from "@/types/interfaces/worker";
 

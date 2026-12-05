@@ -1,7 +1,6 @@
 /**
  * Client-safe Library barrel
- * ⚠️  Do NOT add server-only modules here (drizzle, auth, cors, api/response).
- *     Those live in @/lib/server and are only imported by API routes / services.
+ * Everything here is client-safe: the web app has no server-side data access.
  */
 
 // API client (Rust API, /api/v1)
@@ -11,7 +10,6 @@ export * from "@/lib/api-client";
 export * from "@/lib/constants/auth";
 export * from "@/lib/constants/crops";
 export * from "@/lib/constants/crop-suggestions";
-export * from "@/lib/constants/external-api";
 export * from "@/lib/constants/growth-stages";
 export * from "@/lib/constants/http";
 export * from "@/lib/constants/role";

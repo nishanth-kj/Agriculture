@@ -33,7 +33,7 @@ The easiest way to get AgriTech running is using Docker. This handles the backen
 
 3.  **Access the Application**
     - Frontend Dashboard: http://localhost:3000 (readiness: `http://localhost:3000/api/health?ready=1`)
-    - Rust Public API: http://localhost:4000 (readiness: `http://localhost:4000/health/ready`)
+    - Rust Public API: http://localhost:8080 (readiness: `http://localhost:8080/health/ready`)
     - Django AI Service: http://localhost:8000/api/ (internal health: `http://localhost:8000/internal/v1/health/`)
     - API Documentation: http://localhost:8000/docs/
 
@@ -151,17 +151,13 @@ cp .env.example .env
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes (until P10) | PostgreSQL connection string for the legacy route handlers |
-| `API_URL` | Yes (until P10) | Django base URL for the legacy routes (e.g. `http://localhost:8000`) |
-| `JWT_SECRET` | Yes | Same value as the Rust API, so both accept each other's tokens |
-| `RUST_API_URL` | Recommended | `http://localhost:4000`; when set, auth, inventory, soil, dashboard, pest and chat go through the Rust API |
-| `DATA_GOV_API_KEY` | Optional | data.gov.in key for market prices (server-side only) |
+| `RUST_API_URL` | Yes | Rust API base URL, e.g. `http://localhost:8080`. The web app is UI only: it has no database or secrets, and `/api/v1/*` is forwarded here (read at build time). |
 
 ---
 
 ## Troubleshooting
 
--   **Port Conflicts**: Ensure ports `3000` (frontend) and `8000` (backend) are free.
+-   **Port Conflicts**: Ensure ports `3000` (web), `8080` (Rust API) and `8000` (AI service) are free.
 -   **Database Issues**: The platform uses PostgreSQL only. Check `DATABASE_URL` and that `/health/ready` on the API returns 200.
 -   **Missing Models**: If you see errors about missing `.pkl` files, ensure the model files are present in `ai/crop_rf/static/models/`.
 -   **Gemini API**: If AI prediction features fail, verify your `GEMINI_API_KEY` is set correctly in `ai/.env`.

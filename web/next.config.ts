@@ -2,7 +2,6 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  serverExternalPackages: ['pg', 'bcryptjs', 'jsonwebtoken'],
   images: {
     remotePatterns: [
       {
@@ -11,17 +10,12 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // The Rust API owns all data and CRUD. The browser calls /api/v1/* on this origin and
-  // Next.js forwards it to the API, so the auth cookie stays first-party.
+  // The web app is UI only: the Rust API owns all data, auth and CRUD. The browser calls
+  // /api/v1/* on this origin and Next.js forwards it to the API (RUST_API_URL, read at build
+  // time), so the auth cookie stays first-party.
   async rewrites() {
-    const rustApi = (process.env.RUST_API_URL || "http://localhost:4000").replace(/\/$/, "");
+    const rustApi = (process.env.RUST_API_URL || "http://localhost:8080").replace(/\/$/, "");
     return [{ source: "/api/v1/:path*", destination: `${rustApi}/api/v1/:path*` }];
-  },
-  env: {
-    // Allow explicit NEXT_PUBLIC_API_URL override; fall back to API_URL or localhost
-    NEXT_PUBLIC_API_URL:
-      process.env.NEXT_PUBLIC_API_URL ||
-      (process.env.API_URL ? `${process.env.API_URL}` : 'http://localhost:8000/'),
   },
 };
 

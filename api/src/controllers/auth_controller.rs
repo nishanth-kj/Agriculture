@@ -1,6 +1,6 @@
 use crate::models::{ApiErrorResponse, ApiResponse};
 use crate::services::{AuthServiceTrait, NotificationServiceTrait};
-use actix_web::cookie::{time::Duration as CookieDuration, Cookie, SameSite};
+use actix_web::cookie_0_18::{time::Duration as CookieDuration, Cookie, SameSite};
 use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse};
 use tracing_actix_web::RequestId;
@@ -22,13 +22,13 @@ pub fn rid(id: &RequestId) -> Option<String> {
 }
 
 fn auth_cookie(token: &str, secure: bool, max_age_seconds: i64) -> Cookie<'static> {
-    Cookie::build(AUTH_COOKIE_NAME, token.to_string())
+    Cookie::build((AUTH_COOKIE_NAME, token.to_string()))
         .http_only(true)
         .secure(secure)
         .same_site(SameSite::Strict)
         .path("/")
         .max_age(CookieDuration::seconds(max_age_seconds))
-        .finish()
+        .build()
 }
 
 fn auth_response(
@@ -39,7 +39,7 @@ fn auth_response(
     let ttl = auth.token_ttl_seconds();
     HttpResponse::build(status)
         .insert_header((header::CACHE_CONTROL, "no-store"))
-        .cookie(auth_cookie(&outcome.token, auth.cookie_secure, ttl))
+        .cookie_0_18(auth_cookie(&outcome.token, auth.cookie_secure, ttl))
         .json(ApiResponse::success_raw(AuthResponse {
             token: outcome.token,
             token_type: "Bearer",
@@ -142,7 +142,7 @@ pub async fn logout(
     auth.logout(user.id, rid(&request_id)).await?;
     Ok(HttpResponse::Ok()
         .insert_header((header::CACHE_CONTROL, "no-store"))
-        .cookie(auth_cookie("", auth.cookie_secure, 0))
+        .cookie_0_18(auth_cookie("", auth.cookie_secure, 0))
         .json(ApiResponse::<()> {
             status: 1,
             data: None,

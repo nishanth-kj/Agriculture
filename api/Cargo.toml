@@ -1,8 +1,7 @@
 [package]
 name = "agriculture-api"
-version = "0.1.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.100"
 default-run = "agriculture-api"
 description = "Public REST API for the Agriculture platform (Actix Web + Diesel + PostgreSQL)"
 license = "MIT"
@@ -16,7 +15,8 @@ name = "agriculture-api"
 path = "src/main.rs"
 
 [dependencies]
-actix-web = { version = "4.9", features = ["cookies"] }
+# No http2 (served behind a proxy over HTTP/1.1; drops vulnerable h2 0.3) and cookie 0.18 (RUSTSEC-2026-0594).
+actix-web = { version = "4.21", default-features = false, features = ["macros", "compress-brotli", "compress-gzip", "compress-zstd", "cookies-0_18", "unicode", "compat", "ws"] }
 actix-cors = "0.7"
 diesel = { version = "2.2", features = ["postgres", "r2d2", "chrono", "uuid", "serde_json", "numeric"] }
 r2d2 = "0.8"

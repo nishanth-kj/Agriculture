@@ -54,7 +54,7 @@ pub async fn ready(service: web::Data<HealthServiceImpl>) -> HttpResponse {
         ApiResponse::failure(
             StatusCode::SERVICE_UNAVAILABLE,
             ApiErrorDetail {
-                error_code: ErrorStatus::ServiceUnavailable.value().to_string(),
+                error_code: ErrorStatus::SERVICE_UNAVAILABLE.value().to_string(),
                 error_message: "The service is temporarily unavailable".to_string(),
                 field: serde_json::to_value(&body).ok(),
             },

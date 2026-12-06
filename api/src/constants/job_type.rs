@@ -3,11 +3,11 @@ use crate::define_code_value_enum;
 define_code_value_enum! {
     /// Job type code and value pairs (`jobs.job_type`)
     pub enum JobType(i32, &'static str) {
-        SoilFertility(1, "soil_fertility"),
-        CropRecommendation(2, "crop_recommendation"),
-        CropYield(3, "crop_yield"),
-        PestDiagnosis(4, "pest_diagnosis"),
-        AssistantChat(5, "assistant_chat"),
-        Reminder(6, "reminder"),
+        SOIL_FERTILITY(1, "Soil Fertility"),
+        CROP_RECOMMENDATION(2, "Crop Recommendation"),
+        CROP_YIELD(3, "Crop Yield"),
+        PEST_DIAGNOSIS(4, "Pest Diagnosis"),
+        ASSISTANT_CHAT(5, "Assistant Chat"),
+        REMINDER(6, "Reminder"),
     }
 }

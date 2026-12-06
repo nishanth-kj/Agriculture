@@ -216,7 +216,7 @@ mod tests {
         assert_eq!(cfg.port, app_config::PORT);
         assert!(cfg.run_migrations);
         assert!(cfg.cookie_secure);
-        assert_eq!(cfg.password_algorithm, PasswordAlgorithm::Argon2id);
+        assert_eq!(cfg.password_algorithm, PasswordAlgorithm::ARGON2ID);
         assert_eq!(cfg.cors_allowed_origins, vec!["http://localhost:3000"]);
         assert!(cfg.worker_id.starts_with("agri-worker-"));
         assert!(cfg.ai_service_token.is_none());

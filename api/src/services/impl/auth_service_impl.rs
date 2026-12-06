@@ -85,10 +85,10 @@ impl AuthServiceTrait for AuthServiceImpl {
                         email: req.email.clone(),
                         name: req.name.clone(),
                         password: password_hash.clone(),
-                        status: Status::Active.code(),
+                        status: Status::ACTIVE.code(),
                         ..Default::default()
                     },
-                    GlobalRole::Farmer,
+                    GlobalRole::FARMER,
                     None,
                 )?;
                 let farm_name = format!("{}'s farm", req.name);
@@ -106,7 +106,7 @@ impl AuthServiceTrait for AuthServiceImpl {
                     &FarmMembership {
                         farm_id,
                         user_id: id,
-                        role: FarmRole::FarmOwner.as_str().to_string(),
+                        farm_role: FarmRole::FARM_OWNER.code(),
                         created_by: Some(id),
                         ..Default::default()
                     },
@@ -125,7 +125,7 @@ impl AuthServiceTrait for AuthServiceImpl {
         let user = self.me(user_id).await?;
         let token = self
             .keys
-            .issue(user.id, user.email.clone(), Some(user.role.clone()), 0)?;
+            .issue(user.id, user.email.clone(), Some(user.role), 0)?;
         Ok(AuthOutcome { token, user })
     }
 
@@ -148,7 +148,7 @@ impl AuthServiceTrait for AuthServiceImpl {
                 return Err(AppException::InvalidCredentials);
             };
             let verified = verify_password(&password, &found.password, algorithm);
-            if verified == Verified::No || found.status != Status::Active.code() {
+            if verified == Verified::No || found.status != Status::ACTIVE.code() {
                 record_audit(
                     conn,
                     AuditLog::new(Some(found.user_id), "auth.login_failed", "user")
@@ -177,7 +177,7 @@ impl AuthServiceTrait for AuthServiceImpl {
         let token = self.keys.issue(
             user.id,
             user.email.clone(),
-            Some(user.role.clone()),
+            Some(user.role),
             version,
         )?;
         Ok(AuthOutcome { token, user })
@@ -240,7 +240,7 @@ impl AuthServiceTrait for AuthServiceImpl {
         let token = self.keys.issue(
             user.id,
             user.email.clone(),
-            Some(user.role.clone()),
+            Some(user.role),
             version,
         )?;
         Ok(AuthOutcome { token, user })
@@ -256,7 +256,7 @@ impl AuthServiceTrait for AuthServiceImpl {
                 .first(conn)
                 .optional()?;
             let found = found.ok_or(AppException::Unauthorized)?;
-            if found.status != Status::Active.code() || found.token_version != claims.ver {
+            if found.status != Status::ACTIVE.code() || found.token_version != claims.ver {
                 return Err(AppException::Unauthorized);
             }
             Ok(AuthUser {
@@ -322,19 +322,19 @@ pub fn find_by_identifier(
 pub fn global_role(conn: &mut PgConnection, user_id: i32) -> Result<GlobalRole, AppException> {
     let codes: Vec<i32> = user_role::table
         .filter(user_role::user_id.eq(user_id))
-        .filter(user_role::status.eq(Status::Active.code()))
+        .filter(user_role::status.eq(Status::ACTIVE.code()))
         .select(user_role::role_id)
         .load(conn)?;
     let roles: Vec<GlobalRole> = codes
         .into_iter()
-        .map(|c| GlobalRole::from_code(c).unwrap_or(GlobalRole::Farmer))
+        .map(|c| GlobalRole::from_code(c).unwrap_or(GlobalRole::FARMER))
         .collect();
-    Ok(if roles.contains(&GlobalRole::Admin) {
-        GlobalRole::Admin
-    } else if roles.contains(&GlobalRole::Farmer) || roles.is_empty() {
-        GlobalRole::Farmer
+    Ok(if roles.contains(&GlobalRole::ADMIN) {
+        GlobalRole::ADMIN
+    } else if roles.contains(&GlobalRole::FARMER) || roles.is_empty() {
+        GlobalRole::FARMER
     } else {
-        GlobalRole::Worker
+        GlobalRole::WORKER
     })
 }
 
@@ -350,7 +350,7 @@ pub fn insert_user_with_role(
         &UserRole {
             user_id: id,
             role_id: global.code(),
-            status: Status::Active.code(),
+            status: Status::ACTIVE.code(),
             created_by,
             ..Default::default()
         },
@@ -370,13 +370,13 @@ pub fn load_me(conn: &mut PgConnection, user_id: i32) -> Result<MeDto, AppExcept
         .find(user_id)
         .select(User::as_select())
         .first(conn)?;
-    let farms: Vec<(i32, String, String)> = farm_memberships::table
+    let farms: Vec<(i32, String, i32)> = farm_memberships::table
         .inner_join(farms::table)
         .filter(farm_memberships::user_id.eq(user_id))
-        .filter(farm_memberships::status.eq(Status::Active.code()))
-        .filter(farms::status.eq(Status::Active.code()))
+        .filter(farm_memberships::status.eq(Status::ACTIVE.code()))
+        .filter(farms::status.eq(Status::ACTIVE.code()))
         .order(farms::farms_id.asc())
-        .select((farms::farms_id, farms::name, farm_memberships::role))
+        .select((farms::farms_id, farms::name, farm_memberships::farm_role))
         .load(conn)?;
     Ok(MeDto {
         id: found.user_id,
@@ -384,11 +384,11 @@ pub fn load_me(conn: &mut PgConnection, user_id: i32) -> Result<MeDto, AppExcept
         name: found.name,
         email: found.email,
         phone: found.phone,
-        role: global_role(conn, user_id)?.as_str().to_string(),
+        role: global_role(conn, user_id)?.code(),
         farms: farms
             .into_iter()
             .filter_map(|(farm_id, farm_name, r)| {
-                FarmRole::from_value(&r).map(|role| FarmMembershipSummary {
+                FarmRole::from_code(r).map(|role| FarmMembershipSummary {
                     farm_id,
                     farm_name,
                     role,

@@ -11,6 +11,7 @@ pub struct MeDto {
     pub email: Option<String>,
     pub phone: Option<String>,
     /// Global role: `ADMIN`, `FARMER` or `WORKER`.
-    pub role: String,
+    /// `GlobalRole` code.
+    pub role: i32,
     pub farms: Vec<FarmMembershipSummary>,
 }

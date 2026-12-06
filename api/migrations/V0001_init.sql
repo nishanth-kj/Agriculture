@@ -3,7 +3,7 @@
 -- Conventions
 --   * Primary keys are named <table>_id.
 --   * "user" is quoted because USER is a reserved word; nothing else needs quotes.
---   * status: 1 = active, 0 = inactive (soft delete).
+--   * Columns backed by a constant (src/constants) store its integer code.
 --   * Legacy farm-data tables keep epoch-second bigint timestamps and created_by/updated_by;
 --     newer tables use timestamptz.
 --
@@ -66,8 +66,7 @@ CREATE INDEX farms_owner_user_id_idx ON farms (owner_user_id);
 CREATE TABLE farm_memberships (
     farm_id    integer NOT NULL REFERENCES farms (farms_id) ON DELETE CASCADE,
     user_id    integer NOT NULL REFERENCES "user" (user_id) ON DELETE CASCADE,
-    role       text    NOT NULL
-               CHECK (role IN ('farm_owner', 'farm_manager', 'field_worker', 'agronomist')),
+    farm_role  integer NOT NULL,
     status     integer NOT NULL DEFAULT 1,
     created_by integer REFERENCES "user" (user_id),
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -197,9 +196,8 @@ CREATE INDEX audit_logs_actor_created_at_idx   ON audit_logs (actor_user_id, cre
 
 CREATE TABLE jobs (
     jobs_id          uuid    PRIMARY KEY,
-    job_type         text    NOT NULL,
-    status           text    NOT NULL DEFAULT 'PENDING'
-                     CHECK (status IN ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'DEAD', 'CANCELLED')),
+    job_type         integer NOT NULL,
+    job_status       integer NOT NULL,
     farm_id          integer REFERENCES farms (farms_id) ON DELETE SET NULL,
     created_by       integer REFERENCES "user" (user_id),
     input            jsonb   NOT NULL DEFAULT '{}'::jsonb,
@@ -217,10 +215,10 @@ CREATE TABLE jobs (
     started_at       timestamptz,
     finished_at      timestamptz
 );
--- Claim: PENDING rows in claim order.
-CREATE INDEX jobs_claim_idx ON jobs (priority DESC, run_at, created_at) WHERE status = 'PENDING';
+-- Claim: pending rows in claim order.
+CREATE INDEX jobs_claim_idx ON jobs (job_status, priority DESC, run_at, created_at);
 -- Sweeper: running jobs by lease expiry.
-CREATE INDEX jobs_lease_idx ON jobs (lease_expires_at) WHERE status = 'RUNNING';
+CREATE INDEX jobs_lease_idx ON jobs (job_status, lease_expires_at);
 CREATE INDEX jobs_farm_created_idx       ON jobs (farm_id, created_at DESC);
 CREATE INDEX jobs_created_by_created_idx ON jobs (created_by, created_at DESC);
 -- Idempotency: one job per (caller, key); scheduled jobs use the schedule's created_by.
@@ -237,7 +235,7 @@ CREATE TABLE schedules (
     schedules_id    uuid    PRIMARY KEY,
     farm_id         integer REFERENCES farms (farms_id) ON DELETE CASCADE,
     name            text    NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 120),
-    job_type        text    NOT NULL,
+    job_type        integer NOT NULL,
     input           jsonb   NOT NULL DEFAULT '{}'::jsonb,
     cron_expression text    NOT NULL,
     timezone        text    NOT NULL DEFAULT 'UTC',

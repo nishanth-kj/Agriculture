@@ -33,11 +33,11 @@ impl InsightServiceTrait for InsightServiceImpl {
         page: ValidPage,
     ) -> Result<Page<SoilTestDto>, AppException> {
         db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
+            authorize(conn, &actor, farm_id, FarmAction::VIEW)?;
             let base = || {
                 soil_data::table
                     .filter(soil_data::farm_id.eq(farm_id))
-                    .filter(soil_data::status.eq(Status::Active.code()))
+                    .filter(soil_data::status.eq(Status::ACTIVE.code()))
             };
             let total: i64 = base().count().get_result(conn)?;
             let items = base()
@@ -66,7 +66,7 @@ impl InsightServiceTrait for InsightServiceImpl {
         id: i32,
     ) -> Result<SoilTestDto, AppException> {
         db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
+            authorize(conn, &actor, farm_id, FarmAction::VIEW)?;
             soil_data::table
                 .filter(soil_data::soil_data_id.eq(id))
                 .filter(soil_data::farm_id.eq(farm_id))
@@ -86,7 +86,7 @@ impl InsightServiceTrait for InsightServiceImpl {
         page: ValidPage,
     ) -> Result<Page<CropPredictionDto>, AppException> {
         db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
+            authorize(conn, &actor, farm_id, FarmAction::VIEW)?;
             let base = || crop_prediction::table.filter(crop_prediction::farm_id.eq(farm_id));
             let total: i64 = base().count().get_result(conn)?;
             let items = base()

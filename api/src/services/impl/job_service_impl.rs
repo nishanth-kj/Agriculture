@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::config::{AppConfig, MAX_ACTIVE_JOBS_PER_USER};
 use crate::constants::Status;
-use crate::constants::{FarmAction, JobStatus, JobType};
+use crate::constants::{FarmAction, JobType};
 use crate::exceptions::AiError;
 use crate::exceptions::AppException;
 use crate::models::database::{jobs, soil_data};
@@ -99,7 +99,7 @@ impl JobServiceTrait for JobServiceImpl {
         wait: bool,
         request_id: Option<String>,
     ) -> Result<SubmitOutcome, AppException> {
-        let spec = spec(&req.job_type).ok_or_else(|| {
+        let spec = spec(req.job_type).ok_or_else(|| {
             AppException::BadRequest(format!("unknown job type `{}`", req.job_type))
         })?;
         let mut input = validate_input(spec.name, &req.input)?;
@@ -113,21 +113,21 @@ impl JobServiceTrait for JobServiceImpl {
         let farm_id = req.farm_id;
         let (job, created) = db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::RunAnalysis)?;
+                authorize(conn, &actor, farm_id, FarmAction::RUN_ANALYSIS)?;
                 // Quota on new work only: replaying an existing idempotency key is never refused.
                 let replay =
                     queue::find_by_key(conn, Some(actor.id), idempotency_key.as_deref())?.is_some();
                 if !replay && queue::active_count(conn, actor.id)? >= MAX_ACTIVE_JOBS_PER_USER {
                     return Err(AppException::TooManyRequests);
                 }
-                if spec.name == JobType::CropYield.value() {
+                if spec.name == JobType::CROP_YIELD.value() {
                     attach_soil(conn, farm_id, &mut input)?;
                 }
                 let (job, created) = queue::enqueue(
                     conn,
                     Job {
                         jobs_id: Uuid::new_v4(),
-                        job_type: spec.name.to_string(),
+                        job_type: spec.code(),
                         farm_id: Some(farm_id),
                         created_by: Some(actor.id),
                         input,
@@ -164,7 +164,7 @@ impl JobServiceTrait for JobServiceImpl {
     async fn get(&self, actor: AuthUser, id: Uuid) -> Result<JobDto, AppException> {
         db::run(&self.pool, move |conn| {
             let job = queue::get(conn, id)?.ok_or(AppException::NotFound("job"))?;
-            authorize_job(conn, &actor, &job, FarmAction::View)?;
+            authorize_job(conn, &actor, &job, FarmAction::VIEW)?;
             Ok(job.into())
         })
         .await
@@ -173,17 +173,12 @@ impl JobServiceTrait for JobServiceImpl {
     async fn list(&self, actor: AuthUser, q: ListJobsQuery) -> Result<Page<JobDto>, AppException> {
         let limit = q.limit.unwrap_or(20).clamp(1, 100);
         let offset = q.offset.unwrap_or(0).max(0);
-        if let Some(s) = &q.status {
-            if !JobStatus::ALL.iter().any(|st| st.value() == s) {
-                return Err(AppException::BadRequest(format!("unknown status `{s}`")));
-            }
-        }
         db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, q.farm_id, FarmAction::View)?;
+            authorize(conn, &actor, q.farm_id, FarmAction::VIEW)?;
             let base = || {
                 let mut b = jobs::table.filter(jobs::farm_id.eq(q.farm_id)).into_boxed();
                 if let Some(s) = &q.status {
-                    b = b.filter(jobs::status.eq(s.clone()));
+                    b = b.filter(jobs::job_status.eq(s.code()));
                 }
                 b
             };
@@ -216,11 +211,11 @@ impl JobServiceTrait for JobServiceImpl {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
                 let job = queue::get(conn, id)?.ok_or(AppException::NotFound("job"))?;
-                authorize_job(conn, &actor, &job, FarmAction::RunAnalysis)?;
+                authorize_job(conn, &actor, &job, FarmAction::RUN_ANALYSIS)?;
                 let cancelled = queue::cancel(conn, id)?.ok_or_else(|| {
                     AppException::Conflict(format!(
                         "job is {} and can no longer be cancelled",
-                        job.status
+                        job.job_status
                     ))
                 })?;
                 record_audit(
@@ -238,7 +233,7 @@ impl JobServiceTrait for JobServiceImpl {
 }
 
 fn outcome(job: Job) -> SubmitOutcome {
-    let finished = queue::is_terminal(&job.status);
+    let finished = queue::is_terminal(job.job_status);
     SubmitOutcome {
         job: job.into(),
         finished,
@@ -276,7 +271,7 @@ fn attach_soil(
     let row: SoilData = soil_data::table
         .filter(soil_data::soil_data_id.eq(id))
         .filter(soil_data::farm_id.eq(farm_id))
-        .filter(soil_data::status.eq(Status::Active.code()))
+        .filter(soil_data::status.eq(Status::ACTIVE.code()))
         .select(SoilData::as_select())
         .first(conn)
         .optional()?

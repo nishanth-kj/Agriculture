@@ -25,7 +25,7 @@ const ENDPOINTS = [
         method: 'POST',
         path: '/api/v1/jobs?wait=true',
         body: `{
-  "job_type": "soil_fertility",
+  "job_type": 1,
   "farm_id": 1,
   "input": { "N": 250, "P": 10, "K": 300, "pH": 7.2, "EC": 0.5, "OC": 0.6,
              "S": 12, "Zn": 0.4, "Fe": 4.5, "Cu": 1.1, "Mn": 6.5, "B": 0.6 }

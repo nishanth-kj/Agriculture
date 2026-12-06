@@ -11,6 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient, type Page } from "@/lib/api-client";
 import type { JobDto, MeDto, SoilTestDto } from "@/lib/api-schema";
+import { FARM_ROLE } from '@/lib/constants/farm-role';
+import { JOB_STATUS } from '@/lib/constants/job-status';
+import { JOB_TYPE } from '@/lib/constants/job-type';
 
 /** Error code thrown when the user has no farm yet (translated in the component). */
 const NO_FARM = "NO_FARM";
@@ -18,7 +21,7 @@ const NO_FARM = "NO_FARM";
 /** The farm this view works on: the first farm the user owns or manages (from /me). */
 async function currentFarmId(): Promise<number> {
   const me = await apiClient.get<MeDto>("/me");
-  const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
+  const farm = me.farms.find((f) => f.role === FARM_ROLE.FARM_OWNER.code || f.role === FARM_ROLE.FARM_MANAGER.code) ?? me.farms[0];
   if (!farm) throw new Error(NO_FARM);
   return farm.farm_id;
 }
@@ -83,8 +86,8 @@ export default function SoilHealthView() {
     try {
       const input = Object.fromEntries(FIELDS.map((key) => [key, parseFloat(formData[key]!)]));
       const farmId = await currentFarmId();
-      const job = await apiClient.post<JobDto>("/jobs?wait=true", { job_type: "soil_fertility", farm_id: farmId, input });
-      if (job.status === "COMPLETED") {
+      const job = await apiClient.post<JobDto>("/jobs?wait=true", { job_type: JOB_TYPE.SOIL_FERTILITY.code, farm_id: farmId, input });
+      if (job.status === JOB_STATUS.COMPLETED.code) {
         const output = (job.result as { output?: { fertility_class?: string; confidence?: number } } | null)?.output ?? {};
         setFormData((prev) => ({
           ...prev,
@@ -92,7 +95,7 @@ export default function SoilHealthView() {
           confidence: String(output.confidence ?? ""),
         }));
         toast.success(t("done"));
-      } else if (job.status === "FAILED" || job.status === "DEAD") {
+      } else if (job.status === JOB_STATUS.FAILED.code || job.status === JOB_STATUS.DEAD.code) {
         throw new Error(job.error ?? t("failed"));
       } else {
         toast.info(t("queued"));

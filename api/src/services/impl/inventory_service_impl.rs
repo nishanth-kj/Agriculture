@@ -34,11 +34,11 @@ impl InventoryServiceTrait for InventoryServiceImpl {
         page: ValidPage,
     ) -> Result<Page<InventoryItemDto>, AppException> {
         db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
+            authorize(conn, &actor, farm_id, FarmAction::VIEW)?;
             let base = || {
                 let mut q = stock::table
                     .filter(stock::farm_id.eq(farm_id))
-                    .filter(stock::status.eq(Status::Active.code()))
+                    .filter(stock::status.eq(Status::ACTIVE.code()))
                     .into_boxed();
                 if let Some(s) = &page.search {
                     q = q.filter(stock::name.ilike(format!("%{}%", escape_like(s))));
@@ -74,7 +74,7 @@ impl InventoryServiceTrait for InventoryServiceImpl {
     ) -> Result<InventoryItemDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::ManageInventory)?;
+                authorize(conn, &actor, farm_id, FarmAction::MANAGE_INVENTORY)?;
                 let row = Stock::create(
                     conn,
                     &Stock {
@@ -113,7 +113,7 @@ impl InventoryServiceTrait for InventoryServiceImpl {
     ) -> Result<InventoryItemDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::ManageInventory)?;
+                authorize(conn, &actor, farm_id, FarmAction::MANAGE_INVENTORY)?;
                 let mut row = Stock::find_on_farm(conn, item_id, farm_id)?
                     .ok_or(AppException::NotFound("inventory item"))?;
                 if let Some(name) = req.name {
@@ -157,7 +157,7 @@ impl InventoryServiceTrait for InventoryServiceImpl {
     ) -> Result<(), AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::ManageInventory)?;
+                authorize(conn, &actor, farm_id, FarmAction::MANAGE_INVENTORY)?;
                 let deleted: Option<Stock> = diesel::delete(
                     stock::table
                         .filter(stock::stock_id.eq(item_id))

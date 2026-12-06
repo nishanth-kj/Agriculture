@@ -11,9 +11,6 @@ const ROLE_ROUTES: Record<string, string> = {
   [String(ROLE.ADMIN.code)]: "/dashboard/admin",
   [String(ROLE.FARMER.code)]: "/dashboard/farmer",
   [String(ROLE.WORKER.code)]: "/dashboard/worker",
-  [String(ROLE.ADMIN.value).toUpperCase()]: "/dashboard/admin",
-  [String(ROLE.FARMER.value).toUpperCase()]: "/dashboard/farmer",
-  [String(ROLE.WORKER.value).toUpperCase()]: "/dashboard/worker",
 };
 
 export default function DashboardPage() {
@@ -24,7 +21,7 @@ export default function DashboardPage() {
     if (!loading && user) {
       const role = user.role;
       if (role) {
-        const roleKey = String(role).toUpperCase();
+        const roleKey = String(role);
         const route = ROLE_ROUTES[roleKey];
         if (route) {
           router.push(route);

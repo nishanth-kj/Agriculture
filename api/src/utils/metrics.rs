@@ -2,6 +2,7 @@
 //! plus queue gauges read from PostgreSQL at scrape time, so the API's `/metrics`
 //! reflects work done by every `worker-service` replica.
 
+use crate::constants::{JobStatus, JobType};
 use std::fmt::Write;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -97,10 +98,20 @@ pub struct QueueSnapshot {
 }
 
 pub fn queue_snapshot(conn: &mut PgConnection) -> Result<QueueSnapshot, AppException> {
+    // Prometheus labels use the readable values.
     let by_status: Vec<(String, String, i64)> = jobs::table
-        .group_by((jobs::job_type, jobs::status))
-        .select((jobs::job_type, jobs::status, diesel::dsl::count_star()))
-        .load(conn)?;
+        .group_by((jobs::job_type, jobs::job_status))
+        .select((jobs::job_type, jobs::job_status, diesel::dsl::count_star()))
+        .load::<(i32, i32, i64)>(conn)?
+        .into_iter()
+        .map(|(t, s, n)| {
+            (
+                JobType::from_i32(t).value().to_string(),
+                JobStatus::from_i32(s).value().to_string(),
+                n,
+            )
+        })
+        .collect();
     #[derive(QueryableByName)]
     struct Age {
         #[diesel(sql_type = diesel::sql_types::Double)]
@@ -108,8 +119,9 @@ pub fn queue_snapshot(conn: &mut PgConnection) -> Result<QueueSnapshot, AppExcep
     }
     let age: Age = diesel::sql_query(
         "SELECT coalesce(extract(epoch FROM now() - min(run_at)), 0)::float8 AS age
-         FROM jobs WHERE status = 'PENDING' AND run_at <= now()",
+         FROM jobs WHERE job_status = $1 AND run_at <= now()",
     )
+    .bind::<diesel::sql_types::Integer, _>(JobStatus::PENDING.code())
     .get_result(conn)?;
     Ok(QueueSnapshot {
         by_status,

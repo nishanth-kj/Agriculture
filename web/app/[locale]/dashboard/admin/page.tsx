@@ -30,10 +30,7 @@ export default function AdminDashboardPage() {
   // Role-based access control
   useEffect(() => {
     if (!authLoading && user) {
-      const userRole = String(user.role).toUpperCase();
-      const adminRole = String(ROLE.ADMIN.value).toUpperCase();
-
-      if (userRole !== adminRole) {
+      if (user.role !== ROLE.ADMIN.code) {
         setUnauthorized(true);
         // Redirect to appropriate dashboard after short delay
         setTimeout(() => {

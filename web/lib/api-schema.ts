@@ -117,7 +117,7 @@ export interface ApiResponse_InventoryItemDto {
 * success: `{ "status": 1, "data": <payload>, "error": null }`
 * failure: `{ "status": 0, "data": null, "error": { "errorCode", "errorMessage", "field" } }` */
 export interface ApiResponse_JobDto {
-  data?: { "attempts": number; "created_at": string; "error"?: string | null; "farm_id"?: number | null; "finished_at"?: string | null; "id": string; "input": Record<string, unknown>; "job_type": string; "max_attempts": number; "result"?: Record<string, unknown> | null; "run_at": string; "started_at"?: string | null; "status": string; "updated_at": string };
+  data?: { "attempts": number; "created_at": string; "error"?: string | null; "farm_id"?: number | null; "finished_at"?: string | null; "id": string; "input": Record<string, unknown>; "job_type": number; "max_attempts": number; "result"?: Record<string, unknown> | null; "run_at": string; "started_at"?: string | null; "status": number; "updated_at": string };
   error?: null | ApiErrorDetail;
   /** `1` on success, `0` on failure. */
   status: number;
@@ -139,7 +139,7 @@ export interface ApiResponse_LivenessDto {
 * success: `{ "status": 1, "data": <payload>, "error": null }`
 * failure: `{ "status": 0, "data": null, "error": { "errorCode", "errorMessage", "field" } }` */
 export interface ApiResponse_MeDto {
-  data?: { "email"?: string | null; "farms": Array<FarmMembershipSummary>; "id": number; "name": string; "phone"?: string | null; "role": string; "username": string };
+  data?: { "email"?: string | null; "farms": Array<FarmMembershipSummary>; "id": number; "name": string; "phone"?: string | null; "role": number; "username": string };
   error?: null | ApiErrorDetail;
   /** `1` on success, `0` on failure. */
   status: number;
@@ -233,7 +233,7 @@ export interface ApiResponse_Page_InventoryItemDto {
 * failure: `{ "status": 0, "data": null, "error": { "errorCode", "errorMessage", "field" } }` */
 export interface ApiResponse_Page_JobDto {
   /** Standard list envelope for every paginated endpoint. */
-  data?: { "items": Array<{ "attempts": number; "created_at": string; "error"?: string | null; "farm_id"?: number | null; "finished_at"?: string | null; "id": string; "input": Record<string, unknown>; "job_type": string; "max_attempts": number; "result"?: Record<string, unknown> | null; "run_at": string; "started_at"?: string | null; "status": string; "updated_at": string }>; "limit": number; "offset": number; "total": number };
+  data?: { "items": Array<{ "attempts": number; "created_at": string; "error"?: string | null; "farm_id"?: number | null; "finished_at"?: string | null; "id": string; "input": Record<string, unknown>; "job_type": number; "max_attempts": number; "result"?: Record<string, unknown> | null; "run_at": string; "started_at"?: string | null; "status": number; "updated_at": string }>; "limit": number; "offset": number; "total": number };
   error?: null | ApiErrorDetail;
   /** `1` on success, `0` on failure. */
   status: number;
@@ -279,7 +279,7 @@ export interface ApiResponse_ReadinessDto {
 * success: `{ "status": 1, "data": <payload>, "error": null }`
 * failure: `{ "status": 0, "data": null, "error": { "errorCode", "errorMessage", "field" } }` */
 export interface ApiResponse_ScheduleDto {
-  data?: { "created_at": string; "cron_expression": string; "enabled": boolean; "farm_id"?: number | null; "id": string; "input": Record<string, unknown>; "job_type": string; "last_run_at"?: string | null; "name": string; "next_run_at": string; "timezone": string };
+  data?: { "created_at": string; "cron_expression": string; "enabled": boolean; "farm_id"?: number | null; "id": string; "input": Record<string, unknown>; "job_type": number; "last_run_at"?: string | null; "name": string; "next_run_at": string; "timezone": string };
   error?: null | ApiErrorDetail;
   /** `1` on success, `0` on failure. */
   status: number;
@@ -356,7 +356,7 @@ export interface ApiResponse_Vec_MemberDto {
 * success: `{ "status": 1, "data": <payload>, "error": null }`
 * failure: `{ "status": 0, "data": null, "error": { "errorCode", "errorMessage", "field" } }` */
 export interface ApiResponse_Vec_ScheduleDto {
-  data?: Array<{ "created_at": string; "cron_expression": string; "enabled": boolean; "farm_id"?: number | null; "id": string; "input": Record<string, unknown>; "job_type": string; "last_run_at"?: string | null; "name": string; "next_run_at": string; "timezone": string }>;
+  data?: Array<{ "created_at": string; "cron_expression": string; "enabled": boolean; "farm_id"?: number | null; "id": string; "input": Record<string, unknown>; "job_type": number; "last_run_at"?: string | null; "name": string; "next_run_at": string; "timezone": string }>;
   error?: null | ApiErrorDetail;
   /** `1` on success, `0` on failure. */
   status: number;
@@ -409,15 +409,17 @@ export interface CreateInventoryRequest {
 export interface CreateJobRequest {
   farm_id: number;
   input: Record<string, unknown>;
-  /** One of the types listed by `GET /api/v1/jobs/types`. */
-  job_type: string;
+  /** One of the types listed by `GET /api/v1/jobs/types`.
+`JobType` code (or its value). */
+  job_type: JobType;
 }
 
 export interface CreateScheduleRequest {
   cron_expression: string;
   enabled?: boolean | null;
   input: Record<string, unknown>;
-  job_type: string;
+  /** `JobType` code (or its value). */
+  job_type: JobType;
   name: string;
 }
 
@@ -490,8 +492,8 @@ export interface FarmMembershipSummary {
   role: FarmRole;
 }
 
-/** Farm role code and value pairs */
-export type FarmRole = "farm_owner" | "farm_manager" | "field_worker" | "agronomist";
+/** 1 = Farm Owner, 2 = Farm Manager, 3 = Field Worker, 4 = Agronomist */
+export type FarmRole = 1 | 2 | 3 | 4;
 
 export interface InventoryItemDto {
   /** Decimal string with 2 places, e.g. `"19.50"`. */
@@ -514,15 +516,20 @@ export interface JobDto {
   finished_at?: string | null;
   id: string;
   input: Record<string, unknown>;
-  job_type: string;
+  /** `JobType` code. */
+  job_type: number;
   max_attempts: number;
   result?: Record<string, unknown> | null;
   run_at: string;
   started_at?: string | null;
-  /** `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `DEAD` or `CANCELLED`. */
-  status: string;
+  /** `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `DEAD` or `CANCELLED`.
+`JobStatus` code. */
+  status: number;
   updated_at: string;
 }
+
+/** 1 = Soil Fertility, 2 = Crop Recommendation, 3 = Crop Yield, 4 = Pest Diagnosis, 5 = Assistant Chat, 6 = Reminder */
+export type JobType = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface JobTypeDto {
   description: string;
@@ -566,8 +573,9 @@ export interface MeDto {
   id: number;
   name: string;
   phone?: string | null;
-  /** Global role: `ADMIN`, `FARMER` or `WORKER`. */
-  role: string;
+  /** Global role: `ADMIN`, `FARMER` or `WORKER`.
+`GlobalRole` code. */
+  role: number;
   username: string;
 }
 
@@ -612,7 +620,8 @@ export interface ScheduleDto {
   farm_id?: number | null;
   id: string;
   input: Record<string, unknown>;
-  job_type: string;
+  /** `JobType` code. */
+  job_type: number;
   last_run_at?: string | null;
   name: string;
   next_run_at: string;

@@ -2,6 +2,7 @@
 
 mod common;
 
+use agriculture_api::constants::{FarmRole, JobStatus, JobType};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -19,10 +20,10 @@ use agriculture_api::services::{WorkerServiceImpl, WorkerServiceTrait};
 use agriculture_api::utils::job_queue as queue;
 use common::{FakeAi, TestDb};
 
-fn new_job(job_type: &str, farm_id: Option<i32>, input: serde_json::Value) -> Job {
+fn new_job(job_type: JobType, farm_id: Option<i32>, input: serde_json::Value) -> Job {
     Job {
         jobs_id: Uuid::new_v4(),
-        job_type: job_type.into(),
+        job_type: job_type.code(),
         farm_id,
         created_by: None,
         input,
@@ -44,7 +45,7 @@ fn concurrent_claims_never_hand_out_a_job_twice() {
             queue::enqueue(
                 &mut conn,
                 new_job(
-                    "assistant_chat",
+                    JobType::ASSISTANT_CHAT,
                     None,
                     json!({ "message": format!("m{i}") }),
                 ),
@@ -78,7 +79,7 @@ fn concurrent_claims_never_hand_out_a_job_twice() {
     assert_eq!(seen.len(), JOBS, "every job claimed exactly once");
     assert_eq!(unique.len(), JOBS);
     let completed: i64 = jobs::table
-        .filter(jobs::status.eq("COMPLETED"))
+        .filter(jobs::job_status.eq(JobStatus::COMPLETED.code()))
         .count()
         .get_result(&mut db.conn())
         .unwrap();
@@ -91,7 +92,7 @@ fn expired_lease_is_recovered_and_old_owner_is_fenced_out() {
     let mut conn = db.conn();
     let (job, _) = queue::enqueue(
         &mut conn,
-        new_job("assistant_chat", None, json!({ "message": "hi" })),
+        new_job(JobType::ASSISTANT_CHAT, None, json!({ "message": "hi" })),
     )
     .unwrap();
 
@@ -105,7 +106,7 @@ fn expired_lease_is_recovered_and_old_owner_is_fenced_out() {
 
     assert_eq!(queue::recover_expired(&mut conn).unwrap(), 1);
     let j = queue::get(&mut conn, job.jobs_id).unwrap().unwrap();
-    assert_eq!(j.status, "PENDING");
+    assert_eq!(j.job_status, JobStatus::PENDING.code());
 
     // Worker B takes it over.
     let b = queue::claim_next(&mut conn, "worker-b", 30)
@@ -132,7 +133,7 @@ fn expired_lease_is_recovered_and_old_owner_is_fenced_out() {
     )
     .unwrap()
     .unwrap();
-    assert_eq!(done.status, "COMPLETED");
+    assert_eq!(done.job_status, JobStatus::COMPLETED.code());
     assert_eq!(done.result.unwrap()["output"], "fresh");
 }
 
@@ -142,7 +143,7 @@ fn retries_back_off_then_dead_letter() {
     let mut conn = db.conn();
     let (job, _) = queue::enqueue(
         &mut conn,
-        new_job("assistant_chat", None, json!({ "message": "hi" })),
+        new_job(JobType::ASSISTANT_CHAT, None, json!({ "message": "hi" })),
     )
     .unwrap();
     for attempt in 1..=3 {
@@ -156,7 +157,7 @@ fn retries_back_off_then_dead_letter() {
             .unwrap()
             .unwrap();
         if attempt < 3 {
-            assert_eq!(after.status, "PENDING");
+            assert_eq!(after.job_status, JobStatus::PENDING.code());
             assert!(
                 after.run_at > chrono::Utc::now(),
                 "backoff pushes run_at into the future"
@@ -166,7 +167,7 @@ fn retries_back_off_then_dead_letter() {
                 "not due yet"
             );
         } else {
-            assert_eq!(after.status, "DEAD");
+            assert_eq!(after.job_status, JobStatus::DEAD.code());
             assert!(after.finished_at.is_some());
         }
     }
@@ -183,7 +184,7 @@ async fn worker_runtime_processes_queue_and_drains_on_shutdown() {
             queue::enqueue(
                 &mut conn,
                 new_job(
-                    "assistant_chat",
+                    JobType::ASSISTANT_CHAT,
                     None,
                     json!({ "message": format!("m{i}") }),
                 ),
@@ -211,7 +212,7 @@ async fn worker_runtime_processes_queue_and_drains_on_shutdown() {
         let p = pool.clone();
         let done: i64 = tokio::task::spawn_blocking(move || {
             jobs::table
-                .filter(jobs::status.eq("COMPLETED"))
+                .filter(jobs::job_status.eq(JobStatus::COMPLETED.code()))
                 .count()
                 .get_result(&mut p.get().unwrap())
                 .unwrap()
@@ -247,15 +248,19 @@ fn two_schedulers_never_double_fire_and_reminder_notifies_members() {
         .execute(&mut conn)
         .unwrap();
     diesel::sql_query(
-        "INSERT INTO farm_memberships(farm_id, user_id, role) VALUES (1, 1, 'farm_owner')",
+        format!(
+            "INSERT INTO farm_memberships(farm_id, user_id, farm_role) VALUES (1, 1, {})",
+            FarmRole::FARM_OWNER.code()
+        ),
     )
     .execute(&mut conn)
     .unwrap();
     let due = chrono::Utc::now() - chrono::Duration::minutes(1);
     diesel::sql_query(format!(
         "INSERT INTO schedules(schedules_id, name, farm_id, job_type, input, cron_expression, next_run_at, created_by)
-         VALUES ('{}', 'Irrigate', 1, 'reminder', '{{\"title\":\"Irrigate\"}}', '* * * * *', '{}', 1)",
+         VALUES ('{}', 'Irrigate', 1, {}, '{{\"title\":\"Irrigate\"}}', '* * * * *', '{}', 1)",
         Uuid::new_v4(),
+        JobType::REMINDER.code(),
         due.to_rfc3339()
     ))
     .execute(&mut conn)
@@ -277,7 +282,7 @@ fn two_schedulers_never_double_fire_and_reminder_notifies_members() {
     let runs: i64 = schedule_runs::table.count().get_result(&mut conn).unwrap();
     assert_eq!(runs, 1);
     let reminder_jobs: i64 = jobs::table
-        .filter(jobs::job_type.eq("reminder"))
+        .filter(jobs::job_type.eq(JobType::REMINDER.code()))
         .count()
         .get_result(&mut conn)
         .unwrap();
@@ -311,11 +316,14 @@ fn retention_deletes_only_old_finished_jobs() {
     let mut conn = db.conn();
     let mut add = |status: &str, age_days: i64| {
         let (job, _) =
-            queue::enqueue(&mut conn, new_job("assistant_chat", None, json!({}))).unwrap();
+            queue::enqueue(&mut conn, new_job(JobType::ASSISTANT_CHAT, None, json!({}))).unwrap();
         let finished =
             (status != "PENDING").then(|| chrono::Utc::now() - chrono::Duration::days(age_days));
         diesel::update(jobs::table.filter(jobs::jobs_id.eq(job.jobs_id)))
-            .set((jobs::status.eq(status), jobs::finished_at.eq(finished)))
+            .set((
+                jobs::job_status.eq(JobStatus::from_value(status).expect("known status").code()),
+                jobs::finished_at.eq(finished),
+            ))
             .execute(&mut conn)
             .unwrap();
         job.jobs_id

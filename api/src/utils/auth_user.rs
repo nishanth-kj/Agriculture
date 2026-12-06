@@ -23,7 +23,7 @@ pub struct AuthUser {
 
 impl AuthUser {
     pub fn is_admin(&self) -> bool {
-        self.role == GlobalRole::Admin
+        self.role == GlobalRole::ADMIN
     }
 
     pub fn require_admin(&self) -> Result<(), AppException> {
@@ -41,12 +41,12 @@ pub fn farm_action_allowed(role: FarmRole, action: FarmAction) -> bool {
     use FarmAction::*;
     use FarmRole::*;
     match action {
-        View => true,
-        ManageInventory => matches!(role, FarmOwner | FarmManager),
-        RunAnalysis => matches!(role, FarmOwner | FarmManager | Agronomist),
-        ManageSchedules => matches!(role, FarmOwner | FarmManager),
-        EditFarm => matches!(role, FarmOwner | FarmManager),
-        ManageMembers => matches!(role, FarmOwner),
+        VIEW => true,
+        MANAGE_INVENTORY => matches!(role, FARM_OWNER | FARM_MANAGER),
+        RUN_ANALYSIS => matches!(role, FARM_OWNER | FARM_MANAGER | AGRONOMIST),
+        MANAGE_SCHEDULES => matches!(role, FARM_OWNER | FARM_MANAGER),
+        EDIT_FARM => matches!(role, FARM_OWNER | FARM_MANAGER),
+        MANAGE_MEMBERS => matches!(role, FARM_OWNER),
     }
 }
 
@@ -93,10 +93,10 @@ mod tests {
     fn farm_permission_matrix() {
         use FarmRole::*;
         let cases = [
-            (FarmOwner, [true, true, true, true, true, true]),
-            (FarmManager, [true, true, true, true, true, false]),
-            (Agronomist, [true, false, true, false, false, false]),
-            (FieldWorker, [true, false, false, false, false, false]),
+            (FARM_OWNER, [true, true, true, true, true, true]),
+            (FARM_MANAGER, [true, true, true, true, true, false]),
+            (AGRONOMIST, [true, false, true, false, false, false]),
+            (FIELD_WORKER, [true, false, false, false, false, false]),
         ];
         for (role, expected) in cases {
             for (action, want) in FarmAction::ALL.iter().zip(expected) {
@@ -115,11 +115,13 @@ mod tests {
             assert_eq!(FarmRole::from_value(r.as_str()), Some(*r));
         }
         assert_eq!(FarmRole::from_value("owner"), None);
-        assert_eq!(GlobalRole::from_value("admin"), Some(GlobalRole::Admin));
-        assert_eq!(GlobalRole::from_code(3), Some(GlobalRole::Worker));
-        assert_eq!(
-            serde_json::to_string(&FarmRole::FarmOwner).unwrap(),
-            "\"farm_owner\""
-        );
+        assert_eq!(GlobalRole::from_value("admin"), Some(GlobalRole::ADMIN));
+        assert_eq!(GlobalRole::from_code(3), Some(GlobalRole::WORKER));
+        // JSON carries the integer code; input accepts the code or the value.
+        assert_eq!(serde_json::to_string(&FarmRole::FARM_OWNER).unwrap(), "1");
+        for input in ["1", "\"1\"", "\"Farm Owner\""] {
+            let parsed: FarmRole = serde_json::from_str(input).unwrap();
+            assert_eq!(parsed, FarmRole::FARM_OWNER);
+        }
     }
 }

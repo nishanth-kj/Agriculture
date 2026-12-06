@@ -8,6 +8,7 @@
 //! Misfire policy: if the scheduler was down across several occurrences, only the most
 //! recent missed one fires; the next run is computed from "now".
 
+use crate::constants::JobType;
 use crate::services::schedule_service::ScheduleServiceTrait;
 use std::str::FromStr;
 
@@ -81,14 +82,14 @@ pub fn tick(conn: &mut PgConnection, now: DateTime<Utc>) -> Result<usize, AppExc
                 ))
                 .on_conflict_do_nothing()
                 .execute(conn)?;
-            let job_spec = spec(&s.job_type);
+            let job_spec = JobType::from_code(s.job_type).and_then(spec);
             if inserted == 1 {
                 if let Some(job_spec) = job_spec {
                     let (job, _) = queue::enqueue(
                         conn,
                         Job {
                             jobs_id: Uuid::new_v4(),
-                            job_type: s.job_type.clone(),
+                            job_type: s.job_type,
                             farm_id: s.farm_id,
                             created_by: s.created_by,
                             input: s.input.clone(),
@@ -131,7 +132,8 @@ pub struct ScheduleServiceImpl {
 
 struct ValidSchedule {
     name: String,
-    job_type: String,
+    /// `JobType` code.
+    job_type: i32,
     input: serde_json::Value,
     cron_expression: String,
     next_run_at: DateTime<Utc>,
@@ -139,7 +141,7 @@ struct ValidSchedule {
 }
 
 fn validate_schedule(req: CreateScheduleRequest) -> Result<ValidSchedule, AppException> {
-    let s = spec(&req.job_type)
+    let s = spec(req.job_type)
         .filter(|s| s.schedulable)
         .ok_or_else(|| {
             AppException::BadRequest(format!("job type `{}` cannot be scheduled", req.job_type))
@@ -154,7 +156,7 @@ fn validate_schedule(req: CreateScheduleRequest) -> Result<ValidSchedule, AppExc
         .ok_or_else(|| AppException::BadRequest("`cron_expression` never fires".into()))?;
     Ok(ValidSchedule {
         name: validate::text("name", &req.name, 1, 120)?,
-        job_type: s.name.to_string(),
+        job_type: s.code(),
         input: validate_input(s.name, &req.input)?,
         cron_expression,
         next_run_at,
@@ -171,7 +173,7 @@ impl ScheduleServiceImpl {
 impl ScheduleServiceTrait for ScheduleServiceImpl {
     async fn list(&self, actor: AuthUser, farm_id: i32) -> Result<Vec<ScheduleDto>, AppException> {
         db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
+            authorize(conn, &actor, farm_id, FarmAction::VIEW)?;
             Ok(schedules::table
                 .filter(schedules::farm_id.eq(farm_id))
                 .order(schedules::created_at.asc())
@@ -194,7 +196,7 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
         let v = validate_schedule(req)?;
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::ManageSchedules)?;
+                authorize(conn, &actor, farm_id, FarmAction::MANAGE_SCHEDULES)?;
                 let row: Schedule = diesel::insert_into(schedules::table)
                     .values(Schedule {
                         schedules_id: Uuid::new_v4(),
@@ -234,7 +236,7 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
     ) -> Result<ScheduleDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::ManageSchedules)?;
+                authorize(conn, &actor, farm_id, FarmAction::MANAGE_SCHEDULES)?;
                 let current: Schedule = schedules::table
                     .filter(schedules::schedules_id.eq(id))
                     .filter(schedules::farm_id.eq(farm_id))
@@ -245,7 +247,7 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
                     .ok_or(AppException::NotFound("schedule"))?;
                 let v = validate_schedule(CreateScheduleRequest {
                     name: req.name.unwrap_or(current.name),
-                    job_type: current.job_type,
+                    job_type: JobType::from_i32(current.job_type),
                     input: req.input.unwrap_or(current.input),
                     cron_expression: req.cron_expression.unwrap_or(current.cron_expression),
                     enabled: Some(req.enabled.unwrap_or(current.enabled)),
@@ -283,7 +285,7 @@ impl ScheduleServiceTrait for ScheduleServiceImpl {
     ) -> Result<(), AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::ManageSchedules)?;
+                authorize(conn, &actor, farm_id, FarmAction::MANAGE_SCHEDULES)?;
                 let n = diesel::delete(
                     schedules::table
                         .filter(schedules::schedules_id.eq(id))

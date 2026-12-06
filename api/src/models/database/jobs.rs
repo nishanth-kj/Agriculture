@@ -4,8 +4,8 @@
 diesel::table! {
     jobs (jobs_id) {
         jobs_id -> Uuid,
-        job_type -> Text,
-        status -> Text,
+        job_type -> Int4,
+        job_status -> Int4,
         farm_id -> Nullable<Int4>,
         created_by -> Nullable<Int4>,
         input -> Jsonb,
@@ -58,9 +58,10 @@ mod rows {
     #[diesel(check_for_backend(diesel::pg::Pg))]
     pub struct Job {
         pub jobs_id: Uuid,
-        pub job_type: String,
-        #[diesel(skip_insertion)]
-        pub status: String,
+        /// `JobType` code.
+        pub job_type: i32,
+        /// `JobStatus` code; `queue::enqueue` sets it to `Pending`.
+        pub job_status: i32,
         pub farm_id: Option<i32>,
         pub created_by: Option<i32>,
         pub input: Value,

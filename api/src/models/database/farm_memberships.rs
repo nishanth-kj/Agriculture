@@ -9,7 +9,7 @@ diesel::table! {
     farm_memberships (farm_id, user_id) {
         farm_id -> Int4,
         user_id -> Int4,
-        role -> Text,
+        farm_role -> Int4,
         status -> Int4,
         created_by -> Nullable<Int4>,
         created_at -> Timestamptz,
@@ -29,7 +29,8 @@ pub use self::farm_memberships::*;
 pub struct FarmMembership {
     pub farm_id: i32,
     pub user_id: i32,
-    pub role: String,
+    /// `FarmRole` code.
+    pub farm_role: i32,
     #[diesel(skip_insertion)]
     pub status: i32,
     pub created_by: Option<i32>,

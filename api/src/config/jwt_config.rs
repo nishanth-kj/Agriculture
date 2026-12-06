@@ -6,7 +6,7 @@ use crate::utils::{EnvReader, SecretString};
 pub const JWT_TTL_SECONDS: i64 = 7 * 24 * 3600;
 pub const MIN_JWT_SECRET_LENGTH: usize = 16;
 pub const COOKIE_SECURE: bool = true;
-pub const PASSWORD_HASH_ALGORITHM: PasswordAlgorithm = PasswordAlgorithm::Argon2id;
+pub const PASSWORD_HASH_ALGORITHM: PasswordAlgorithm = PasswordAlgorithm::ARGON2ID;
 pub const LOGIN_RATE_PER_MINUTE: u32 = 10;
 pub const AUTH_COOKIE_NAME: &str = "token";
 pub const MIN_PASSWORD_LENGTH: usize = 8;

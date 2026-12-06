@@ -26,7 +26,8 @@ macro_rules! define_code_value_enum {
             ),* $(,)?
         }
     ) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[allow(non_camel_case_types)]
         $(#[$meta])*
         $vis enum $name {
             $(
@@ -101,5 +102,65 @@ macro_rules! define_code_value_enum {
                 Self::from_value(value)
             }
         }
+
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(self.value())
+            }
+        }
+
+        /// JSON carries the integer code; clients map it to a label with their own constants.
+        impl serde::Serialize for $name {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_i64(self.code() as i64)
+            }
+        }
+
+        /// Accepts the code, a numeric string, or the value (case-insensitive).
+        impl<'de> serde::Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct CodeOrValue;
+
+                impl<'de> serde::de::Visitor<'de> for CodeOrValue {
+                    type Value = $name;
+
+                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(f, "a {} code or value", stringify!($name))
+                    }
+
+                    fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<$name, E> {
+                        $name::from_code(v as $code_type).ok_or_else(|| {
+                            E::custom(format!("unknown {} code: {v}", stringify!($name)))
+                        })
+                    }
+
+                    fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<$name, E> {
+                        self.visit_i64(v as i64)
+                    }
+
+                    fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<$name, E> {
+                        let v = v.trim();
+                        if let Ok(code) = v.parse::<i64>() {
+                            return self.visit_i64(code);
+                        }
+                        $name::from_value(v).ok_or_else(|| E::unknown_variant(v, &[$( $val ),*]))
+                    }
+                }
+
+                deserializer.deserialize_any(CodeOrValue)
+            }
+        }
+
+        impl utoipa::PartialSchema for $name {
+            fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
+                utoipa::openapi::ObjectBuilder::new()
+                    .schema_type(utoipa::openapi::schema::Type::Integer)
+                    .enum_values(Some([$( $code as i64 ),*]))
+                    .description(Some([$( format!("{} = {}", $code, $val) ),*].join(", ")))
+                    .into()
+            }
+        }
+
+        impl utoipa::ToSchema for $name {}
     };
 }

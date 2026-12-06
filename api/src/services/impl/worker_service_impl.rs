@@ -199,7 +199,7 @@ async fn process(
         }
     };
     match result {
-        Ok(Some(j)) => info!(status = %j.status, "job finished"),
+        Ok(Some(j)) => info!(status = %j.job_status, "job finished"),
         Ok(None) => warn!("job no longer owned by this worker; outcome discarded"),
         Err(e) => error!(error = %e, "failed to record job outcome; lease expiry will retry it"),
     }

@@ -64,7 +64,7 @@ impl SeedServiceImpl {
         let farmer = AuthUser {
             id: outcome.user.id,
             username: outcome.user.username.clone(),
-            role: GlobalRole::Farmer,
+            role: GlobalRole::FARMER,
         };
         let Some(farm_id) = outcome.user.farms.first().map(|f| f.farm_id) else {
             return Ok(());

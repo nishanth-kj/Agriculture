@@ -5,13 +5,13 @@
 //! * **No double execution** — a worker only gets a job through `claim_*`, which flips
 //!   `PENDING → RUNNING` in one statement over a `FOR UPDATE SKIP LOCKED` row.
 //! * **Fencing** — completion, failure, heartbeat and release all require
-//!   `locked_by = <me> AND status = 'RUNNING'`, so a worker whose lease expired (and whose
+//!   `locked_by = <me> AND job_status = Running`, so a worker whose lease expired (and whose
 //!   job was handed to someone else) cannot overwrite the new owner's outcome.
 //! * **Recovery** — `recover_expired` returns jobs with an expired lease to `PENDING`
 //!   (or `DEAD` when attempts are exhausted).
 
 use diesel::prelude::*;
-use diesel::sql_types::{Double, Text, Uuid as SqlUuid};
+use diesel::sql_types::{Double, Integer, Text, Uuid as SqlUuid};
 use diesel::PgConnection;
 use serde_json::Value;
 use uuid::Uuid;
@@ -22,16 +22,19 @@ use crate::exceptions::AppException;
 use crate::models::database::jobs;
 use crate::models::database::Job;
 
-pub fn is_terminal(status: &str) -> bool {
+/// `status` is a `JobStatus` code.
+pub fn is_terminal(status: i32) -> bool {
     matches!(
-        JobStatus::from_value(status),
-        Some(JobStatus::Completed | JobStatus::Failed | JobStatus::Dead | JobStatus::Cancelled)
+        JobStatus::from_code(status),
+        Some(JobStatus::COMPLETED | JobStatus::FAILED | JobStatus::DEAD | JobStatus::CANCELLED)
     )
 }
 
 /// Inserts a job. With an idempotency key, a repeat call returns the existing job
 /// (`created = false`); a repeat with a different type or input is a `409`.
-pub fn enqueue(conn: &mut PgConnection, new: Job) -> Result<(Job, bool), AppException> {
+pub fn enqueue(conn: &mut PgConnection, mut new: Job) -> Result<(Job, bool), AppException> {
+    // Every new job starts pending; the status is owned by the queue, not the caller.
+    new.job_status = JobStatus::PENDING.code();
     if let Some(existing) = find_by_key(conn, new.created_by, new.idempotency_key.as_deref())? {
         return same_request(existing, &new).map(|j| (j, false));
     }
@@ -90,13 +93,13 @@ pub fn claim_next(
     lease_seconds: i32,
 ) -> Result<Option<Job>, AppException> {
     Ok(diesel::sql_query(
-        "UPDATE jobs SET status = 'RUNNING', locked_by = $1,
+        "UPDATE jobs SET job_status = $3, locked_by = $1,
                 lease_expires_at = now() + make_interval(secs => $2),
                 attempts = attempts + 1, started_at = coalesce(started_at, now()),
                 updated_at = now()
          WHERE jobs_id = (
              SELECT jobs_id FROM jobs
-             WHERE status = 'PENDING' AND run_at <= now()
+             WHERE job_status = $4 AND run_at <= now()
              ORDER BY priority DESC, run_at, created_at
              LIMIT 1
              FOR UPDATE SKIP LOCKED)
@@ -104,6 +107,8 @@ pub fn claim_next(
     )
     .bind::<Text, _>(worker_id)
     .bind::<Double, _>(f64::from(lease_seconds))
+    .bind::<Integer, _>(JobStatus::RUNNING.code())
+    .bind::<Integer, _>(JobStatus::PENDING.code())
     .get_result::<Job>(conn)
     .optional()?)
 }
@@ -116,18 +121,20 @@ pub fn claim_by_id(
     lease_seconds: i32,
 ) -> Result<Option<Job>, AppException> {
     Ok(diesel::sql_query(
-        "UPDATE jobs SET status = 'RUNNING', locked_by = $1,
+        "UPDATE jobs SET job_status = $4, locked_by = $1,
                 lease_expires_at = now() + make_interval(secs => $2),
                 attempts = attempts + 1, started_at = coalesce(started_at, now()),
                 updated_at = now()
          WHERE jobs_id = (
-             SELECT jobs_id FROM jobs WHERE jobs_id = $3 AND status = 'PENDING'
+             SELECT jobs_id FROM jobs WHERE jobs_id = $3 AND job_status = $5
              FOR UPDATE SKIP LOCKED)
          RETURNING *",
     )
     .bind::<Text, _>(worker_id)
     .bind::<Double, _>(f64::from(lease_seconds))
     .bind::<SqlUuid, _>(id)
+    .bind::<Integer, _>(JobStatus::RUNNING.code())
+    .bind::<Integer, _>(JobStatus::PENDING.code())
     .get_result::<Job>(conn)
     .optional()?)
 }
@@ -141,11 +148,12 @@ pub fn heartbeat(
 ) -> Result<bool, AppException> {
     let n = diesel::sql_query(
         "UPDATE jobs SET lease_expires_at = now() + make_interval(secs => $1), updated_at = now()
-         WHERE jobs_id = $2 AND locked_by = $3 AND status = 'RUNNING'",
+         WHERE jobs_id = $2 AND locked_by = $3 AND job_status = $4",
     )
     .bind::<Double, _>(f64::from(lease_seconds))
     .bind::<SqlUuid, _>(id)
     .bind::<Text, _>(worker_id)
+    .bind::<Integer, _>(JobStatus::RUNNING.code())
     .execute(conn)?;
     Ok(n == 1)
 }
@@ -160,7 +168,7 @@ pub fn lock_owned(
     Ok(jobs::table
         .filter(jobs::jobs_id.eq(id))
         .filter(jobs::locked_by.eq(worker_id))
-        .filter(jobs::status.eq(JobStatus::Running.value()))
+        .filter(jobs::job_status.eq(JobStatus::RUNNING.code()))
         .select(Job::as_select())
         .for_update()
         .first(conn)
@@ -178,10 +186,10 @@ pub fn mark_completed(
         jobs::table
             .filter(jobs::jobs_id.eq(id))
             .filter(jobs::locked_by.eq(worker_id))
-            .filter(jobs::status.eq(JobStatus::Running.value())),
+            .filter(jobs::job_status.eq(JobStatus::RUNNING.code())),
     )
     .set((
-        jobs::status.eq(JobStatus::Completed.value()),
+        jobs::job_status.eq(JobStatus::COMPLETED.code()),
         jobs::result.eq(Some(result)),
         jobs::error.eq(None::<String>),
         jobs::locked_by.eq(None::<String>),
@@ -203,11 +211,11 @@ pub fn backoff_seconds(attempts: i32) -> i64 {
 /// Status a failed attempt moves to.
 pub fn status_after_failure(attempts: i32, max_attempts: i32, retryable: bool) -> JobStatus {
     if !retryable {
-        JobStatus::Failed
+        JobStatus::FAILED
     } else if attempts < max_attempts {
-        JobStatus::Pending
+        JobStatus::PENDING
     } else {
-        JobStatus::Dead
+        JobStatus::DEAD
     }
 }
 
@@ -222,12 +230,12 @@ pub fn mark_failed(
 ) -> Result<Option<Job>, AppException> {
     let now = chrono::Utc::now();
     let status = status_after_failure(job.attempts, job.max_attempts, retryable);
-    let run_at = if status == JobStatus::Pending {
+    let run_at = if status == JobStatus::PENDING {
         now + chrono::Duration::seconds(backoff_seconds(job.attempts))
     } else {
         job.run_at
     };
-    let finished = if status == JobStatus::Pending {
+    let finished = if status == JobStatus::PENDING {
         None
     } else {
         Some(now)
@@ -237,10 +245,10 @@ pub fn mark_failed(
         jobs::table
             .filter(jobs::jobs_id.eq(job.jobs_id))
             .filter(jobs::locked_by.eq(worker_id))
-            .filter(jobs::status.eq(JobStatus::Running.value())),
+            .filter(jobs::job_status.eq(JobStatus::RUNNING.code())),
     )
     .set((
-        jobs::status.eq(status.value()),
+        jobs::job_status.eq(status.code()),
         jobs::error.eq(Some(error)),
         jobs::run_at.eq(run_at),
         jobs::locked_by.eq(None::<String>),
@@ -264,10 +272,10 @@ pub fn release(
         jobs::table
             .filter(jobs::jobs_id.eq(id))
             .filter(jobs::locked_by.eq(worker_id))
-            .filter(jobs::status.eq(JobStatus::Running.value())),
+            .filter(jobs::job_status.eq(JobStatus::RUNNING.code())),
     )
     .set((
-        jobs::status.eq(JobStatus::Pending.value()),
+        jobs::job_status.eq(JobStatus::PENDING.code()),
         jobs::run_at.eq(now),
         jobs::locked_by.eq(None::<String>),
         jobs::lease_expires_at.eq(None::<chrono::DateTime<chrono::Utc>>),
@@ -282,15 +290,18 @@ pub fn release(
 pub fn recover_expired(conn: &mut PgConnection) -> Result<usize, AppException> {
     Ok(diesel::sql_query(
         "UPDATE jobs SET
-             status = CASE WHEN attempts >= max_attempts THEN 'DEAD' ELSE 'PENDING' END,
+             job_status = CASE WHEN attempts >= max_attempts THEN $1 ELSE $2 END,
              error = 'lease expired: worker stopped responding',
              finished_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,
              run_at = now(), locked_by = NULL, lease_expires_at = NULL, updated_at = now()
          WHERE jobs_id IN (
              SELECT jobs_id FROM jobs
-             WHERE status = 'RUNNING' AND lease_expires_at < now()
+             WHERE job_status = $3 AND lease_expires_at < now()
              FOR UPDATE SKIP LOCKED)",
     )
+    .bind::<Integer, _>(JobStatus::DEAD.code())
+    .bind::<Integer, _>(JobStatus::PENDING.code())
+    .bind::<Integer, _>(JobStatus::RUNNING.code())
     .execute(conn)?)
 }
 
@@ -300,10 +311,10 @@ pub fn cancel(conn: &mut PgConnection, id: Uuid) -> Result<Option<Job>, AppExcep
     Ok(diesel::update(
         jobs::table
             .filter(jobs::jobs_id.eq(id))
-            .filter(jobs::status.eq(JobStatus::Pending.value())),
+            .filter(jobs::job_status.eq(JobStatus::PENDING.code())),
     )
     .set((
-        jobs::status.eq(JobStatus::Cancelled.value()),
+        jobs::job_status.eq(JobStatus::CANCELLED.code()),
         jobs::finished_at.eq(Some(now)),
         jobs::updated_at.eq(now),
     ))
@@ -324,7 +335,7 @@ pub fn get(conn: &mut PgConnection, id: Uuid) -> Result<Option<Job>, AppExceptio
 pub fn active_count(conn: &mut PgConnection, user_id: i32) -> Result<i64, AppException> {
     Ok(jobs::table
         .filter(jobs::created_by.eq(user_id))
-        .filter(jobs::status.eq_any([JobStatus::Pending.value(), JobStatus::Running.value()]))
+        .filter(jobs::job_status.eq_any([JobStatus::PENDING.code(), JobStatus::RUNNING.code()]))
         .count()
         .get_result(conn)?)
 }
@@ -339,13 +350,18 @@ pub fn purge_finished(
     Ok(diesel::sql_query(
         "DELETE FROM jobs WHERE jobs_id IN (
              SELECT jobs_id FROM jobs
-             WHERE status IN ('COMPLETED', 'FAILED', 'DEAD', 'CANCELLED')
+             WHERE job_status = ANY($3)
                AND finished_at < now() - make_interval(days => $1)
              LIMIT $2
              FOR UPDATE SKIP LOCKED)",
     )
     .bind::<diesel::sql_types::Integer, _>(days)
     .bind::<diesel::sql_types::BigInt, _>(batch)
+    .bind::<diesel::sql_types::Array<Integer>, _>(
+        [JobStatus::COMPLETED, JobStatus::FAILED, JobStatus::DEAD, JobStatus::CANCELLED]
+            .map(|s| s.code())
+            .to_vec(),
+    )
     .execute(conn)?)
 }
 
@@ -363,8 +379,8 @@ mod tests {
 
     #[test]
     fn failure_transitions() {
-        assert_eq!(status_after_failure(1, 3, true), JobStatus::Pending);
-        assert_eq!(status_after_failure(3, 3, true), JobStatus::Dead);
-        assert_eq!(status_after_failure(1, 3, false), JobStatus::Failed);
+        assert_eq!(status_after_failure(1, 3, true), JobStatus::PENDING);
+        assert_eq!(status_after_failure(3, 3, true), JobStatus::DEAD);
+        assert_eq!(status_after_failure(1, 3, false), JobStatus::FAILED);
     }
 }

@@ -9,9 +9,11 @@ use crate::models::database::Job;
 #[derive(Debug, Serialize, ToSchema)]
 pub struct JobDto {
     pub id: Uuid,
-    pub job_type: String,
+    /// `JobType` code.
+    pub job_type: i32,
     /// `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `DEAD` or `CANCELLED`.
-    pub status: String,
+    /// `JobStatus` code.
+    pub status: i32,
     pub farm_id: Option<i32>,
     #[schema(value_type = Object)]
     pub input: Value,
@@ -32,7 +34,7 @@ impl From<Job> for JobDto {
         Self {
             id: r.jobs_id,
             job_type: r.job_type,
-            status: r.status,
+            status: r.job_status,
             farm_id: r.farm_id,
             input: r.input,
             result: r.result,

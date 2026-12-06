@@ -29,22 +29,22 @@ pub fn authorize(
     farm_id: i32,
     action: FarmAction,
 ) -> Result<Option<FarmRole>, AppException> {
-    let row: Option<(i32, Option<String>)> = farms::table
+    let row: Option<(i32, Option<i32>)> = farms::table
         .left_join(
             farm_memberships::table.on(farm_memberships::farm_id
                 .eq(farms::farms_id)
                 .and(farm_memberships::user_id.eq(actor.id))
-                .and(farm_memberships::status.eq(Status::Active.code()))),
+                .and(farm_memberships::status.eq(Status::ACTIVE.code()))),
         )
         .filter(farms::farms_id.eq(farm_id))
-        .filter(farms::status.eq(Status::Active.code()))
-        .select((farms::farms_id, farm_memberships::role.nullable()))
+        .filter(farms::status.eq(Status::ACTIVE.code()))
+        .select((farms::farms_id, farm_memberships::farm_role.nullable()))
         .first(conn)
         .optional()?;
     let Some((_, role)) = row else {
         return Err(AppException::NotFound("farm"));
     };
-    let role = role.as_deref().and_then(FarmRole::from_value);
+    let role = role.and_then(FarmRole::from_code);
     if actor.is_admin() {
         return Ok(role);
     }
@@ -73,14 +73,14 @@ impl FarmServiceTrait for FarmServiceImpl {
     /// Farms the caller belongs to (admins: every active farm).
     async fn list(&self, actor: AuthUser) -> Result<Vec<FarmDto>, AppException> {
         db::run(&self.pool, move |conn| {
-            let rows: Vec<(Farm, Option<String>)> = farms::table
+            let rows: Vec<(Farm, Option<i32>)> = farms::table
                 .left_join(
                     farm_memberships::table.on(farm_memberships::farm_id
                         .eq(farms::farms_id)
                         .and(farm_memberships::user_id.eq(actor.id))
-                        .and(farm_memberships::status.eq(Status::Active.code()))),
+                        .and(farm_memberships::status.eq(Status::ACTIVE.code()))),
                 )
-                .filter(farms::status.eq(Status::Active.code()))
+                .filter(farms::status.eq(Status::ACTIVE.code()))
                 .filter(
                     farm_memberships::user_id
                         .is_not_null()
@@ -90,11 +90,11 @@ impl FarmServiceTrait for FarmServiceImpl {
                 )
                 .order(farms::farms_id.asc())
                 .limit(500)
-                .select((Farm::as_select(), farm_memberships::role.nullable()))
+                .select((Farm::as_select(), farm_memberships::farm_role.nullable()))
                 .load(conn)?;
             Ok(rows
                 .into_iter()
-                .map(|(f, r)| FarmDto::from_row(f, r.as_deref().and_then(FarmRole::from_value)))
+                .map(|(f, r)| FarmDto::from_row(f, r.and_then(FarmRole::from_code)))
                 .collect())
         })
         .await
@@ -123,7 +123,7 @@ impl FarmServiceTrait for FarmServiceImpl {
                     &FarmMembership {
                         farm_id: row.farms_id,
                         user_id: actor.id,
-                        role: FarmRole::FarmOwner.as_str().to_string(),
+                        farm_role: FarmRole::FARM_OWNER.code(),
                         created_by: Some(actor.id),
                         ..Default::default()
                     },
@@ -136,7 +136,7 @@ impl FarmServiceTrait for FarmServiceImpl {
                         .detail(json!({ "name": row.name }))
                         .request(request_id),
                 )?;
-                Ok(FarmDto::from_row(row, Some(FarmRole::FarmOwner)))
+                Ok(FarmDto::from_row(row, Some(FarmRole::FARM_OWNER)))
             })
         })
         .await
@@ -144,7 +144,7 @@ impl FarmServiceTrait for FarmServiceImpl {
 
     async fn get(&self, actor: AuthUser, farm_id: i32) -> Result<FarmDto, AppException> {
         db::run(&self.pool, move |conn| {
-            let role = authorize(conn, &actor, farm_id, FarmAction::View)?;
+            let role = authorize(conn, &actor, farm_id, FarmAction::VIEW)?;
             let row: Farm = farms::table
                 .find(farm_id)
                 .select(Farm::as_select())
@@ -163,7 +163,7 @@ impl FarmServiceTrait for FarmServiceImpl {
     ) -> Result<FarmDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                let role = authorize(conn, &actor, farm_id, FarmAction::EditFarm)?;
+                let role = authorize(conn, &actor, farm_id, FarmAction::EDIT_FARM)?;
                 let now = chrono::Utc::now();
                 if let Some(n) = &req.name {
                     diesel::update(farms::table.find(farm_id))
@@ -206,10 +206,10 @@ impl FarmServiceTrait for FarmServiceImpl {
     ) -> Result<(), AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::ManageMembers)?;
+                authorize(conn, &actor, farm_id, FarmAction::MANAGE_MEMBERS)?;
                 diesel::update(farms::table.find(farm_id))
                     .set((
-                        farms::status.eq(Status::Inactive.code()),
+                        farms::status.eq(Status::INACTIVE.code()),
                         farms::updated_at.eq(chrono::Utc::now()),
                     ))
                     .execute(conn)?;
@@ -227,18 +227,18 @@ impl FarmServiceTrait for FarmServiceImpl {
 
     async fn members(&self, actor: AuthUser, farm_id: i32) -> Result<Vec<MemberDto>, AppException> {
         db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
+            authorize(conn, &actor, farm_id, FarmAction::VIEW)?;
             let rows: Vec<(FarmMembership, String, String)> = farm_memberships::table
                 .inner_join(user::table)
                 .filter(farm_memberships::farm_id.eq(farm_id))
-                .filter(farm_memberships::status.eq(Status::Active.code()))
+                .filter(farm_memberships::status.eq(Status::ACTIVE.code()))
                 .order(farm_memberships::created_at.asc())
                 .select((FarmMembership::as_select(), user::username, user::name))
                 .load(conn)?;
             Ok(rows
                 .into_iter()
                 .filter_map(|(m, username, name)| {
-                    FarmRole::from_value(&m.role).map(|role| MemberDto {
+                    FarmRole::from_code(m.farm_role).map(|role| MemberDto {
                         user_id: m.user_id,
                         username,
                         name,
@@ -261,26 +261,26 @@ impl FarmServiceTrait for FarmServiceImpl {
     ) -> Result<MemberDto, AppException> {
         db::run(&self.pool, move |conn| {
             conn.transaction(|conn| {
-                authorize(conn, &actor, farm_id, FarmAction::ManageMembers)?;
+                authorize(conn, &actor, farm_id, FarmAction::MANAGE_MEMBERS)?;
                 let target = find_by_identifier(conn, req.identifier.trim())?
-                    .filter(|u| u.status == Status::Active.code())
+                    .filter(|u| u.status == Status::ACTIVE.code())
                     .ok_or(AppException::NotFound("user"))?;
-                if target.user_id == actor.id && req.role != FarmRole::FarmOwner {
+                if target.user_id == actor.id && req.role != FarmRole::FARM_OWNER {
                     ensure_other_owner(conn, farm_id, actor.id)?;
                 }
                 let row: FarmMembership = diesel::insert_into(farm_memberships::table)
                     .values(FarmMembership {
                         farm_id,
                         user_id: target.user_id,
-                        role: req.role.as_str().to_string(),
+                        farm_role: req.role.code(),
                         created_by: Some(actor.id),
                         ..Default::default()
                     })
                     .on_conflict((farm_memberships::farm_id, farm_memberships::user_id))
                     .do_update()
                     .set((
-                        farm_memberships::role.eq(req.role.as_str()),
-                        farm_memberships::status.eq(Status::Active.code()),
+                        farm_memberships::farm_role.eq(req.role.code()),
+                        farm_memberships::status.eq(Status::ACTIVE.code()),
                     ))
                     .returning(FarmMembership::as_returning())
                     .get_result(conn)?;
@@ -315,18 +315,18 @@ impl FarmServiceTrait for FarmServiceImpl {
             conn.transaction(|conn| {
                 // Members may always leave; removing others needs ManageMembers.
                 if member_id != actor.id {
-                    authorize(conn, &actor, farm_id, FarmAction::ManageMembers)?;
+                    authorize(conn, &actor, farm_id, FarmAction::MANAGE_MEMBERS)?;
                 } else {
-                    authorize(conn, &actor, farm_id, FarmAction::View)?;
+                    authorize(conn, &actor, farm_id, FarmAction::VIEW)?;
                 }
-                let role: Option<String> = farm_memberships::table
+                let role: Option<i32> = farm_memberships::table
                     .find((farm_id, member_id))
-                    .filter(farm_memberships::status.eq(Status::Active.code()))
-                    .select(farm_memberships::role)
+                    .filter(farm_memberships::status.eq(Status::ACTIVE.code()))
+                    .select(farm_memberships::farm_role)
                     .first(conn)
                     .optional()?;
                 let role = role.ok_or(AppException::NotFound("member"))?;
-                if role == FarmRole::FarmOwner.as_str() {
+                if role == FarmRole::FARM_OWNER.code() {
                     ensure_other_owner(conn, farm_id, member_id)?;
                 }
                 diesel::delete(farm_memberships::table.find((farm_id, member_id))).execute(conn)?;
@@ -348,7 +348,7 @@ impl FarmServiceTrait for FarmServiceImpl {
         farm_id: i32,
     ) -> Result<FarmDashboardDto, AppException> {
         db::run(&self.pool, move |conn| {
-            authorize(conn, &actor, farm_id, FarmAction::View)?;
+            authorize(conn, &actor, farm_id, FarmAction::VIEW)?;
             farm_dashboard(conn, farm_id)
         })
         .await
@@ -362,8 +362,8 @@ fn ensure_other_owner(
 ) -> Result<(), AppException> {
     let others: i64 = farm_memberships::table
         .filter(farm_memberships::farm_id.eq(farm_id))
-        .filter(farm_memberships::role.eq(FarmRole::FarmOwner.as_str()))
-        .filter(farm_memberships::status.eq(Status::Active.code()))
+        .filter(farm_memberships::farm_role.eq(FarmRole::FARM_OWNER.code()))
+        .filter(farm_memberships::status.eq(Status::ACTIVE.code()))
         .filter(farm_memberships::user_id.ne(except))
         .count()
         .get_result(conn)?;
@@ -403,19 +403,19 @@ fn farm_dashboard(conn: &mut PgConnection, farm_id: i32) -> Result<FarmDashboard
     .get_result(conn)?;
     let members: i64 = farm_memberships::table
         .filter(farm_memberships::farm_id.eq(farm_id))
-        .filter(farm_memberships::status.eq(Status::Active.code()))
+        .filter(farm_memberships::status.eq(Status::ACTIVE.code()))
         .count()
         .get_result(conn)?;
     let latest_soil_fertility: Option<String> = soil_data::table
         .filter(soil_data::farm_id.eq(farm_id))
-        .filter(soil_data::status.eq(Status::Active.code()))
+        .filter(soil_data::status.eq(Status::ACTIVE.code()))
         .order(soil_data::created_at.desc())
         .select(soil_data::fertility_class)
         .first(conn)
         .optional()?;
     let pending_jobs: i64 = jobs::table
         .filter(jobs::farm_id.eq(farm_id))
-        .filter(jobs::status.eq_any([JobStatus::Pending.value(), JobStatus::Running.value()]))
+        .filter(jobs::job_status.eq_any([JobStatus::PENDING.code(), JobStatus::RUNNING.code()]))
         .count()
         .get_result(conn)?;
     Ok(FarmDashboardDto {

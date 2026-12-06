@@ -1,5 +1,6 @@
 package com.example.agriculture.api;
 
+import com.example.agriculture.constants.JobType;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -93,9 +94,9 @@ public class AgriApiClientTest {
 
     @Test
     public void jobSubmissionSendsIdempotencyKeyAndWaitFlag() throws Exception {
-        FakeHttp http = new FakeHttp().then(200, "{\"status\":1,\"data\":{\"id\":\"j1\",\"status\":\"COMPLETED\"},\"error\":null}");
+        FakeHttp http = new FakeHttp().then(200, "{\"status\":1,\"data\":{\"id\":\"j1\",\"status\":3},\"error\":null}");
         AgriApiClient c = new AgriApiClient("http://api.test", http, new KeyValueStore.Memory());
-        JSONObject job = c.submitJob("soil_fertility", 3, new JSONObject().put("N", 1), true, "key-1");
+        JSONObject job = c.submitJob(JobType.SOIL_FERTILITY, 3, new JSONObject().put("N", 1), true, "key-1");
         assertTrue(AgriApiClient.isTerminal(job));
         assertEquals("POST http://api.test/api/v1/jobs?wait=true", http.calls.get(0));
         assertEquals("key-1", http.headers.get(0).get("Idempotency-Key"));
@@ -105,7 +106,7 @@ public class AgriApiClientTest {
     public void offlineQueueReplaysWithTheSameKeyAndSkipsPermanentFailures() throws Exception {
         KeyValueStore store = new KeyValueStore.Memory();
         OfflineQueue q = new OfflineQueue(store);
-        String k1 = q.enqueue("POST", "/jobs", "{\"job_type\":\"soil_fertility\"}");
+        String k1 = q.enqueue("POST", "/jobs", "{\"job_type\":1}");
         q.enqueue("POST", "/farms/3/inventory", "{\"name\":\"\"}");
         q.enqueue("POST", "/farms/3/inventory", "{\"name\":\"Urea\"}");
 

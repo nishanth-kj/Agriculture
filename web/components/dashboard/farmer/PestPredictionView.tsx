@@ -14,6 +14,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api-client";
 import type { JobDto, MeDto } from "@/lib/api-schema";
+import { FARM_ROLE } from '@/lib/constants/farm-role';
+import { JOB_STATUS } from '@/lib/constants/job-status';
+import { JOB_TYPE } from '@/lib/constants/job-type';
 
 /** Values sent to the AI service (English); labels are translated. */
 const CROPS = ["Rice", "Maize", "Wheat", "Cotton", "Sugarcane"] as const;
@@ -35,7 +38,7 @@ const NO_FARM = "NO_FARM";
 /** The farm this view works on: the first farm the user owns or manages (from /me). */
 async function currentFarmId(): Promise<number> {
   const me = await apiClient.get<MeDto>("/me");
-  const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
+  const farm = me.farms.find((f) => f.role === FARM_ROLE.FARM_OWNER.code || f.role === FARM_ROLE.FARM_MANAGER.code) ?? me.farms[0];
   if (!farm) throw new Error(NO_FARM);
   return farm.farm_id;
 }
@@ -72,7 +75,7 @@ export default function PestPredictionView() {
     try {
       const farmId = await currentFarmId();
       const job = await apiClient.post<JobDto>("/jobs?wait=true", {
-        job_type: "pest_diagnosis",
+        job_type: JOB_TYPE.PEST_DIAGNOSIS.code,
         farm_id: farmId,
         input: {
           message: formData.message,
@@ -83,7 +86,7 @@ export default function PestPredictionView() {
           weather: formData.weather,
         },
       });
-      if (job.status !== "COMPLETED") {
+      if (job.status !== JOB_STATUS.COMPLETED.code) {
         throw new Error(job.error ?? t("queued"));
       }
       const output =

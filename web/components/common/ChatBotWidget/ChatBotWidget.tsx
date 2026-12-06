@@ -12,11 +12,13 @@ import { ChatBotMessage as Message } from '@/types';
 import { useAuth } from '@/context/AuthContext'
 import { apiClient, type Page } from '@/lib/api-client'
 import type { JobDto, MeDto, SoilTestDto } from '@/lib/api-schema'
+import { FARM_ROLE } from '@/lib/constants/farm-role';
+import { JOB_STATUS } from '@/lib/constants/job-status';
 
 /** The farm this view works on: the first farm the user owns or manages (from /me). */
 async function currentFarmId(): Promise<number> {
   const me = await apiClient.get<MeDto>('/me');
-  const farm = me.farms.find((f) => f.role === 'farm_owner' || f.role === 'farm_manager') ?? me.farms[0];
+  const farm = me.farms.find((f) => f.role === FARM_ROLE.FARM_OWNER.code || f.role === FARM_ROLE.FARM_MANAGER.code) ?? me.farms[0];
   if (!farm) throw new Error('NO_FARM');
   return farm.farm_id;
 }
@@ -90,7 +92,7 @@ ${input}`
       const reply = (job.result as { output?: { reply?: string } } | null | undefined)?.output?.reply
       const data = {
         response:
-          job.status === 'COMPLETED' && reply
+          job.status === JOB_STATUS.COMPLETED.code && reply
             ? reply
             : "I'm a bit busy right now. Please ask again in a moment.",
       }

@@ -26,7 +26,7 @@ pub struct JobTypeSpec {
 
 pub const JOB_TYPES: &[JobTypeSpec] = &[
     JobTypeSpec {
-        name: JobType::SoilFertility.value(),
+        name: JobType::SOIL_FERTILITY.value(),
         description: "Classify soil fertility from 12 soil parameters; stores a soil test",
         ai_endpoint: Some("soil-fertility"),
         sync_allowed: true,
@@ -35,7 +35,7 @@ pub const JOB_TYPES: &[JobTypeSpec] = &[
         priority: 10,
     },
     JobTypeSpec {
-        name: JobType::CropRecommendation.value(),
+        name: JobType::CROP_RECOMMENDATION.value(),
         description: "Recommend a crop and fertilizer from N, P, K and pH",
         ai_endpoint: Some("crop-recommendation"),
         sync_allowed: true,
@@ -44,7 +44,7 @@ pub const JOB_TYPES: &[JobTypeSpec] = &[
         priority: 10,
     },
     JobTypeSpec {
-        name: JobType::CropYield.value(),
+        name: JobType::CROP_YIELD.value(),
         description: "LLM yield/profit/technique advice for a crop; stores a crop prediction",
         ai_endpoint: Some("crop-yield"),
         sync_allowed: true,
@@ -53,7 +53,7 @@ pub const JOB_TYPES: &[JobTypeSpec] = &[
         priority: 5,
     },
     JobTypeSpec {
-        name: JobType::PestDiagnosis.value(),
+        name: JobType::PEST_DIAGNOSIS.value(),
         description: "LLM pest identification with prevention and treatment options",
         ai_endpoint: Some("pest-diagnosis"),
         sync_allowed: true,
@@ -62,7 +62,7 @@ pub const JOB_TYPES: &[JobTypeSpec] = &[
         priority: 5,
     },
     JobTypeSpec {
-        name: JobType::AssistantChat.value(),
+        name: JobType::ASSISTANT_CHAT.value(),
         description: "Farm assistant chat reply",
         ai_endpoint: Some("assistant-chat"),
         sync_allowed: true,
@@ -71,7 +71,7 @@ pub const JOB_TYPES: &[JobTypeSpec] = &[
         priority: 5,
     },
     JobTypeSpec {
-        name: JobType::Reminder.value(),
+        name: JobType::REMINDER.value(),
         description: "Send a notification to farm members (used by schedules)",
         ai_endpoint: None,
         sync_allowed: false,
@@ -81,8 +81,17 @@ pub const JOB_TYPES: &[JobTypeSpec] = &[
     },
 ];
 
-pub fn spec(name: &str) -> Option<&'static JobTypeSpec> {
-    JOB_TYPES.iter().find(|s| s.name == name)
+impl JobTypeSpec {
+    /// `JobType` code stored in `jobs.job_type` / `schedules.job_type`.
+    pub fn code(&self) -> i32 {
+        JobType::from_value(self.name)
+            .expect("JOB_TYPES names are JobType values")
+            .code()
+    }
+}
+
+pub fn spec(job_type: JobType) -> Option<&'static JobTypeSpec> {
+    JOB_TYPES.iter().find(|s| s.name == job_type.value())
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -161,12 +170,12 @@ fn to_value<T: Serialize>(v: &T) -> Result<Value, AppException> {
 /// Validates `input` for `job_type` and returns the normalized payload to store.
 pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppException> {
     match JobType::from_value(job_type) {
-        Some(JobType::SoilFertility) => {
+        Some(JobType::SOIL_FERTILITY) => {
             let p: SoilParameters = parse(input)?;
             p.validate()?;
             to_value(&p)
         }
-        Some(JobType::CropRecommendation) => {
+        Some(JobType::CROP_RECOMMENDATION) => {
             let p: CropRecommendationInput = parse(input)?;
             for (n, v) in [("N", p.N), ("P", p.P), ("K", p.K)] {
                 validate::number(n, v, 0.0, 10_000.0)?;
@@ -174,7 +183,7 @@ pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppExcepti
             validate::number("ph", p.ph, 0.0, 14.0)?;
             to_value(&p)
         }
-        Some(JobType::CropYield) => {
+        Some(JobType::CROP_YIELD) => {
             let mut p: CropYieldInput = parse(input)?;
             p.crop = validate::text("crop", &p.crop, 1, 60)?;
             p.season = validate::text("season", &p.season, 1, 40)?;
@@ -184,7 +193,7 @@ pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppExcepti
                 validate::optional_text("custom_question", p.custom_question.as_deref(), 500)?;
             to_value(&p)
         }
-        Some(JobType::PestDiagnosis) => {
+        Some(JobType::PEST_DIAGNOSIS) => {
             let mut p: PestInput = parse(input)?;
             p.message = validate::text("message", &p.message, 1, 2000)?;
             p.crop_type = validate::text("crop_type", &p.crop_type, 1, 60)?;
@@ -204,7 +213,7 @@ pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppExcepti
             p.weather = validate::optional_text("weather", p.weather.as_deref(), 120)?;
             to_value(&p)
         }
-        Some(JobType::AssistantChat) => {
+        Some(JobType::ASSISTANT_CHAT) => {
             let mut p: ChatInput = parse(input)?;
             p.message = validate::text("message", &p.message, 1, 2000)?;
             if p.history.len() > 20 {
@@ -222,7 +231,7 @@ pub fn validate_input(job_type: &str, input: &Value) -> Result<Value, AppExcepti
             }
             to_value(&p)
         }
-        Some(JobType::Reminder) => {
+        Some(JobType::REMINDER) => {
             let mut p: ReminderInput = parse(input)?;
             p.title = validate::text("title", &p.title, 1, 120)?;
             p.body = p.body.trim().chars().take(1000).collect();
@@ -263,25 +272,25 @@ mod tests {
     #[test]
     fn soil_input_normalizes() {
         let v = validate_input(
-            JobType::SoilFertility.value(),
+            JobType::SOIL_FERTILITY.value(),
             &json!({"N":1,"P":2,"K":3,"pH":6.5,"EC":0.5,"OC":0.7,"S":10,"Zn":0.8,"Fe":1.5,"Cu":0.9,"Mn":0.6,"B":0.4}),
         )
         .unwrap();
         assert_eq!(v["pH"], 6.5);
-        assert!(validate_input(JobType::SoilFertility.value(), &json!({"N":1})).is_err());
+        assert!(validate_input(JobType::SOIL_FERTILITY.value(), &json!({"N":1})).is_err());
     }
 
     #[test]
     fn crop_yield_trims_and_bounds() {
         let v = validate_input(
-            JobType::CropYield.value(),
+            JobType::CROP_YIELD.value(),
             &json!({"crop":" Rice ","season":"Kharif","state":"Karnataka","area_hectares":2.0}),
         )
         .unwrap();
         assert_eq!(v["crop"], "Rice");
         assert!(v.get("soil_test_id").is_none());
         assert!(validate_input(
-            JobType::CropYield.value(),
+            JobType::CROP_YIELD.value(),
             &json!({"crop":"Rice","season":"K","state":"KA","area_hectares":0})
         )
         .is_err());
@@ -289,9 +298,9 @@ mod tests {
 
     #[test]
     fn reminder_audience_is_checked() {
-        assert!(validate_input(JobType::Reminder.value(), &json!({"title":"Irrigate"})).is_ok());
+        assert!(validate_input(JobType::REMINDER.value(), &json!({"title":"Irrigate"})).is_ok());
         assert!(validate_input(
-            JobType::Reminder.value(),
+            JobType::REMINDER.value(),
             &json!({"title":"x","audience":"everyone"})
         )
         .is_err());

@@ -20,11 +20,12 @@ import {
 import { DashboardLayout } from "@/components/common/Dashboard/DashboardLayout";
 import { apiClient } from "@/lib/api-client";
 import type { FarmDashboardDto, MeDto } from "@/lib/api-schema";
+import { FARM_ROLE } from '@/lib/constants/farm-role';
 
 /** The farm this view works on: the first farm the user owns or manages (from /me). */
 async function currentFarmId(): Promise<number> {
   const me = await apiClient.get<MeDto>("/me");
-  const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
+  const farm = me.farms.find((f) => f.role === FARM_ROLE.FARM_OWNER.code || f.role === FARM_ROLE.FARM_MANAGER.code) ?? me.farms[0];
   if (!farm) throw new Error("You are not a member of any farm yet");
   return farm.farm_id;
 }
@@ -62,10 +63,7 @@ export default function FarmerDashboardPage() {
   // Role-based access control
   useEffect(() => {
     if (!authLoading && user) {
-      const userRole = String(user.role).toUpperCase();
-      const farmerRole = String(ROLE.FARMER.value).toUpperCase();
-      
-      if (userRole !== farmerRole) {
+      if (user.role !== ROLE.FARMER.code) {
         setUnauthorized(true);
         // Redirect to appropriate dashboard after short delay
         setTimeout(() => {

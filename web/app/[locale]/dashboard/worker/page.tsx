@@ -14,6 +14,9 @@ import { DashboardLayout } from "@/components/common/Dashboard/DashboardLayout";
 import { WorkerOverview } from "@/components/dashboard/worker/WorkerOverview";
 import { apiClient, type Page } from "@/lib/api-client";
 import type { JobDto, MeDto } from "@/lib/api-schema";
+import { FARM_ROLE } from '@/lib/constants/farm-role';
+import { JOB_STATUS } from '@/lib/constants/job-status';
+import { EnumUtil } from '@/lib/enum/base-enum';
 
 /**
  * [ORCHESTRATOR]
@@ -32,10 +35,7 @@ export default function WorkerDashboardPage() {
   // Role-based access control
   useEffect(() => {
     if (!authLoading && user) {
-      const userRole = String(user.role).toUpperCase();
-      const workerRole = String(ROLE.WORKER.value).toUpperCase();
-
-      if (userRole !== workerRole) {
+      if (user.role !== ROLE.WORKER.code) {
         setUnauthorized(true);
         // Redirect to appropriate dashboard after short delay
         setTimeout(() => {
@@ -52,13 +52,17 @@ export default function WorkerDashboardPage() {
       const farm = me.farms[0];
       if (!farm) throw new Error("no farm");
       // Job outcomes on the worker's farm: completed jobs, and the completed share of finished ones.
-      const total = async (status: string) =>
+      const total = async (status: number) =>
         (await apiClient.get<Page<JobDto>>(`/jobs?farm_id=${farm.farm_id}&status=${status}&limit=1`)).total;
-      const [completed, failed, dead] = await Promise.all([total("COMPLETED"), total("FAILED"), total("DEAD")]);
+      const [completed, failed, dead] = await Promise.all([
+        total(JOB_STATUS.COMPLETED.code),
+        total(JOB_STATUS.FAILED.code),
+        total(JOB_STATUS.DEAD.code),
+      ]);
       const finished = completed + failed + dead;
       setStats({
         assignedFarm: farm.farm_name,
-        role: farm.role,
+        role: EnumUtil.getByCode(FARM_ROLE, farm.role)?.value ?? "",
         tasksCompleted: completed,
         productivityIndex: finished ? Math.round((completed / finished) * 100) : 0,
         joinDate: Date.now(),

@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::constants::PasswordAlgorithm;
 use crate::constants::Status;
-use crate::constants::{FarmRole, GlobalRole};
+use crate::constants::{FarmRole, GlobalRole, JobStatus};
 use crate::exceptions::AppException;
 use crate::models::database::{farm_memberships, farms, jobs, user, user_role, worker};
 use crate::models::database::{AuditLog, FarmMembership, User, UserRole, Worker};
@@ -60,7 +60,7 @@ impl AdminServiceTrait for AdminServiceImpl {
             let base = || {
                 let mut q = worker::table
                     .inner_join(user::table)
-                    .filter(worker::status.eq(Status::Active.code()))
+                    .filter(worker::status.eq(Status::ACTIVE.code()))
                     .into_boxed();
                 if let Some(s) = &page.search {
                     let pattern = format!("%{}%", crate::services::escape_like(s));
@@ -119,7 +119,7 @@ impl AdminServiceTrait for AdminServiceImpl {
                 if let Some(farm_id) = req.farm_id {
                     let exists: i64 = farms::table
                         .filter(farms::farms_id.eq(farm_id))
-                        .filter(farms::status.eq(Status::Active.code()))
+                        .filter(farms::status.eq(Status::ACTIVE.code()))
                         .count()
                         .get_result(conn)?;
                     if exists == 0 {
@@ -134,11 +134,11 @@ impl AdminServiceTrait for AdminServiceImpl {
                         name: req.name.clone(),
                         password: hash.clone(),
                         parent_user_id: Some(actor.id),
-                        status: Status::Active.code(),
+                        status: Status::ACTIVE.code(),
                         created_by: Some(actor.id),
                         ..Default::default()
                     },
-                    GlobalRole::Worker,
+                    GlobalRole::WORKER,
                     Some(actor.id),
                 )?;
                 let w = Worker::create(
@@ -157,7 +157,7 @@ impl AdminServiceTrait for AdminServiceImpl {
                         .values(FarmMembership {
                             farm_id,
                             user_id,
-                            role: FarmRole::FieldWorker.as_str().to_string(),
+                            farm_role: FarmRole::FIELD_WORKER.code(),
                             created_by: Some(actor.id),
                             ..Default::default()
                         })
@@ -200,10 +200,10 @@ impl AdminServiceTrait for AdminServiceImpl {
                 let user_id: i32 = diesel::update(
                     worker::table
                         .filter(worker::worker_id.eq(worker_id))
-                        .filter(worker::status.eq(Status::Active.code())),
+                        .filter(worker::status.eq(Status::ACTIVE.code())),
                 )
                 .set((
-                    worker::status.eq(Status::Inactive.code()),
+                    worker::status.eq(Status::INACTIVE.code()),
                     worker::updated_by.eq(actor.id),
                     worker::updated_at.eq(chrono::Utc::now().timestamp()),
                 ))
@@ -213,7 +213,7 @@ impl AdminServiceTrait for AdminServiceImpl {
                 .ok_or(AppException::NotFound("worker"))?;
                 diesel::update(user::table.find(user_id))
                     .set((
-                        user::status.eq(Status::Inactive.code()),
+                        user::status.eq(Status::INACTIVE.code()),
                         user::token_version.eq(user::token_version + 1),
                     ))
                     .execute(conn)?;
@@ -243,7 +243,7 @@ impl AdminServiceTrait for AdminServiceImpl {
             }
             let total_users: i64 = user::table.count().get_result(conn)?;
             let total_farms: i64 = farms::table
-                .filter(farms::status.eq(Status::Active.code()))
+                .filter(farms::status.eq(Status::ACTIVE.code()))
                 .count()
                 .get_result(conn)?;
             let value: Value = diesel::sql_query(
@@ -265,10 +265,13 @@ impl AdminServiceTrait for AdminServiceImpl {
                 })
                 .collect();
             let job_counts: Vec<(String, i64)> = jobs::table
-                .group_by(jobs::status)
-                .select((jobs::status, diesel::dsl::count_star()))
-                .order(jobs::status.asc())
-                .load(conn)?;
+                .group_by(jobs::job_status)
+                .select((jobs::job_status, diesel::dsl::count_star()))
+                .order(jobs::job_status.asc())
+                .load::<(i32, i64)>(conn)?
+                .into_iter()
+                .map(|(code, n)| (JobStatus::from_i32(code).value().to_string(), n))
+                .collect();
             let to_labels = |v: Vec<(String, i64)>| {
                 v.into_iter()
                     .map(|(label, count)| CountByLabel { label, count })
@@ -302,7 +305,7 @@ impl AdminServiceTrait for AdminServiceImpl {
                         diesel::update(user::table.find(existing.user_id))
                             .set((
                                 user::password.eq(&hash),
-                                user::status.eq(Status::Active.code()),
+                                user::status.eq(Status::ACTIVE.code()),
                             ))
                             .execute(conn)?;
                         existing.user_id
@@ -314,10 +317,10 @@ impl AdminServiceTrait for AdminServiceImpl {
                             email: email.clone(),
                             name: username.clone(),
                             password: hash.clone(),
-                            status: Status::Active.code(),
+                            status: Status::ACTIVE.code(),
                             ..Default::default()
                         },
-                        GlobalRole::Admin,
+                        GlobalRole::ADMIN,
                         None,
                     )?,
                 };
@@ -325,8 +328,8 @@ impl AdminServiceTrait for AdminServiceImpl {
                     conn,
                     &UserRole {
                         user_id: id,
-                        role_id: GlobalRole::Admin.code(),
-                        status: Status::Active.code(),
+                        role_id: GlobalRole::ADMIN.code(),
+                        status: Status::ACTIVE.code(),
                         ..Default::default()
                     },
                 )?;

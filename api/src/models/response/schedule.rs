@@ -13,7 +13,8 @@ pub struct ScheduleDto {
     pub id: Uuid,
     pub name: String,
     pub farm_id: Option<i32>,
-    pub job_type: String,
+    /// `JobType` code.
+    pub job_type: i32,
     #[schema(value_type = Object)]
     pub input: Value,
     /// Standard 5-field cron (minute hour day-of-month month day-of-week), evaluated in UTC.

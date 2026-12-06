@@ -9,6 +9,8 @@ import { useAuth } from "@/context/AuthContext";
 
 import { DashboardLayoutProps } from "@/types";
 import { SidebarItem } from "./SidebarItem";
+import { EnumUtil } from '@/lib/enum/base-enum';
+import { ROLE } from '@/lib/constants/role';
 
 export function DashboardLayout({
   sections,
@@ -79,7 +81,7 @@ export function DashboardLayout({
                 {user.name}
               </span>
               <span className="text-[11px] text-muted-foreground truncate tracking-tight">
-                {String(user.role) || t("member")}
+                {EnumUtil.getByCode(ROLE, user.role)?.value || t("member")}
               </span>
             </div>
           </div>

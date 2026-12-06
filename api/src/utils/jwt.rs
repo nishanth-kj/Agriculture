@@ -2,6 +2,7 @@
 //! (`{ id, email, role }`), so tokens issued by either side verify on both while the
 //! migration runs, as long as they share `JWT_SECRET`.
 
+use crate::constants::GlobalRole;
 use std::fmt;
 
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
@@ -16,7 +17,8 @@ pub struct Claims {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub role: Option<String>,
+    /// Serialized as the `GlobalRole` code; tokens issued before codes (`"ADMIN"`) still decode.
+    pub role: Option<GlobalRole>,
     /// Token version; legacy tokens have none and count as version 0.
     #[serde(default)]
     pub ver: i32,
@@ -52,14 +54,14 @@ impl JwtKeys {
         &self,
         user_id: i32,
         email: Option<String>,
-        role: Option<String>,
+        role: Option<i32>,
         version: i32,
     ) -> Result<String, AppException> {
         let now = chrono::Utc::now().timestamp();
         let claims = Claims {
             id: user_id,
             email,
-            role,
+            role: role.and_then(GlobalRole::from_code),
             ver: version,
             iat: now,
             exp: now + self.ttl_seconds,
@@ -85,7 +87,7 @@ mod tests {
     fn issue_and_verify() {
         let secret = format!("jwt-test-{}", "x".repeat(32));
         let keys = JwtKeys::new(&secret, 60);
-        let t = keys.issue(7, None, Some("FARMER".into()), 3).unwrap();
+        let t = keys.issue(7, None, Some(crate::constants::GlobalRole::FARMER.code()), 3).unwrap();
         let c = keys.verify(&t).unwrap();
         assert_eq!(c.id, 7);
         assert_eq!(c.ver, 3);

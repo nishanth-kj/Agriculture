@@ -34,7 +34,8 @@ impl JobExecutorServiceTrait for JobExecutorServiceImpl {
     /// Runs the job's work (an AI call, or nothing for Rust-local types). Side effects on
     /// the database happen later in [`finalize_success`], inside the fenced transaction.
     async fn execute(&self, job: &Job, deadline: Duration) -> Result<Value, AiError> {
-        let spec = job_types::spec(&job.job_type)
+        let spec = JobType::from_code(job.job_type)
+            .and_then(job_types::spec)
             .ok_or_else(|| AiError::Permanent(format!("unknown job type `{}`", job.job_type)))?;
         match spec.ai_endpoint {
             Some(endpoint) => self.ai.infer(endpoint, &job.input, deadline).await,
@@ -85,8 +86,8 @@ fn apply_side_effects(
     output: Value,
 ) -> Result<Value, AppException> {
     let user_id = job.created_by;
-    match JobType::from_value(&job.job_type) {
-        Some(JobType::SoilFertility) => {
+    match JobType::from_code(job.job_type) {
+        Some(JobType::SOIL_FERTILITY) => {
             let params: SoilParameters = serde_json::from_value(job.input.clone())
                 .map_err(|e| AppException::Internal(format!("stored soil input: {e}")))?;
             let fertility_class = output["output"]["fertility_class"]
@@ -122,7 +123,7 @@ fn apply_side_effects(
                 .get_result(conn)?;
             Ok(with_field(output, "soil_test_id", json!(id)))
         }
-        Some(JobType::CropYield) => {
+        Some(JobType::CROP_YIELD) => {
             let input: CropYieldInput = serde_json::from_value(strip_soil(&job.input))
                 .map_err(|e| AppException::Internal(format!("stored crop_yield input: {e}")))?;
             let text = output["output"]["response"]
@@ -165,19 +166,19 @@ fn apply_side_effects(
                 }),
             ))
         }
-        Some(JobType::Reminder) => {
+        Some(JobType::REMINDER) => {
             let Some(farm_id) = job.farm_id else {
                 return Ok(json!({ "notified": 0 }));
             };
             let managers_only = job.input["audience"].as_str() == Some("managers");
             let mut q = farm_memberships::table
                 .filter(farm_memberships::farm_id.eq(farm_id))
-                .filter(farm_memberships::status.eq(Status::Active.code()))
+                .filter(farm_memberships::status.eq(Status::ACTIVE.code()))
                 .into_boxed();
             if managers_only {
                 q = q.filter(
-                    farm_memberships::role
-                        .eq_any([FarmRole::FarmOwner.as_str(), FarmRole::FarmManager.as_str()]),
+                    farm_memberships::farm_role
+                        .eq_any([FarmRole::FARM_OWNER.code(), FarmRole::FARM_MANAGER.code()]),
                 );
             }
             let recipients: Vec<i32> = q.select(farm_memberships::user_id).load(conn)?;

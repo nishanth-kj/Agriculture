@@ -1,5 +1,7 @@
 package com.example.agriculture.api;
 
+import com.example.agriculture.constants.JobStatus;
+import com.example.agriculture.constants.JobType;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -72,12 +74,13 @@ public class AgriApiClient {
 
     /**
      * Submits an AI job. With {@code waitInline} the API tries to return the finished result
-     * (status COMPLETED/FAILED); a PENDING job must be polled with {@link #getJob}.
+     * ({@link JobStatus#COMPLETED} / {@link JobStatus#FAILED}); a pending job must be polled with
+     * {@link #getJob}.
      */
-    public JSONObject submitJob(String jobType, int farmId, JSONObject input, boolean waitInline, String idempotencyKey)
+    public JSONObject submitJob(JobType jobType, int farmId, JSONObject input, boolean waitInline, String idempotencyKey)
             throws IOException, ApiError {
         JSONObject body = new JSONObject();
-        put(body, "job_type", jobType);
+        put(body, "job_type", jobType.code());
         put(body, "farm_id", farmId);
         put(body, "input", input);
         return object(request("POST", "/jobs" + (waitInline ? "?wait=true" : ""), body.toString(), idempotencyKey));
@@ -88,8 +91,8 @@ public class AgriApiClient {
     }
 
     public static boolean isTerminal(JSONObject job) {
-        String s = job.optString("status");
-        return "COMPLETED".equals(s) || "FAILED".equals(s) || "DEAD".equals(s) || "CANCELLED".equals(s);
+        JobStatus s = JobStatus.fromCode(job.optInt("status"));
+        return s == JobStatus.COMPLETED || s == JobStatus.FAILED || s == JobStatus.DEAD || s == JobStatus.CANCELLED;
     }
 
     // ---------- plumbing ----------

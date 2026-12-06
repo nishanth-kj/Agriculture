@@ -6,7 +6,7 @@ diesel::table! {
         schedules_id -> Uuid,
         name -> Text,
         farm_id -> Nullable<Int4>,
-        job_type -> Text,
+        job_type -> Int4,
         input -> Jsonb,
         cron_expression -> Text,
         timezone -> Text,
@@ -54,7 +54,8 @@ mod rows {
         pub schedules_id: Uuid,
         pub name: String,
         pub farm_id: Option<i32>,
-        pub job_type: String,
+        /// `JobType` code.
+        pub job_type: i32,
         pub input: Value,
         pub cron_expression: String,
         #[diesel(skip_insertion)]

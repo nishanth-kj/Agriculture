@@ -37,30 +37,30 @@ pub enum AppException {
 impl AppException {
     pub fn error_status(&self) -> ErrorStatus {
         match self {
-            AppException::BadRequest(_) => ErrorStatus::ValidationError,
-            AppException::Unauthorized => ErrorStatus::Unauthorized,
-            AppException::InvalidCredentials => ErrorStatus::InvalidCredentials,
-            AppException::Forbidden => ErrorStatus::Forbidden,
-            AppException::NotFound(_) => ErrorStatus::NotFound,
-            AppException::Conflict(_) => ErrorStatus::Conflict,
-            AppException::TooManyRequests => ErrorStatus::TooManyRequests,
-            AppException::Unavailable(_) => ErrorStatus::ServiceUnavailable,
-            AppException::Internal(_) => ErrorStatus::InternalError,
+            AppException::BadRequest(_) => ErrorStatus::VALIDATION_ERROR,
+            AppException::Unauthorized => ErrorStatus::UNAUTHORIZED,
+            AppException::InvalidCredentials => ErrorStatus::INVALID_CREDENTIALS,
+            AppException::Forbidden => ErrorStatus::FORBIDDEN,
+            AppException::NotFound(_) => ErrorStatus::NOT_FOUND,
+            AppException::Conflict(_) => ErrorStatus::CONFLICT,
+            AppException::TooManyRequests => ErrorStatus::TOO_MANY_REQUESTS,
+            AppException::Unavailable(_) => ErrorStatus::SERVICE_UNAVAILABLE,
+            AppException::Internal(_) => ErrorStatus::INTERNAL_ERROR,
         }
     }
 
     /// Fixed, user-facing message for each error code.
     pub fn error_message(&self) -> &'static str {
         match self.error_status() {
-            ErrorStatus::ValidationError => "The request is not valid",
-            ErrorStatus::Unauthorized => "Authentication is required",
-            ErrorStatus::InvalidCredentials => "Invalid username/email or password",
-            ErrorStatus::Forbidden => "You do not have permission to perform this action",
-            ErrorStatus::NotFound => "The requested resource was not found",
-            ErrorStatus::Conflict => "The request conflicts with existing data",
-            ErrorStatus::TooManyRequests => "Too many requests, try again later",
-            ErrorStatus::ServiceUnavailable => "The service is temporarily unavailable",
-            ErrorStatus::InternalError => "An internal server error occurred",
+            ErrorStatus::VALIDATION_ERROR => "The request is not valid",
+            ErrorStatus::UNAUTHORIZED => "Authentication is required",
+            ErrorStatus::INVALID_CREDENTIALS => "Invalid username/email or password",
+            ErrorStatus::FORBIDDEN => "You do not have permission to perform this action",
+            ErrorStatus::NOT_FOUND => "The requested resource was not found",
+            ErrorStatus::CONFLICT => "The request conflicts with existing data",
+            ErrorStatus::TOO_MANY_REQUESTS => "Too many requests, try again later",
+            ErrorStatus::SERVICE_UNAVAILABLE => "The service is temporarily unavailable",
+            ErrorStatus::INTERNAL_ERROR => "An internal server error occurred",
         }
     }
 

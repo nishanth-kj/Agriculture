@@ -54,6 +54,7 @@ import { apiClient, type Page } from "@/lib/api-client";
 import type { InventoryItemDto, MeDto } from "@/lib/api-schema";
 import { PaginationModel } from "@/lib/models/pagination.model";
 import { toast } from "sonner";
+import { FARM_ROLE } from '@/lib/constants/farm-role';
 
 /** Error code thrown when the user has no farm yet (translated in the component). */
 const NO_FARM = "NO_FARM";
@@ -61,7 +62,7 @@ const NO_FARM = "NO_FARM";
 /** The farm this view works on: the first farm the user owns or manages (from /me). */
 async function currentFarmId(): Promise<number> {
   const me = await apiClient.get<MeDto>("/me");
-  const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
+  const farm = me.farms.find((f) => f.role === FARM_ROLE.FARM_OWNER.code || f.role === FARM_ROLE.FARM_MANAGER.code) ?? me.farms[0];
   if (!farm) throw new Error(NO_FARM);
   return farm.farm_id;
 }

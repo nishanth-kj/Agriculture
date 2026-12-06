@@ -14,6 +14,9 @@ import { apiClient } from "@/lib/api-client";
 import type { JobDto, MeDto } from "@/lib/api-schema";
 import { SEASONS } from "@/lib/constants/seasons";
 import { STATES } from "@/lib/constants/states";
+import { FARM_ROLE } from '@/lib/constants/farm-role';
+import { JOB_STATUS } from '@/lib/constants/job-status';
+import { JOB_TYPE } from '@/lib/constants/job-type';
 
 /** Crop names as the AI service expects them; the label shown is translated (Crops.*). */
 const CROPS = [
@@ -44,7 +47,7 @@ const NO_FARM = "NO_FARM";
 /** The farm this view works on: the first farm the user owns or manages (from /me). */
 async function currentFarmId(): Promise<number> {
   const me = await apiClient.get<MeDto>("/me");
-  const farm = me.farms.find((f) => f.role === "farm_owner" || f.role === "farm_manager") ?? me.farms[0];
+  const farm = me.farms.find((f) => f.role === FARM_ROLE.FARM_OWNER.code || f.role === FARM_ROLE.FARM_MANAGER.code) ?? me.farms[0];
   if (!farm) throw new Error(NO_FARM);
   return farm.farm_id;
 }
@@ -70,7 +73,7 @@ export default function CropPredictionView() {
     try {
       const farmId = await currentFarmId();
       const job = await apiClient.post<JobDto>("/jobs?wait=true", {
-        job_type: "crop_yield",
+        job_type: JOB_TYPE.CROP_YIELD.code,
         farm_id: farmId,
         input: {
           crop: formData.crop,
@@ -79,10 +82,10 @@ export default function CropPredictionView() {
           area_hectares: parseFloat(formData.area_hectares),
         },
       });
-      if (job.status === "COMPLETED") {
+      if (job.status === JOB_STATUS.COMPLETED.code) {
         setResult((job.result as { parsed?: YieldResult } | null)?.parsed ?? {});
         toast.success(t("done"));
-      } else if (job.status === "FAILED" || job.status === "DEAD") {
+      } else if (job.status === JOB_STATUS.FAILED.code || job.status === JOB_STATUS.DEAD.code) {
         throw new Error(job.error ?? t("failed"));
       } else {
         toast.info(t("queued"));

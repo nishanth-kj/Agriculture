@@ -24,7 +24,7 @@ public enum JobType implements CodeEnum {
         return CodeEnum.fromCode(JobType.class, code);
     }
 
-    public static String label(int code) {
-        return CodeEnum.label(JobType.class, code);
+    public static String value(int code) {
+        return CodeEnum.value(JobType.class, code);
     }
 }

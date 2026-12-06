@@ -20,7 +20,7 @@ public interface CodeEnum {
     }
 
     /** Display value for an API code (the code itself if unknown). */
-    static <E extends Enum<E> & CodeEnum> String label(Class<E> type, int code) {
+    static <E extends Enum<E> & CodeEnum> String value(Class<E> type, int code) {
         E item = fromCode(type, code);
         return item != null ? item.value() : String.valueOf(code);
     }

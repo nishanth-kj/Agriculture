@@ -551,6 +551,10 @@
     "next": "Trang sau",
     "last": "Trang cuối"
   },
+  "ErrorPage": {
+    "notFound": "Không tìm thấy trang",
+    "failed": "Đã xảy ra lỗi"
+  },
   "Common": {
     "noFarm": "Bạn chưa là thành viên của trang trại nào",
     "noRecords": "Chưa có dữ liệu.",

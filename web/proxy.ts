@@ -9,18 +9,26 @@ const intl = createIntlMiddleware(routing);
 const protectedRoutes = ['/dashboard', '/profile', '/stocks'];
 const authRoutes = ['/login', '/signup'];
 
-/** Asks the Rust API (the only authority on tokens) whether the session is still valid. */
-async function sessionIsValid(token: string): Promise<boolean> {
+/** Longest a login page waits for the API. */
+const SESSION_CHECK_TIMEOUT_MS = 3000;
+
+/**
+ * Asks the Rust API (the only authority on tokens) about the session. Only a 401 means it
+ * ended; an API that is down, slow or failing says nothing about it.
+ */
+async function checkSession(token: string): Promise<'valid' | 'ended' | 'unknown'> {
   const base = process.env.RUST_API_URL?.trim().replace(/\/$/, '');
-  if (!base) return false;
+  if (!base) return 'unknown';
   try {
     const res = await fetch(`${base}/api/v1/me`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
+      signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS),
     });
-    return res.ok;
+    if (res.ok) return 'valid';
+    return res.status === 401 ? 'ended' : 'unknown';
   } catch {
-    return false;
+    return 'unknown';
   }
 }
 
@@ -43,10 +51,12 @@ export async function proxy(req: NextRequest) {
 
   // 2. Signed-in users skip login/signup; a stale cookie is cleared instead.
   if (authRoutes.some((route) => path.startsWith(route)) && token) {
-    if (await sessionIsValid(token)) {
+    const session = await checkSession(token);
+    if (session === 'valid') {
       return NextResponse.redirect(new URL(`${prefix}/dashboard`, req.url));
     }
     const res = intl(req);
+    if (session === 'unknown') return res;
     res.cookies.set(AUTH.COOKIE.NAME, '', { maxAge: 0, path: AUTH.COOKIE.PATH });
     return res;
   }

@@ -551,6 +551,10 @@
     "next": "Next page",
     "last": "Last page"
   },
+  "ErrorPage": {
+    "notFound": "Page not found",
+    "failed": "Something went wrong"
+  },
   "Common": {
     "noFarm": "You are not a member of any farm yet",
     "noRecords": "Nothing here yet.",

@@ -2,9 +2,13 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// Production URLs of a release build: -PagriApiBaseUrl=https://... -PagriWebBaseUrl=https://...
+def releaseApiUrl = providers.gradleProperty("agriApiBaseUrl").getOrElse("")
+def releaseWebUrl = providers.gradleProperty("agriWebBaseUrl").getOrElse("")
+
 android {
     namespace 'com.example.agriculture'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.example.agriculture"
@@ -18,12 +22,15 @@ android {
         // Rust API (/api/v1). Emulator reaches the host as 10.0.2.2. Override per build type.
         buildConfigField "String", "API_BASE_URL", "\"http://10.0.2.2:8080\""
         buildConfigField "String", "WEB_BASE_URL", "\"http://10.0.2.2:3000\""
+        // Plain http is only for the emulator; release builds turn it off.
+        manifestPlaceholders = [usesCleartextTraffic: "true"]
     }
 
     buildTypes {
         release {
-            buildConfigField "String", "API_BASE_URL", "\"https://api.example.com\""
-            buildConfigField "String", "WEB_BASE_URL", "\"https://app.example.com\""
+            buildConfigField "String", "API_BASE_URL", "\"${releaseApiUrl}\""
+            buildConfigField "String", "WEB_BASE_URL", "\"${releaseWebUrl}\""
+            manifestPlaceholders = [usesCleartextTraffic: "false"]
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -34,6 +41,18 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+// A release without real https URLs would install and then fail for every farmer: stop the build.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    def urls = [agriApiBaseUrl: releaseApiUrl, agriWebBaseUrl: releaseWebUrl]
+    doFirst {
+        urls.each { name, url ->
+            if (!url.startsWith("https://")) {
+                throw new GradleException("Release builds need -P${name}=https://...")
+            }
+        }
     }
 }
 

@@ -174,12 +174,9 @@ impl AuthServiceTrait for AuthServiceImpl {
         })
         .await?;
         let user = self.me(user_id).await?;
-        let token = self.keys.issue(
-            user.id,
-            user.email.clone(),
-            Some(user.role),
-            version,
-        )?;
+        let token = self
+            .keys
+            .issue(user.id, user.email.clone(), Some(user.role), version)?;
         Ok(AuthOutcome { token, user })
     }
 
@@ -237,12 +234,9 @@ impl AuthServiceTrait for AuthServiceImpl {
         })
         .await?;
         let user = self.me(user_id).await?;
-        let token = self.keys.issue(
-            user.id,
-            user.email.clone(),
-            Some(user.role),
-            version,
-        )?;
+        let token = self
+            .keys
+            .issue(user.id, user.email.clone(), Some(user.role), version)?;
         Ok(AuthOutcome { token, user })
     }
 

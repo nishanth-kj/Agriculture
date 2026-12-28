@@ -551,6 +551,10 @@
     "next": "Halaman berikutnya",
     "last": "Halaman terakhir"
   },
+  "ErrorPage": {
+    "notFound": "Halaman tidak ditemukan",
+    "failed": "Terjadi kesalahan"
+  },
   "Common": {
     "noFarm": "Anda belum menjadi anggota kebun mana pun",
     "noRecords": "Belum ada apa pun di sini.",

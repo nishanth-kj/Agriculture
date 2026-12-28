@@ -7,7 +7,7 @@
 | api | `ghcr.io/<owner>/agriculture-api` → `agriculture-api` | ≥ 2 replicas behind a load balancer | PostgreSQL, ai |
 | worker | same image → `agriculture-api worker` | 1+ (each runs workers, sweeper and scheduler; scheduler is safe with many) | PostgreSQL, ai |
 | ai | `ghcr.io/<owner>/agriculture-ai` | 1+ on the **private** network | Gemini key |
-| web | `ghcr.io/<owner>/agriculture-web` | 1+ | api (and PostgreSQL until P10) |
+| web | `ghcr.io/<owner>/agriculture-web` | 1+ | api |
 | PostgreSQL | managed or host install (16+) | primary + backups | — |
 
 No Redis. PostgreSQL is the database and the job queue.
@@ -16,16 +16,17 @@ No Redis. PostgreSQL is the database and the job queue.
 
 | Variable | Where | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | api, worker, web | |
-| `JWT_SECRET` | api, worker, web | ≥ 16 chars (use 32+ random bytes); identical across services while legacy routes live |
+| `DATABASE_URL` | api, worker | |
+| `JWT_SECRET` | api, worker | ≥ 16 chars (use 32+ random bytes); identical on both |
 | `AI_SERVICE_TOKEN` | api, worker, ai | Shared secret for `/internal/v1/*` |
 | `AI_SERVICE_URL` | api, worker | e.g. `http://ai:8000` |
 | `SECRET_KEY` | ai | Django refuses to start without it in production |
 | `GEMINI_API_KEY` | ai | LLM tasks return 503 (jobs retry) without it |
-| `CORS_ALLOWED_ORIGINS` | api, web | The web origin(s) |
-| `RUST_API_URL` | web | Turns on the strangler proxy; unset to roll back |
+| `CORS_ALLOWED_ORIGINS` | api | The web origin(s) |
+| `RUST_API_URL` | web, at build **and** run time | Where `/api/v1/*` is forwarded; required |
+| `NEXT_PUBLIC_SITE_URL` | web, at build time | Public URL for canonical links and the sitemap |
 | `PASSWORD_HASH_ALGORITHM` | api | `bcrypt` while legacy login is live, then `argon2id` |
-| `DATA_GOV_API_KEY` | web | Server-side only |
+| `DATA_GOV_API_KEY` | api | Market prices return 503 without it |
 | `METRICS_TOKEN` | api | Protects `/metrics` |
 | `COOKIE_SECURE` | api | Keep `true` (default) everywhere except plain-http localhost |
 
@@ -64,6 +65,5 @@ Without `SECRET_KEY` the new settings refuse to start.
 
 - **Application:** redeploy the previous image tags. Migrations are expand-only, so older
   versions keep working.
-- **Web proxy:** unset `RUST_API_URL` on web. Legacy handlers take over immediately.
 - **Workers:** stopping `worker` is safe. Jobs wait as `PENDING` and resume when workers
   return.

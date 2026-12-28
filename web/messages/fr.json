@@ -551,6 +551,10 @@
     "next": "Page suivante",
     "last": "Dernière page"
   },
+  "ErrorPage": {
+    "notFound": "Page introuvable",
+    "failed": "Une erreur est survenue"
+  },
   "Common": {
     "noFarm": "Vous n'êtes encore membre d'aucune ferme",
     "noRecords": "Rien ici pour le moment.",

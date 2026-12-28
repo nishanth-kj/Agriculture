@@ -551,6 +551,10 @@
     "next": "Sonraki sayfa",
     "last": "Son sayfa"
   },
+  "ErrorPage": {
+    "notFound": "Sayfa bulunamadı",
+    "failed": "Bir şeyler ters gitti"
+  },
   "Common": {
     "noFarm": "Henüz hiçbir çiftliğin üyesi değilsiniz",
     "noRecords": "Burada henüz bir şey yok.",

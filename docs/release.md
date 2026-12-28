@@ -57,7 +57,7 @@ The signing key **never** goes in the repository.
    `ANDROID_KEY_PASSWORD`.
 3. Enable Play App Signing, so Google holds the app signing key and a lost upload key
    can be reset.
-4. Set the release `API_BASE_URL` and `WEB_BASE_URL` in `app/build.gradle` (`release`
-   build type) to the production URLs before the first store build.
-5. Build: `./gradlew bundleRelease` with a `signingConfig` that reads the variables
-   above. Upload to the internal testing track first.
+4. Build with the production URLs, and a `signingConfig` that reads the variables above:
+   `./gradlew bundleRelease -PagriApiBaseUrl=https://<api> -PagriWebBaseUrl=https://<web>`.
+   The build stops if either is missing or not https.
+5. Upload to the internal testing track first.

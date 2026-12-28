@@ -12,6 +12,9 @@
  * - A 401 outside the auth pages sends the browser to /login.
  */
 
+import { routing } from "@/i18n/routing";
+import { loginPathFor } from "@/lib/login-path";
+
 export const API_BASE_PATH = "/api/v1";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -34,13 +37,12 @@ export class ApiClientError extends Error {
   }
 }
 
-const PUBLIC_PAGES = ["/", "/login", "/signup"];
-
 function redirectToLogin(path: string): boolean {
   if (typeof window === "undefined") return false;
   if (path.startsWith("/auth/") || path === "/me") return false;
-  if (PUBLIC_PAGES.includes(window.location.pathname)) return false;
-  window.location.href = "/login";
+  const login = loginPathFor(window.location.pathname, routing.locales);
+  if (!login) return false;
+  window.location.href = login;
   return true;
 }
 

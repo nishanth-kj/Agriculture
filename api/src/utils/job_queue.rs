@@ -358,9 +358,14 @@ pub fn purge_finished(
     .bind::<diesel::sql_types::Integer, _>(days)
     .bind::<diesel::sql_types::BigInt, _>(batch)
     .bind::<diesel::sql_types::Array<Integer>, _>(
-        [JobStatus::COMPLETED, JobStatus::FAILED, JobStatus::DEAD, JobStatus::CANCELLED]
-            .map(|s| s.code())
-            .to_vec(),
+        [
+            JobStatus::COMPLETED,
+            JobStatus::FAILED,
+            JobStatus::DEAD,
+            JobStatus::CANCELLED,
+        ]
+        .map(|s| s.code())
+        .to_vec(),
     )
     .execute(conn)?)
 }

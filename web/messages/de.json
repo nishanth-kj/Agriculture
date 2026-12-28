@@ -551,6 +551,10 @@
     "next": "Nächste Seite",
     "last": "Letzte Seite"
   },
+  "ErrorPage": {
+    "notFound": "Seite nicht gefunden",
+    "failed": "Etwas ist schiefgelaufen"
+  },
   "Common": {
     "noFarm": "Sie sind noch kein Mitglied eines Hofes",
     "noRecords": "Hier gibt es noch nichts.",

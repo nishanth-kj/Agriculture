@@ -551,6 +551,10 @@
     "next": "Próxima página",
     "last": "Última página"
   },
+  "ErrorPage": {
+    "notFound": "Página não encontrada",
+    "failed": "Algo deu errado"
+  },
   "Common": {
     "noFarm": "Você ainda não faz parte de nenhuma fazenda",
     "noRecords": "Nada aqui ainda.",

@@ -14,9 +14,12 @@ The release workflow publishes the section matching the pushed tag.
 - SEO: per-page titles and descriptions, canonical URLs, hreflang alternates, Open Graph and
   Twitter cards, JSON-LD, robots.txt, sitemap.xml (every page in every language), web manifest
   and app icon; account pages are noindex.
+- Web: translated not-found and error pages.
 
 ### Changed
 
+- Android release builds take their URLs from `-PagriApiBaseUrl` and `-PagriWebBaseUrl` and stop
+  without them.
 - Toolchains and images on the latest LTS: Rust 1.100, Node.js 26, PostgreSQL 19, Debian 13,
   Java 25, Django 5.2 LTS. The AI service stays on Python 3.12.
 - Web on Next.js 16 and React 19; `middleware.ts` is now `proxy.ts`. zod 4, sharp 0.35.
@@ -32,10 +35,15 @@ The release workflow publishes the section matching the pushed tag.
 
 - Rust: cookie 0.18 and no HTTP/2 (RUSTSEC-2026-0594, RUSTSEC-2026-0258).
 - Web and AI dependencies upgraded past all known advisories.
+- Rust: jsonwebtoken 10 (CVE-2026-25537) and serde_json 1.0.157 (RUSTSEC-2026-0649, -0650, -0659).
+- Web pages send security headers and cannot be framed.
+- Android: no plain http in release builds, no backup of the session token, and links to other
+  sites open in the browser.
 
 ### Fixed
 
 - Backup restore verification reads `schema_migrations`.
+- Web: an expired session keeps the page language, and an unreachable API no longer logs people out.
 
 ## [0.2.0] - 2026-11-30
 

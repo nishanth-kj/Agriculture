@@ -551,6 +551,10 @@
     "next": "Pagina successiva",
     "last": "Ultima pagina"
   },
+  "ErrorPage": {
+    "notFound": "Pagina non trovata",
+    "failed": "Qualcosa è andato storto"
+  },
   "Common": {
     "noFarm": "Non sei ancora membro di alcuna azienda agricola",
     "noRecords": "Ancora nulla qui.",

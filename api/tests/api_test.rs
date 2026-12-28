@@ -242,7 +242,9 @@ async fn farm_isolation_and_role_matrix() {
         post,
         "/api/v1/jobs",
         Some(&worker),
-        Some(json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm_a, "input": soil_input() }))
+        Some(
+            json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm_a, "input": soil_input() })
+        )
     );
     assert_eq!(s, 403);
     let (s, _) = call!(
@@ -346,7 +348,9 @@ async fn jobs_inline_async_idempotent_and_failures() {
         post,
         "/api/v1/jobs?wait=true",
         Some(&token),
-        Some(json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm, "input": soil_input() }))
+        Some(
+            json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm, "input": soil_input() })
+        )
     );
     assert_eq!(s, 200, "{job}");
     assert_eq!(job["status"], JobStatus::COMPLETED.code());
@@ -370,7 +374,9 @@ async fn jobs_inline_async_idempotent_and_failures() {
         post,
         "/api/v1/jobs",
         Some(&token),
-        Some(json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm, "input": soil_input() }))
+        Some(
+            json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm, "input": soil_input() })
+        )
     );
     assert_eq!(s, 202);
     assert_eq!(pending["status"], JobStatus::PENDING.code());
@@ -379,7 +385,10 @@ async fn jobs_inline_async_idempotent_and_failures() {
     // Get / list / cancel
     let id = pending["id"].as_str().unwrap().to_string();
     let (s, got) = call!(app, get, &format!("/api/v1/jobs/{id}"), Some(&token), None);
-    assert_eq!((s, got["status"].as_i64()), (200, Some(i64::from(JobStatus::PENDING.code()))));
+    assert_eq!(
+        (s, got["status"].as_i64()),
+        (200, Some(i64::from(JobStatus::PENDING.code())))
+    );
     let (_, list) = call!(
         app,
         get,
@@ -395,7 +404,10 @@ async fn jobs_inline_async_idempotent_and_failures() {
         Some(&token),
         None
     );
-    assert_eq!((s, c["status"].as_i64()), (200, Some(i64::from(JobStatus::CANCELLED.code()))));
+    assert_eq!(
+        (s, c["status"].as_i64()),
+        (200, Some(i64::from(JobStatus::CANCELLED.code())))
+    );
     let (s, _) = call!(
         app,
         post,
@@ -475,7 +487,9 @@ async fn jobs_inline_async_idempotent_and_failures() {
         post,
         "/api/v1/jobs",
         Some(&token),
-        Some(json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm, "input": { "N": 1 } }))
+        Some(
+            json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm, "input": { "N": 1 } })
+        )
     );
     assert_eq!(s, 400);
 
@@ -509,7 +523,9 @@ async fn crop_yield_job_uses_farm_soil_and_stores_prediction() {
         post,
         "/api/v1/jobs?wait=true",
         Some(&token),
-        Some(json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm, "input": soil_input() }))
+        Some(
+            json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm, "input": soil_input() })
+        )
     );
     let soil_id = soil["result"]["soil_test_id"].as_i64().unwrap();
 
@@ -921,7 +937,9 @@ async fn cross_tenant_isolation_for_schedules_soil_and_predictions() {
         post,
         "/api/v1/jobs?wait=true",
         Some(&owner_a),
-        Some(json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm_a, "input": soil_input() }))
+        Some(
+            json!({ "job_type": JobType::SOIL_FERTILITY.code(), "farm_id": farm_a, "input": soil_input() })
+        )
     );
     assert_eq!(s, 200);
     let soil_id = soil_job["result"]["soil_test_id"].as_i64().unwrap();

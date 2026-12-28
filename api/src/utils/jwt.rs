@@ -87,7 +87,14 @@ mod tests {
     fn issue_and_verify() {
         let secret = format!("jwt-test-{}", "x".repeat(32));
         let keys = JwtKeys::new(&secret, 60);
-        let t = keys.issue(7, None, Some(crate::constants::GlobalRole::FARMER.code()), 3).unwrap();
+        let t = keys
+            .issue(
+                7,
+                None,
+                Some(crate::constants::GlobalRole::FARMER.code()),
+                3,
+            )
+            .unwrap();
         let c = keys.verify(&t).unwrap();
         assert_eq!(c.id, 7);
         assert_eq!(c.ver, 3);

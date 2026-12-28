@@ -247,12 +247,10 @@ fn two_schedulers_never_double_fire_and_reminder_notifies_members() {
     diesel::sql_query("INSERT INTO farms(name, owner_user_id) VALUES ('F', 1)")
         .execute(&mut conn)
         .unwrap();
-    diesel::sql_query(
-        format!(
-            "INSERT INTO farm_memberships(farm_id, user_id, farm_role) VALUES (1, 1, {})",
-            FarmRole::FARM_OWNER.code()
-        ),
-    )
+    diesel::sql_query(format!(
+        "INSERT INTO farm_memberships(farm_id, user_id, farm_role) VALUES (1, 1, {})",
+        FarmRole::FARM_OWNER.code()
+    ))
     .execute(&mut conn)
     .unwrap();
     let due = chrono::Utc::now() - chrono::Duration::minutes(1);
